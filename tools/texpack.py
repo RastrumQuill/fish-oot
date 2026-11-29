@@ -749,7 +749,9 @@ def main():
                     syncs_removed += 1
                     continue
                 busy = False
-            elif DRAW.match(name) or name in LOAD:
+            elif DRAW.match(name) or name in LOAD or name in CALLS:
+                # (a called list may draw: the pipeline isn't known empty after it. Four lists, on Death Mountain
+                # Trail and in the Graveyard, lost a sync between a call and a change of modes)
                 busy = True
             final.append((name, a))
         if final == [tuple(c) for c in cmds]:
