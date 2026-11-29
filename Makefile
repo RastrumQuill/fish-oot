@@ -1168,7 +1168,8 @@ ifeq ($(PLATFORM),IQUE)
   COMPRESS_ARGS := --format gzip --pad-to 0x4000
   CIC = 6102
 else
-  COMPRESS_ARGS := --format yaz0 --pad-to 0x800000 --fill-padding-bytes
+  # fishmod: padded to the megabyte, not to 8 MB: a ROM a few KB over 32 MB was 40 MB to upload and read back
+  COMPRESS_ARGS := --format yaz0 --pad-to 0x100000 --fill-padding-bytes
   CIC = 6105
 endif
 

@@ -1650,6 +1650,12 @@ void Fishmod_WeatherClearToday(void) {
     sWeather = FISHMOD_WEATHER_CLEAR;
 }
 
+/** The rain's sound started again (once the scene's running: Fishmod_PlayUpdate): something stopped it and the day's
+ * rain is still falling (the Song of Storms' own rain ending on a rainy day). */
+void Fishmod_WeatherRainSound(void) {
+    sRainSoundPending = true;
+}
+
 /** The day's weather as this scene shows it (the Song of Storms not counted): vanilla's weather zones go back to it. */
 s32 Fishmod_WeatherRolled(void) {
     return sWeather;
