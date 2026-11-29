@@ -90,3 +90,28 @@ build reaching FISHMOD-DONE in ares), built four ways:
 All four hang: the walk's. The last doesn't: the mod's, and which of the first three do says where.
 
 The cart check (`fish-oot-cartcheck.bps`) is no longer in the queue: the read-back answered its question.
+
+### First round (console, run 20261129-1514)
+
+| | texture pack | strips | |
+|---|---|---|---|
+| hang-shipped | on | on | hung |
+| hang-nostrips | on | off | hung (still running at 8 minutes: stopped) |
+| hang-notexpack | off | on | done |
+| hang-vanilla | off | off | done |
+
+The texture pack's. Not the strips, and not the walk's own doing (the vanilla build makes the same exit).
+
+### Second round: which part of the texture pack
+
+`tools/texpack.py` does four things, each with a switch. The same test, one off in each:
+
+- `fish-oot-hang-noci.bps`: `TEXPACK_CI=0` (no textures made indexed; the display-list pass alone)
+- `fish-oot-hang-nogeo.bps`: `TEXPACK_GEO=0` (no repeats or mirrors halved)
+- `fish-oot-hang-noreload.bps`: `TEXPACK_RELOAD=0` (a load the same as the one before it is kept)
+- `fish-oot-hang-nosync.bps`: `TEXPACK_SYNC=0` (no pipe syncs removed)
+
+The one that doesn't hang is the part at fault. All four reach FISHMOD-DONE in ares.
+
+(Found on the way, and fixed in these builds: the sync removal didn't count a call to another list as drawing, and
+took a sync from between a call and a change of modes in four lists, on Death Mountain Trail and in the Graveyard.)
