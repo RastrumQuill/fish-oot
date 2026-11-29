@@ -2,9 +2,9 @@
 
 Three things only the console can answer, queued in `fishmod/pc/queue.txt`.
 
-**1. `fish-oot-fixab-new.bps` against `fish-oot-modstripsab-on.bps`** (old, new, old, new): the frame-log bench
+**1. `fish-oot-fixab-new.bps` against `fish-oot-fixab-old.bps`** (old, new, old, new): the frame-log bench
 (`pcprof_frames`, the short route at Lake Hylia; `fishmod/build.sh --script pcprof_frames --hw --texpack --colpack
---meshpack --gcc-all`). "Old" is the build of this morning's mod-strips test. "New" has everything since:
+--meshpack --gcc-all`). "Old" is the code of the 27 November mod-strips test (commit e521a59), rebuilt so the ROM is 33 MB like the others. "New" has everything since:
 
 - the strip pass keeps the game's draw order wherever a surface blends (0.6% more triangle command bytes over the
   whole game, none at the lake);
@@ -29,3 +29,14 @@ cart's save memory with the recording's empty one.
 
 Not for the console: the leap, the lure, the bait and the D-pad were checked in ares by scripts (`fight_leap`,
 `fight_lure`, `bait_keep`, `dpad`); how they feel is for a hand on the controller.
+
+## 29 November: the first try, and the ROMs' size
+
+The first run of this queue: `fixab-old-1` and `fixab-new-1` finished; then an upload timed out, `fixab-old-2` (the
+same file as `fixab-old-1`) showed Link crumpled and `sc64deployer debug` dropped out 90 seconds in, and the next
+upload timed out again. The ROM in the cart had been read back the same as sent before that run started: the cart or
+its link, not the build. The runner now writes `cart.log` after any run that doesn't finish (the cart's own report,
+and the ROM read back out of it again: still as sent, or not).
+
+All three ROMs were rebuilt at 33 MB (the build padded to the next 8 MB; they were 32 KB over 32 MB, so 40 MB).
+"New" and the scene walk also have the sky fix (a sky texture is never shown while it's being read).

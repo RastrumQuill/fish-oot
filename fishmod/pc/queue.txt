@@ -1,11 +1,11 @@
 # Each line: a patch (from the repository root), the most minutes it may take, a label.
-# The review fixes on the console (releases/notes-fixab.md). About 1 h 50 min in all.
-# 1. Frame times before and after the fixes: the frame-log bench at Lake Hylia. "old" is this morning's
-#    modstripsab-on build; "new" is the same bench with every fix since (the strip pass keeping draw order where a
-#    surface blends, the lake bed's own normals, the D-pad on the C buttons' code, the fishing fixes). Old, new, old, new.
-releases/fish-oot-modstripsab-on.bps 12 fixab-old-1
+# The review fixes on the console (releases/notes-fixab.md). Every ROM here is 33 MB (they were 40: the build padded
+# to the next 8 MB, and 32 KB over 32 MB cost a quarter more to upload and read back). About 1 h 50 min in all.
+# 1. Frame times before and after the fixes: the frame-log bench at Lake Hylia. "old" is the code of the 27 November
+#    mod-strips test (rebuilt at 33 MB); "new" is the same bench with every fix since. Old, new, old, new.
+releases/fish-oot-fixab-old.bps 12 fixab-old-1
 releases/fish-oot-fixab-new.bps 12 fixab-new-1
-releases/fish-oot-modstripsab-on.bps 12 fixab-old-2
+releases/fish-oot-fixab-old.bps 12 fixab-old-2
 releases/fish-oot-fixab-new.bps 12 fixab-new-2
 # 2. Every scene of the game, 150 frames each with nobody playing: that none crashes or hangs on the console, and
 #    each scene's frame times there.
