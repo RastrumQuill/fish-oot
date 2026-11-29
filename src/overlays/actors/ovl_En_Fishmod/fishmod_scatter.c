@@ -427,7 +427,12 @@ static void* sBedShadedRoom; // the room whose bed was shaded (a room loaded aga
      ((kind) == FISHMOD_PROP_RUSH_TUFT) || ((kind) == FISHMOD_PROP_IRIS) ||                          \
      ((kind) == FISHMOD_PROP_MARIGOLD) || ((kind) == FISHMOD_PROP_POND_REED))
 #define BEND_TOP 0.3f
-#define BEND_VTX_MAX (ENABLE_F3DEX3 ? 56 : 32) // (the microcode's vertex buffer: every band's vertices in it at once)
+#if ENABLE_F3DEX3
+#define BEND_VTX_MAX_N 56
+#else
+#define BEND_VTX_MAX_N 32 // (the original microcode: builds without F3DEX3)
+#endif
+#define BEND_VTX_MAX BEND_VTX_MAX_N // (the microcode's vertex buffer: every band's vertices in it at once)
 typedef struct ScatterTouch {
     u16 prop;
     u8 used;
@@ -3761,7 +3766,9 @@ void EnFishmod_StressPlantsDraw(PlayState* play, s32 count) {
         gSPTexture(opa++, 0, 0, 0, G_TX_RENDERTILE, G_OFF);
         if (SCATTER_ONE_CYCLE()) {
             gDPSetCycleType(opa++, G_CYC_2CYCLE);
+#ifdef G_PACKED_NORMALS
             gSPClearGeometryMode(opa++, G_PACKED_NORMALS);
+#endif
             opa = Scatter_SceneLights(opa);
         }
         gSPEndDisplayList(opa++);
