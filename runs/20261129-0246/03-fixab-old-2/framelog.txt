@@ -1,0 +1,85 @@
+(the bench's counted frames only: --all-frames for every frame)
+(left out: 448 frames that sent a USB packet, the profiler's own cost: --keep-sends to keep them)
+# Frame log: 2432 frames (0.04 h, 17.3 fps), 1648 over 52 ms (68%); 308 gaps in the frame count
+
+**On screen: 991 of 1906 frames (52%) left a picture up 4 refreshes or more (a visible hitch).** In the frames that made them late: both over 50 ms 53%, RDP alone over 50 ms 24%, CPU alone over 50 ms 13%, neither over 50 ms 10%
+
+(The 'slow frames' below are by frame period, over 52 ms: with run-ahead, not all of them are hitches.)
+
+**Press to picture** (the controller read to the refresh the picture went up at; the TV's own delay not included): mean 128 ms, 90% under 149 ms, the most 182 ms; 0% of the pictures went up with another finished frame waiting behind them
+
+| ms per frame | slow frames | full-speed frames | difference |
+|---|---|---|---|
+| frame period | 61.74 | 49.59 | +12.16 |
+| CPU update | 25.64 | 23.49 | +2.15 |
+| CPU draw | 25.57 | 20.64 | +4.93 |
+| RSP graphics | 27.02 | 22.29 | +4.74 |
+| RSP audio | 13.42 | 9.91 | +3.51 |
+| RDP | 50.29 | 42.08 | +8.21 |
+| fish update | 5.42 | 3.84 | +1.58 |
+| fish draw | 7.86 | 4.32 | +3.54 |
+| props draw | 4.60 | 1.97 | +2.63 |
+|   update: fm_play | 0.08 | 0.10 | -0.03 |
+|   update: fm_debug | 1.17 | 1.09 | +0.08 |
+|   update: col_at | 0.19 | 0.22 | -0.03 |
+|   update: col_oc | 0.82 | 0.87 | -0.05 |
+|   update: col_clear | 0.05 | 0.06 | -0.01 |
+|   update: actors | 17.30 | 15.28 | +2.02 |
+|   update: dynapoly | 0.37 | 0.45 | -0.08 |
+|   update: effects | 1.08 | 0.97 | +0.10 |
+|   update: interface | 0.26 | 0.23 | +0.03 |
+|   update: animtask | 0.06 | 0.04 | +0.02 |
+|   update: camera | 3.90 | 3.84 | +0.06 |
+|   update: env | 0.31 | 0.39 | -0.08 |
+|   actors: bg | 0.25 | 0.29 | -0.03 |
+|   actors: player | 2.29 | 2.64 | -0.35 |
+|   actors: npc | 4.94 | 3.46 | +1.48 |
+|   actors: enemy | 3.99 | 3.34 | +0.65 |
+|   actors: prop | 0.40 | 0.38 | +0.02 |
+|   actors: itemaction | 0.59 | 0.71 | -0.12 |
+|   actors: misc | 1.03 | 0.90 | +0.13 |
+
+RDP in slow frames: command buffer busy 78%, pipeline 83%, TMEM 6%
+
+RDP in full-speed frames: command buffer busy 76%, pipeline 81%, TMEM 6%
+
+Costliest actor kinds in slow frames (ms per slow frame, where among a frame's top four):
+  En_Fishmod               5.54
+  En_Tite                  2.55
+  Player                   2.28
+  En_Crow                  1.27
+  En_Elf                   0.29
+  En_Sw                    0.15
+  En_River_Sound           0.07
+  En_A_Obj                 0.03
+  En_Kanban                0.03
+  En_Kakasi2               0.03
+  Obj_Mure2                0.02
+  En_Gs                    0.01
+
+Slow frames by the longer of CPU (update + draw) and RDP: CPU 53%, RDP 47%
+
+| lap | conditions | leg | frames | fps | over 52 ms |
+|---|---|---|---|---|---|
+| 1 | clear dawn | 1 | 207 | 15.3 | 86% |
+| 1 | clear dawn | 2 | 203 | 15.9 | 93% |
+| 1 | clear dawn | 3 | 203 | 18.1 | 60% |
+| 1 | clear dawn | 4 | 225 | 15.1 | 100% |
+| 1 | clear dawn | 5 | 199 | 16.7 | 84% |
+| 1 | clear dawn | 6 | 206 | 17.3 | 71% |
+| 1 | clear dawn | 7 | 190 | 18.1 | 63% |
+| 1 | clear dawn | 8 | 193 | 17.4 | 76% |
+| 1 | clear dawn | 9 | 201 | 18.5 | 58% |
+| 1 | clear dawn | 10 | 183 | 18.5 | 60% |
+| 1 | clear dawn | 11 | 216 | 19.3 | 28% |
+| 1 | clear dawn | 21 | 206 | 19.2 | 32% |
+
+## The screen's pacing (how long each picture stayed)
+
+2457 pictures over 8572 refreshes: 17.20 fps on screen
+| longest a picture stayed in the record | records | share |
+|---|---|---|
+| 3 refreshes (on time) | 1004 | 46.7% |
+| 4 refreshes (a hitch) | 1114 | 51.8% |
+| 5 refreshes (a hitch) | 34 | 1.6% |
+Hitches in a row: 1: 180, 2: 35, 3: 14, 4: 10, 5: 4, 6+: 23

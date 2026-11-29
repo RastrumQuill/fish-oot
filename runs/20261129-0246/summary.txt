@@ -1,0 +1,8 @@
+Morning runs 20261129-0246
+
+ 1. fixab-old-1                  done        447 packets    3.4 MB   370 s  
+ 2. fixab-new-1                  done        441 packets    3.3 MB   303 s  
+ 3. fixab-old-2                  done        447 packets    3.4 MB   309 s  
+ 4. fixab-new-2                  done        441 packets    3.3 MB   303 s  
+ 5. hwscenes                     incomplete  134 packets    0.0 MB  1714 s  no packets for 240 s: the game stopped
+ 6. hw-replay-g14o2              done        146 packets    1.0 MB   365 s  

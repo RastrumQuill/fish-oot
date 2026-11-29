@@ -1,0 +1,36 @@
+Console test suite: 20261129-0246
+
+1. Did each run work
+
+  ok   fixab-old-1            frames 3760, sets 756, hash B21C8EDC
+  ok   fixab-new-1            frames 3763, sets 762, hash 18BEDE55
+  ok   fixab-old-2            frames 3760, sets 756, hash B21C8EDC
+  ok   fixab-new-2            frames 3763, sets 762, hash 18BEDE55
+  FAIL hwscenes               did not finish (no FISHMOD-DONE: hung, crashed, or ran out of time)
+  ok   hw-replay-g14o2        replay 5000 frames, 214 checks: in step, no repairs
+
+2. Do a build's own runs agree (the same ROM twice must do the same thing)
+
+  ok   fixab-old              2 runs agree
+  ok   fixab-new              2 runs agree
+
+3. How fast (the frames the bench counts; ms a frame)
+
+  run                       fps   period   update     draw      RSP      RDP  slow %
+  fixab-old-1             17.30    57.79    25.92    23.80    38.03    47.74    67.8
+  fixab-new-1             17.43    57.38    25.21    23.82    37.67    47.45    67.2
+  fixab-old-2             17.28    57.86    25.99    23.77    38.00    47.74    69.0
+  fixab-new-2             17.46    57.28    25.20    23.72    37.65    47.43    67.7
+  hwscenes               (no frame log)
+  hw-replay-g14o2         19.63    50.94     4.03     7.85    12.73    21.63     1.9
+
+4. Each build against hw-base (CPU = update + draw; the spread is between a build's own runs: a difference
+   smaller than the spreads is noise)
+
+  (no run of hw-base with a frame log: nothing to compare with)
+
+5. The same over frames 60 to 860 only, where every build plays the same game (the fair comparison: after
+   that the builds' cameras part and they aren't doing the same work)
+
+
+RESULT: 1 run(s) FAILED
