@@ -40,3 +40,19 @@ and the ROM read back out of it again: still as sent, or not).
 
 All three ROMs were rebuilt at 33 MB (the build padded to the next 8 MB; they were 32 KB over 32 MB, so 40 MB).
 "New" and the scene walk also have the sky fix (a sky texture is never shown while it's being read).
+
+## The cart check (29 November)
+
+**`fish-oot-cartcheck.bps`** (`--script hw_cartcheck`): after the first try's crumpled Link, and an RCP hang in the scene
+walk ("HungUp on Thread 4 / RCP is HUNG UP!!", right after a cutscene) that the same ROM doesn't give in ares. Both,
+and the upload timeouts, are what a console misreading the cart would give; or the hang is a real fault of the build
+on hardware. This tells the two apart: the game reads the ROM's first 32 MB off the cart bus 30 times (the PI's DMA, as
+it reads its own files), and each pass's sum goes on screen and over USB:
+
+    FISHMOD-CART pass 7 sum 4911B5B7 same
+
+- Every pass "same", sum `4911B5B7` (what `fishmod/tools/cartsum.py` gives for this ROM, and what ares gives): the
+  console reads the cart right. The hang is then the build's, and the scene it stopped in (the run's debug.log) is
+  where to look.
+- Any pass "DIFFERS", or a sum that isn't `4911B5B7`: the cart, its seating or its contacts. Nothing run since the
+  trouble began says anything about the build.

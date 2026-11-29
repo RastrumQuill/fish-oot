@@ -1101,6 +1101,7 @@ static s32 InputRec_Pump(void);
 #endif
 #include "fishmod_debug_pcprof.inc.c" // the PC-sampling profiler (FISHMOD_PCPROF)
 #include "fishmod_debug_inputrec.inc.c" // the input recorder and its replay (FISHMOD_INPUTREC, FISHMOD_INPUTPLAY)
+#include "fishmod_debug_cartcheck.inc.c" // the cart read back by the console (FISHMOD_CARTCHECK)
 #include "fishmod_debug_rdpbench.inc.c" // the RDP calibration bench (FISHMOD_RDP_BENCH)
 
 #include "fishmod_debug_vrtime.inc.c" // the VR4300 timing tests (FISHMOD_VRTIME)
@@ -1171,6 +1172,9 @@ static void StateHash_Update(PlayState* play) {
 f32 gFishmodDebugCam[10]; // the last frame's view (eye, at), the active camera, the buttons held: for the emulator
 
 void Fishmod_DebugPlayUpdate(PlayState* play) {
+#ifdef FISHMOD_CARTCHECK
+    CartCheck_Frame();
+#endif
     Player* player = GET_PLAYER(play);
 
     sPlayFrames++;
