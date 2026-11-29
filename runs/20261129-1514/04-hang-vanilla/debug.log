@@ -1,0 +1,6 @@
+15:36:39 [Debug]: Started
+15:37:02 FISHMOD-START
+15:39:21 FISHMOD-CHECK frames 2714 sets 43 sethash 00000000 replay 0/0 early 0 late 0 forced 0 snaps 0 rng 0
+15:39:21 FISHMOD-DONE
+15:39:22 FISHMOD-HALTED (the run is over: the picture stays until the console is switched off)
+15:39:25 [Debug]: Stopped

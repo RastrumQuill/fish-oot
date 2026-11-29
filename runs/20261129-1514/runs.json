@@ -1,0 +1,62 @@
+[
+ {
+  "run": 1,
+  "label": "hang-shipped",
+  "patch": "releases\\fish-oot-hang-shipped.bps",
+  "minutes_max": 8.0,
+  "status": "incomplete",
+  "started": "2026-11-29 15:14:52",
+  "patch_sha1": "a60b1ed2648b6aba17efa571b4399606932ccb12",
+  "upload_check": "ok",
+  "error": "no packets for 240 s: the game stopped",
+  "cart_after": "read-back failed",
+  "packets": 12,
+  "bytes": 768,
+  "packs": 1,
+  "seconds": 482
+ },
+ {
+  "run": 2,
+  "label": "hang-nostrips",
+  "patch": "releases\\fish-oot-hang-nostrips.bps",
+  "minutes_max": 8.0,
+  "status": "incomplete",
+  "started": "2026-11-29 15:22:53",
+  "patch_sha1": "03475550d7394d6e8e085975af2362b91d27196b",
+  "upload_check": "ok",
+  "error": "still running after 8 minutes: stopped",
+  "cart_after": "ok",
+  "packets": 12,
+  "bytes": 768,
+  "packs": 1,
+  "seconds": 521
+ },
+ {
+  "run": 3,
+  "label": "hang-notexpack",
+  "patch": "releases\\fish-oot-hang-notexpack.bps",
+  "minutes_max": 8.0,
+  "status": "done",
+  "started": "2026-11-29 15:31:34",
+  "patch_sha1": "6dca6f8b34f2dbe756cf334bbdc8e5dcbced48a8",
+  "upload_check": "ok",
+  "packets": 14,
+  "bytes": 896,
+  "packs": 1,
+  "seconds": 227
+ },
+ {
+  "run": 4,
+  "label": "hang-vanilla",
+  "patch": "releases\\fish-oot-hang-vanilla.bps",
+  "minutes_max": 8.0,
+  "status": "done",
+  "started": "2026-11-29 15:35:22",
+  "patch_sha1": "dc2d14b7037bee106f0e7159290114529c95f20d",
+  "upload_check": "ok",
+  "packets": 14,
+  "bytes": 896,
+  "packs": 1,
+  "seconds": 244
+ }
+]

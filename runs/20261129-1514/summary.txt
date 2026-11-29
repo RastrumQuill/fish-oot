@@ -1,0 +1,6 @@
+Morning runs 20261129-1514
+
+ 1. hang-shipped                 incomplete   12 packets    0.0 MB   482 s  no packets for 240 s: the game stopped
+ 2. hang-nostrips                incomplete   12 packets    0.0 MB   521 s  still running after 8 minutes: stopped
+ 3. hang-notexpack               done         14 packets    0.0 MB   227 s  
+ 4. hang-vanilla                 done         14 packets    0.0 MB   244 s  
