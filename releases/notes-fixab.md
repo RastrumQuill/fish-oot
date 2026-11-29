@@ -56,3 +56,37 @@ it reads its own files), and each pass's sum goes on screen and over USB:
   where to look.
 - Any pass "DIFFERS", or a sum that isn't `4911B5B7`: the cart, its seating or its contacts. Nothing run since the
   trouble began says anything about the build.
+
+## Results (console, run 20261129-0246)
+
+| | old (2 runs) | new (2 runs) | difference |
+|---|---|---|---|
+| frame time | 57.79 / 57.86 ms | 57.38 / 57.28 ms | -0.5 ms |
+| update | 25.92 / 25.99 ms | 25.21 / 25.20 ms | -0.75 ms |
+| RSP | 38.03 / 38.00 ms | 37.67 / 37.65 ms | -0.36 ms |
+| RDP | 47.74 / 47.74 ms | 47.45 / 47.43 ms | -0.30 ms |
+| slow frames | 67.8 / 69.0% | 67.2 / 67.7% | -1 point |
+
+Each build's two runs agree (the same frames, the same sets, the same hash). The fixes cost nothing: a little faster.
+
+The replay ran on the console for the first time: 5,000 frames, 214 checks, in step, no repairs.
+
+## The hang
+
+The scene walk stopped twice at the same place: "HungUp on Thread 4 / RCP is HUNG UP!!" as the walk leaves
+Ganondorf's room at the end of his introduction (between the heartbeats at frames 25,620 and 25,820; in ares frame
+25,700 is his title card, then the fade to the next scene). The ROM read back out of the cart afterwards was still as
+sent: not the cart. ares runs through it.
+
+The walk leaves that room mid-introduction, which the game never does: it may be the walk's own doing, as the grotto
+crash was. `hw_ganon` is the walk over three scenes (Lake Hylia, Ganondorf's room, Mido's house; 2,722 frames, each
+build reaching FISHMOD-DONE in ares), built four ways:
+
+- `fish-oot-hang-shipped.bps`: `--hw --texpack --colpack --meshpack --gcc-all`
+- `fish-oot-hang-nostrips.bps`: the same with `--no-strips`
+- `fish-oot-hang-notexpack.bps`: the same without `--texpack`
+- `fish-oot-hang-vanilla.bps`: `--gcc-all` alone (the game's own microcode, no strips, no packs)
+
+All four hang: the walk's. The last doesn't: the mod's, and which of the first three do says where.
+
+The cart check (`fish-oot-cartcheck.bps`) is no longer in the queue: the read-back answered its question.

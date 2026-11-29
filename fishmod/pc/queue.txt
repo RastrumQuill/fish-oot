@@ -1,21 +1,9 @@
 # Each line: a patch (from the repository root), the most minutes it may take, a label.
-# FIRST: is the console reading the cart right? (releases/notes-fixab.md, "The cart check".) Link stands at the lake
-# while the game reads the ROM's first 32 MB off the cart 30 times; each pass's sum is on screen and in debug.log as a
-# FISHMOD-CART line. Every pass should say "same" with the sum 4911B5B7. If any differs, stop there: it's the cart,
-# its seating or its contacts, and the runs after it can't be trusted.
-releases/fish-oot-cartcheck.bps 15 cartcheck
-# The review fixes on the console (releases/notes-fixab.md). Every ROM here is 33 MB (they were 40: the build padded
-# to the next 8 MB, and 32 KB over 32 MB cost a quarter more to upload and read back). About 1 h 50 min in all.
-# 1. Frame times before and after the fixes: the frame-log bench at Lake Hylia. "old" is the code of the 27 November
-#    mod-strips test (rebuilt at 33 MB); "new" is the same bench with every fix since. Old, new, old, new.
-releases/fish-oot-fixab-old.bps 12 fixab-old-1
-releases/fish-oot-fixab-new.bps 12 fixab-new-1
-releases/fish-oot-fixab-old.bps 12 fixab-old-2
-releases/fish-oot-fixab-new.bps 12 fixab-new-2
-# 2. Every scene of the game, 150 frames each with nobody playing: that none crashes or hangs on the console, and
-#    each scene's frame times there.
-releases/fish-oot-hwscenes.bps 60 hwscenes
-# 3. The recorded opening replayed from power-on (fishmod/docs/hw-suite.md): never yet run on the console. LAST, and
-#    note: it writes the recording's empty save over the cart's save memory. Back the save up first if it matters, or
-#    delete this line.
-releases/hwsuite/hw-replay-g14o2.bps 12 hw-replay-g14o2
+# The scene walk's hang at Ganondorf's room (releases/notes-fixab.md, "The hang"): the walk over three scenes (Lake
+# Hylia, Ganondorf's room, Mido's house: about 2.5 minutes), built four ways. Which of them stop with "RCP is HUNG UP"
+# as the walk leaves Ganondorf's room says whose fault it is: all four, the walk's own (it leaves mid-introduction,
+# which the game never does); not the last, something of the mod's that the others still have.
+releases/fish-oot-hang-shipped.bps 8 hang-shipped
+releases/fish-oot-hang-nostrips.bps 8 hang-nostrips
+releases/fish-oot-hang-notexpack.bps 8 hang-notexpack
+releases/fish-oot-hang-vanilla.bps 8 hang-vanilla
