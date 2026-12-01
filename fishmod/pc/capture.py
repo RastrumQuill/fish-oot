@@ -11,8 +11,9 @@ through the speakers, plus screenshots to the clipboard, and a local web address
 Keys (in the window):
   S or F12      screenshot to the clipboard (and saved in fishmod/pc/captures/)
   A             the last 10 seconds of sound as a .wav (and a screenshot) in fishmod/pc/captures/
-  V             start recording video (picture and sound); V again stops it and saves it as an .mp4 in
-                fishmod/pc/captures/ (quitting while recording saves it too). Anywhere: Ctrl+Alt+V
+  V             start recording video (picture and sound, encoded as it plays); V again stops it and saves it as an
+                .mp4 in fishmod/pc/captures/ in a second or two, in the background (quitting while recording saves it
+                too). Anywhere: Ctrl+Alt+V
   F or F11      full screen on and off
   M             sound off and on
   L             the frame rate and delay shown in the corner
@@ -288,13 +289,16 @@ def list_video():
 
 
 class Recorder:
-    """A recording: every picture the card sends, written as it comes (Motion JPEG: cheap enough to keep up), the
-    sound kept beside it, then the two joined into one .mp4 (H.264 and AAC, by imageio-ffmpeg's ffmpeg) when it
-    stops. The pictures are laid on the card's refresh rate by their timestamps: a refresh the card didn't deliver
-    repeats the picture before, so the sound stays in step."""
+    """A recording, encoded as it's played: every picture the card sends goes straight to ffmpeg (H.264, by
+    imageio-ffmpeg's ffmpeg, on its own thread so the window never waits on it), and the sound straight to a .wav.
+    Stopping only joins the two (the video copied as it is, the sound to AAC): a second or two, whatever the length,
+    and done in the background. Without imageio-ffmpeg, the pictures go to a Motion JPEG .avi instead.
+    The pictures are laid on the card's refresh rate by their timestamps: a refresh the card didn't deliver repeats
+    the picture before, so the sound stays in step."""
 
     def __init__(self, video, audio, fps):
-        import cv2
+        import queue
+        import subprocess
 
         os.makedirs(SHOTS, exist_ok=True)
         self.base = os.path.join(SHOTS, time.strftime("video-%Y%m%d-%H%M%S"))
@@ -303,20 +307,68 @@ class Recorder:
         self.audio = audio
         frame, _ = video.frame()
         h, w = frame.shape[:2] if frame is not None else (480, 720)
-        self.writer = cv2.VideoWriter(self.base + ".avi", cv2.VideoWriter_fourcc(*"MJPG"), fps, (w, h))
         self.size = (w, h)
         self.t0 = None
         self.written = 0
         self.last = None
         self.lock = threading.Lock()
-        self.sound = []
+        self.proc = None
+        self.writer = None
+        try:
+            import imageio_ffmpeg
+
+            self.ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            self.vpath = self.base + ".video.mkv"  # (a .mkv stays playable even if this is killed part-way)
+            self.proc = subprocess.Popen(
+                [self.ffmpeg, "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}",
+                 "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
+                 "-pix_fmt", "yuv420p", self.vpath],
+                stdin=subprocess.PIPE)
+            self.queue = queue.Queue(maxsize=int(fps * 4))  # (a few seconds of slack if the encoder falls behind)
+            self.thread = threading.Thread(target=self._feed, daemon=True)
+            self.thread.start()
+        except Exception as e:
+            import cv2
+
+            print(f"(recording to Motion JPEG: no ffmpeg to encode as it plays: {e})")
+            self.ffmpeg = None
+            self.vpath = self.base + ".avi"
+            self.writer = cv2.VideoWriter(self.vpath, cv2.VideoWriter_fourcc(*"MJPG"), fps, (w, h))
+        self.wav = None
+        self.wpath = None
         if audio is not None:
+            self.wpath = self.base + ".wav"
+            self.wav = wave.open(self.wpath, "wb")
+            self.wav.setnchannels(CHANNELS)
+            self.wav.setsampwidth(2)
+            self.wav.setframerate(audio.rate)
             audio.recorder = self
+        self.sound_frames = 0
+        self.dropped = 0
         video.recorder = self
+
+    def _feed(self):
+        while True:
+            frame = self.queue.get()
+            if frame is None:
+                break
+            try:
+                self.proc.stdin.write(frame.tobytes())
+            except Exception:
+                break
+
+    def _write(self, frame):
+        if self.writer is not None:
+            self.writer.write(frame)
+            return
+        try:
+            self.queue.put_nowait(frame)
+        except Exception:
+            self.dropped += 1  # (the encoder can't keep up: this refresh is lost rather than the window stalling)
 
     def add_frame(self, frame, t):
         with self.lock:
-            if self.writer is None:
+            if self.proc is None and self.writer is None:
                 return
             if self.t0 is None:
                 self.t0 = t
@@ -325,54 +377,84 @@ class Recorder:
             # the refresh this picture belongs to; any skipped ones repeat the last picture
             n = int(round((t - self.t0) * self.fps))
             while self.written < n and self.last is not None:
-                self.writer.write(self.last)
+                self._write(self.last)
                 self.written += 1
             if self.written <= n:
-                self.writer.write(frame)
+                self._write(frame)
                 self.written += 1
             self.last = frame
 
     def add_sound(self, data):
-        if self.t0 is not None:
-            self.sound.append(data.copy())
+        with self.lock:
+            if self.t0 is not None and self.wav is not None:
+                self.wav.writeframes(data.tobytes())
+                self.sound_frames += len(data)
 
     def seconds(self):
         return self.written / self.fps
 
-    def stop(self):
-        """closes the files and joins them; returns the path of what was saved"""
+    def stop(self, on_done=None):
+        """stops recording now; closes and joins the files in the background (on_done(path) when saved). Returns
+        the thread doing it (join it before the program exits)."""
         with self.lock:
             self.video.recorder = None
             if self.audio is not None:
                 self.audio.recorder = None
-            self.writer.release()
-            self.writer = None
-        wav = None
-        if self.sound:
-            wav = self.base + ".wav"
-            with wave.open(wav, "wb") as w:
-                w.setnchannels(CHANNELS)
-                w.setsampwidth(2)
-                w.setframerate(self.audio.rate)
-                w.writeframes(np.concatenate(self.sound).tobytes())
-        try:
-            import subprocess
+            proc, writer, wav = self.proc, self.writer, self.wav
+            self.proc = self.writer = self.wav = None
+        if wav is not None:
+            wav.close()
 
-            import imageio_ffmpeg
+        def finish():
+            path = self.vpath
+            if writer is not None:
+                writer.release()
+            if proc is not None:
+                self.queue.put(None)
+                self.thread.join()
+                try:
+                    proc.stdin.close()
+                except Exception:
+                    pass
+                proc.wait()
+            has_sound = self.wpath is not None and self.sound_frames > 0
+            if self.ffmpeg is None:
+                try:
+                    import imageio_ffmpeg
 
-            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-            cmd = [ffmpeg, "-loglevel", "error", "-y", "-i", self.base + ".avi"]
-            if wav:
-                cmd += ["-i", wav, "-c:a", "aac", "-b:a", "192k", "-shortest"]
-            cmd += ["-c:v", "libx264", "-crf", "16", "-preset", "veryfast", "-pix_fmt", "yuv420p", self.base + ".mp4"]
-            subprocess.run(cmd, check=True)
-            os.remove(self.base + ".avi")
-            if wav:
-                os.remove(wav)
-            return self.base + ".mp4"
-        except Exception as e:
-            print(f"recording kept as .avi{' and .wav' if wav else ''} (not joined into an .mp4: {e})")
-            return self.base + ".avi"
+                    self.ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+                except Exception as e:
+                    print(f"recording kept as {os.path.basename(path)}{' and .wav' if has_sound else ''} "
+                          f"(not joined into an .mp4: {e})")
+                    on_done and on_done(path)
+                    return
+            try:
+                import subprocess
+
+                out = self.base + ".mp4"
+                cmd = [self.ffmpeg, "-loglevel", "error", "-y", "-i", path]
+                if has_sound:
+                    cmd += ["-i", self.wpath, "-c:a", "aac", "-b:a", "192k", "-shortest"]
+                # an .mkv from the live encoder is only copied; an .avi (Motion JPEG) has to be encoded
+                cmd += (["-c:v", "copy"] if path.endswith(".mkv") else
+                        ["-c:v", "libx264", "-crf", "16", "-preset", "veryfast", "-pix_fmt", "yuv420p"])
+                cmd += ["-movflags", "+faststart", out]
+                subprocess.run(cmd, check=True)
+                os.remove(path)
+                if self.wpath is not None:
+                    os.remove(self.wpath)
+                if self.dropped:
+                    print(f"(the encoder fell behind: {self.dropped} refreshes left out of {out})")
+                print(f"recording saved: {out}")
+                on_done and on_done(out)
+            except Exception as e:
+                print(f"recording kept as {os.path.basename(path)}{' and .wav' if has_sound else ''} "
+                      f"(not joined into an .mp4: {e})")
+                on_done and on_done(path)
+
+        t = threading.Thread(target=finish)
+        t.start()
+        return t
 
 
 class Audio:
@@ -700,6 +782,8 @@ def main():
     record_request = threading.Event()
     global_hotkey(shot_request.set, record_request.set)
     recorder = None
+    finishing = []  # (recordings being saved in the background)
+    saved = []      # (their paths, once saved: shown in the window)
 
     cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
     cv2.resizeWindow(WINDOW, 960, 720)
@@ -759,6 +843,8 @@ def main():
             if cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:
                 break
             raw, _ = video.frame()
+            if saved:
+                message, message_until = f"saved {os.path.basename(saved.pop(0))}", now + 2.5
             if (record_request.is_set() or (key != -1 and key < 0x10000 and chr(key & 0xFF).lower() == "v")) and \
                     raw is not None:
                 record_request.clear()
@@ -766,9 +852,9 @@ def main():
                     recorder = Recorder(video, audio, args.fps)
                     message, message_until = "recording (V again to stop)", now + 1.5
                 else:
-                    path = recorder.stop()
+                    finishing.append(recorder.stop(saved.append))
                     recorder = None
-                    message, message_until = f"saved {os.path.basename(path)}", now + 2.5
+                    message, message_until = "recording stopped (saving in the background)", now + 2.0
                 key = -1
             if shot_request.is_set() and raw is not None:
                 shot_request.clear()
@@ -804,7 +890,11 @@ def main():
                 message, message_until = "frame analyzer reset", now + 1.0
     finally:
         if recorder is not None:
-            print(f"recording saved: {recorder.stop()}")
+            finishing.append(recorder.stop())
+        for t in finishing:
+            if t.is_alive():
+                print("finishing the recording...")
+            t.join()
         # the frame analyzer's totals: printed and saved beside the screenshots
         try:
             report = video.analyzer.report()
