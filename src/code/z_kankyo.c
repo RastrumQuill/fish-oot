@@ -658,6 +658,22 @@ void Environment_UpdateStorm(EnvironmentContext* envCtx, UNUSED u8 arg1) {
                 break;
 
             case STORM_STATE_ON:
+                if (!gSkyboxIsChanging && (envCtx->stormRequest == STORM_REQUEST_STOP) &&
+                    (Fishmod_WeatherRolled() != FISHMOD_WEATHER_CLEAR)) {
+                    // fishmod: the Song of Storms' rain ending on a day that's overcast or rainy of its own: back to
+                    // the day's weather, not to a clear sky (the clouds and the darker light stay; the day's own rain
+                    // falls on, its sound started again)
+                    gWeatherMode = WEATHER_MODE_CLEAR;
+                    envCtx->stormRequest = STORM_REQUEST_NONE;
+                    if (Fishmod_WeatherRolled() == FISHMOD_WEATHER_RAIN) {
+                        envCtx->precipitation[PRECIP_RAIN_MAX] = 20;
+                        Fishmod_WeatherRainSound();
+                    } else {
+                        envCtx->precipitation[PRECIP_RAIN_MAX] = 0;
+                        envCtx->stormState = STORM_STATE_OFF;
+                    }
+                    break;
+                }
                 if (!gSkyboxIsChanging && (envCtx->stormRequest == STORM_REQUEST_STOP)) {
                     gWeatherMode = WEATHER_MODE_CLEAR;
                     envCtx->changeSkyboxState = CHANGE_SKYBOX_REQUESTED;
@@ -833,6 +849,35 @@ void Environment_UpdateSkybox(u8 skyboxId, EnvironmentContext* envCtx, SkyboxCon
             }
         }
 
+        // fishmod: a sky texture that's being loaded is never the one shown. The game reads the new texture, then its
+        // palette, straight into the buffer the sky is drawn from, over several frames (the files are compressed), and
+        // counted on it being out of sight by then: two frames' grace at the start of a weather change, and at its
+        // end whichever half of the time of day it happened to be. Shown mid-load it's static in the sky. The other
+        // texture stays up until this one and its palette are whole, and a weather change's blend waits for it.
+        {
+            s32 busy1 = (envCtx->skybox1Index != newSkybox1Index) ||
+                        ((envCtx->skyboxDmaState >= SKYBOX_DMA_TEXTURE1_START) &&
+                         (envCtx->skyboxDmaState <= SKYBOX_DMA_TLUT1_START));
+            s32 busy2 = (envCtx->skybox2Index != newSkybox2Index) ||
+                        ((envCtx->skyboxDmaState >= SKYBOX_DMA_TEXTURE2_START) &&
+                         (envCtx->skyboxDmaState <= SKYBOX_DMA_TLUT2_START));
+
+            if ((busy1 || busy2) && (envCtx->changeSkyboxState >= CHANGE_SKYBOX_ACTIVE)) {
+                envCtx->changeSkyboxTimer++; // (the change's blend hasn't started until both are there)
+            }
+            // (the one being read now is the one hidden: with both to come, the first is read behind the second,
+            // then the second behind the first)
+            if ((envCtx->skyboxDmaState >= SKYBOX_DMA_TEXTURE1_START) &&
+                (envCtx->skyboxDmaState <= SKYBOX_DMA_TLUT1_START)) {
+                skyboxBlend = 255; // (the second texture alone)
+            } else if (envCtx->skyboxDmaState >= SKYBOX_DMA_TEXTURE2_START) {
+                skyboxBlend = 0; // (the first alone)
+            } else if (busy1) {
+                skyboxBlend = 255;
+            } else if (busy2) {
+                skyboxBlend = 0;
+            }
+        }
         envCtx->skyboxBlend = skyboxBlend;
     }
 }

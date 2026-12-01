@@ -821,6 +821,7 @@ s32 Fishmod_WeatherRoll(s16 sceneId, s32 day);
 void Fishmod_OnEnvironmentInit(struct PlayState* play);
 s32 Fishmod_Weather(struct PlayState* play);
 s32 Fishmod_WeatherRolled(void);
+void Fishmod_WeatherRainSound(void);
 s32 Fishmod_WeatherToday(struct PlayState* play, s16 skyboxId, s32 beforeEnvInit);
 s32 Fishmod_WeatherDay(void);
 s32 Fishmod_WeatherWholeScene(s16 sceneId, s32 tagType);

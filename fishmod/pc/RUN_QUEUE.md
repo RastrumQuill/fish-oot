@@ -5,8 +5,8 @@ the first minute.
 
 ## Once
 
-1. The repository on this branch: `git fetch origin claude/harkinian-tp-fishing-refactor-clean`, then
-   `git checkout claude/harkinian-tp-fishing-refactor-clean`. After that, each run starts with a `git pull`.
+1. The repository on its default branch, `claude/harkinian-tp-fishing-mod-ehepm9` (what a plain clone or pull
+   gives). Each run starts with a `git pull`.
 2. Python: the `fishoot` environment from `setup.bat` is found on its own, with no Anaconda Prompt needed. Any other
    Python 3 works too, because the runner needs nothing beyond the standard library.
 3. The SummerCart64 connected over USB, with `sc64deployer.exe` anywhere under Downloads, Desktop or Documents, or

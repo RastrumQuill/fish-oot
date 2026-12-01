@@ -422,6 +422,20 @@ def one_run(n, patch, minutes, label, rom, deployer, stamp_dir, first, power=Non
         dbg.stop()
         packer.step(final=True)
         shutil.rmtree(spool, ignore_errors=True)
+        if info.get("status") != "done":
+            # a run that didn't finish: is it the cart? Its own account of itself, and the ROM read back out of it
+            # again (it was the same as what was sent before the run: if it isn't now, the cart's memory or its link
+            # lost it, and the game's oddities were that, not the build)
+            cart_log = os.path.join(folder, "cart.log")
+            try:
+                run_capture([deployer, "info"], cart_log, 60)
+                if os.path.exists(rom_out):
+                    after = verify_upload(deployer, rom_out, cart_log)
+                    info["cart_after"] = after
+                    log("  the ROM in the cart after the run: %s" % ("still as sent" if after == "ok" else after))
+            except Exception as e:  # (the cart not answering at all is an answer too)
+                info["cart_after"] = "no answer (%s)" % e
+                log("  the cart didn't answer after the run: %s" % e)
         if os.path.exists(rom_out):
             os.remove(rom_out)
     info["packets"] = packer.count
