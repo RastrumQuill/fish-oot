@@ -11,6 +11,7 @@
 #include "fishmod_feel.h"
 
 s32 gFishmodTestCallFish;
+s32 gFishmodNoInterface;
 u8 gFishmodFightTest;
 s32 gFishmodFT[FT_MAX] = { [FT_STAMINA_MIN] = 0x7FFFFFFF };
 void* gFishmodDebugRod;
@@ -435,9 +436,7 @@ static void Fishmod_TourUpdate(PlayState* play) {
 #ifdef FISHMOD_SHOWCASE
     // the showcase (fishmod/scripts/showcase.inc.c): the morning held, the HUD off
     gSaveContext.save.dayTime = FISHMOD_SCRIPT_TIME;
-    Interface_ChangeHudVisibilityMode(HUD_VISIBILITY_NOTHING);
-    // (and every part of it gone now: the fade to nothing stalls while the view is frozen)
-    { InterfaceContext* ic = &play->interfaceCtx; ic->aAlpha = ic->bAlpha = ic->cLeftAlpha = ic->cDownAlpha = ic->cRightAlpha = ic->healthAlpha = ic->magicAlpha = ic->minimapAlpha = 0; ic->startAlpha = 0; }
+    gFishmodNoInterface = true;
 #endif
 #ifdef FISHMOD_EDGE_AB
     {

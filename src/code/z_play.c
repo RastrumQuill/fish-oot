@@ -1184,7 +1184,7 @@ void Play_DrawOverlayElements(PlayState* this) {
         KaleidoScopeCall_Draw(this);
     }
 
-    if (gSaveContext.gameMode == GAMEMODE_NORMAL) {
+    if ((gSaveContext.gameMode == GAMEMODE_NORMAL) && !gFishmodNoInterface) { // fishmod: the showcase draws no HUD
         Interface_Draw(this);
     }
 

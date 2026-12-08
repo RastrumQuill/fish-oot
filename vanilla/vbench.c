@@ -653,6 +653,7 @@ static VBenchView sViews[] = {
 #undef SHOWCASE_STOP
 #define VIEW_HOLD 260
 #define VIEW_FREEZE 150
+s32 gVBenchNoInterface; // (z_play.c, patched by fishmod/tools/showcase.sh: no HUD drawn)
 static s32 sView;
 static s32 sViewFrame;
 static s32 sViewReady;
@@ -676,9 +677,8 @@ static void VBench_View(PlayState* play, Player* player) {
         Play_ChangeCameraStatus(play, CAM_ID_MAIN, CAM_STAT_WAIT);
         Play_ChangeCameraStatus(play, sCamId, CAM_STAT_ACTIVE);
     }
-    Interface_ChangeHudVisibilityMode(HUD_VISIBILITY_NOTHING);
-    // (and every part of it gone now: the fade to nothing stalls while the view is frozen)
-    { InterfaceContext* ic = &play->interfaceCtx; ic->aAlpha = ic->bAlpha = ic->cLeftAlpha = ic->cDownAlpha = ic->cRightAlpha = ic->healthAlpha = ic->magicAlpha = ic->minimapAlpha = 0; ic->startAlpha = 0; }
+    gVBenchNoInterface = true;
+    player->actor.draw = NULL; // (Link out of the pictures altogether)
     if (++sViewFrame >= VIEW_HOLD) {
         sViewFrame = 0;
         sView = (sView + 1) % ARRAY_COUNT(sViews);

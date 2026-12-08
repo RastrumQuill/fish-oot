@@ -758,6 +758,7 @@ typedef enum FishmodFightTally {
     FT_KEEP,         // FT_KEEP + n: the bait test's readings (fishmod_debug_angler.inc.c)
     FT_MAX = FT_KEEP + 16
 } FishmodFightTally;
+extern s32 gFishmodNoInterface; // no HUD drawn at all (the showcase pictures: fishmod/scripts/showcase.inc.c)
 extern u8 gFishmodFightTest;
 extern s32 gFishmodFT[FT_MAX];
 #if FISHMOD_DEBUG

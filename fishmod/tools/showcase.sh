@@ -22,6 +22,11 @@ python3 - "$TREE/src/code/vbench.c" <<'P'
 import sys
 p = sys.argv[1]
 s = open(p).read()
+z = p.replace("vbench.c", "z_play.c")
+t = open(z).read()
+old = "        Interface_Draw(this);"
+assert t.count(old) == 1
+open(z, "w").write(t.replace(old, "        { extern s32 gVBenchNoInterface; if (!gVBenchNoInterface) Interface_Draw(this); }"))
 open(p, "w").write("#define VBENCH_VIEW 1\n#define VBENCH_VIEW_LINK { -3300.0f, -800.0f, 4600.0f }\n"
                    "#define VBENCH_VIEW_TIME 0x6000\n" + s)
 P
