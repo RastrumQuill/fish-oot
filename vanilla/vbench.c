@@ -29,6 +29,7 @@
 #include "save.h"
 #include "environment.h"
 #include "camera.h"
+#include "interface.h"
 #include "bgcheck.h"
 #include "message.h"
 #include "sys_math.h"
@@ -124,6 +125,9 @@ void VBench_Boot(void) {
     Inventory_ChangeEquipment(EQUIP_TYPE_TUNIC, EQUIP_VALUE_TUNIC_ZORA);
     Inventory_ChangeEquipment(EQUIP_TYPE_SHIELD, EQUIP_VALUE_SHIELD_HYLIAN);
     SET_EVENTCHKINF(EVENTCHKINF_RESTORED_LAKE_HYLIA);
+#ifdef VBENCH_VIEW
+    SET_EVENTCHKINF(EVENTCHKINF_4A); // (the Water Temple beaten: the lake's own rain gone, a clear sky as the mod's)
+#endif
     gSaveContext.respawnFlag = 0;
     gSaveContext.respawn[RESPAWN_MODE_DOWN].entranceIndex = ENTR_LOAD_OPENING;
     gSaveContext.seqId = (u8)NA_BGM_DISABLED;
@@ -629,6 +633,35 @@ static void VBench_Route(PlayState* play, Player* player) {
     }
 }
 
+#ifdef VBENCH_VIEW
+/**
+ * The view mode (fishmod/tools/showcase.sh): no route, a fixed camera at VBENCH_VIEW_EYE looking at VBENCH_VIEW_AT,
+ * the HUD off and the time held at VBENCH_VIEW_TIME, Link put at VBENCH_VIEW_LINK (out of the view): the unmodified
+ * game's side of the mod's showcase pictures (fishmod/scripts/showcase.inc.c, the same cameras).
+ */
+static void VBench_View(PlayState* play, Player* player) {
+    static s16 sCamId = SUB_CAM_ID_DONE;
+    static Vec3f sEye = VBENCH_VIEW_EYE;
+    static Vec3f sAt = VBENCH_VIEW_AT;
+    static Vec3f sLink = VBENCH_VIEW_LINK;
+
+    gSaveContext.save.dayTime = VBENCH_VIEW_TIME;
+    if (sPlayFrames == 22) {
+        player->actor.world.pos = player->actor.prevPos = player->actor.home.pos = sLink;
+    }
+    if (sPlayFrames < 40) {
+        return;
+    }
+    if (sCamId == SUB_CAM_ID_DONE) {
+        sCamId = Play_CreateSubCamera(play);
+        Play_ChangeCameraStatus(play, CAM_ID_MAIN, CAM_STAT_WAIT);
+        Play_ChangeCameraStatus(play, sCamId, CAM_STAT_ACTIVE);
+    }
+    Interface_ChangeHudVisibilityMode(HUD_VISIBILITY_NOTHING);
+    Play_SetCameraAtEye(play, sCamId, &sAt, &sEye);
+}
+#endif
+
 /** Once a play frame (inside Play_Update, as the mod's debug update). */
 void VBench_Update(PlayState* play) {
     Player* player = GET_PLAYER(play);
@@ -644,7 +677,11 @@ void VBench_Update(PlayState* play) {
         PcProf_Start();
     }
     if (sPlaced && (player != NULL)) {
+#ifdef VBENCH_VIEW
+        VBench_View(play, player);
+#else
         VBench_Route(play, player);
+#endif
     }
     PcProf_Update();
 }
