@@ -1,4 +1,7 @@
-// The showcase's cameras (fishmod/tools/showcase.sh): SHOWCASE_STOP(-700, -700, 2900, -1200, -1313, 6000, "Overview from the north beach")
+// The showcase's cameras (fishmod/tools/showcase.sh), one per line: eye x, y, z, at x, y, z, title. Read by the
+// mod's showcase script (showcase.inc.c) and the vanilla bench's view mode (vanilla/vbench.c, VBENCH_VIEW) alike.
+// The water's surface is at y -1313. Cameras above the water only: from a free camera under it the unmodified game
+// draws no underwater tint (that follows Link), so an under-the-water pair wouldn't be a fair before.
 SHOWCASE_STOP(-700, -1200, 2900, -400, -1330, 3600, "North beach")
 SHOWCASE_STOP(-3600, -1150, 5150, -3900, -1360, 5550, "West weed flat")
 SHOWCASE_STOP(-150, -1100, 6500, -800, -1313, 7100, "Island shallows")
