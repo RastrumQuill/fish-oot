@@ -432,6 +432,11 @@ static void Fishmod_TourUpdate(PlayState* play) {
         Fishmod_TourGo(sTourStop + 1);
     }
 #endif
+#ifdef FISHMOD_SHOWCASE
+    // the showcase (fishmod/scripts/showcase.inc.c): the morning held, the HUD off
+    gSaveContext.save.dayTime = FISHMOD_SCRIPT_TIME;
+    Interface_ChangeHudVisibilityMode(HUD_VISIBILITY_NOTHING);
+#endif
 #ifdef FISHMOD_EDGE_AB
     {
         // An exact A/B of the props' two edge modes (fishmod/tools/edge_ab_capture.py): once the camera has

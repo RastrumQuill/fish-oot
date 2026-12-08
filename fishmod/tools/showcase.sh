@@ -1,54 +1,62 @@
 #!/usr/bin/env bash
 # Before/after pictures of Lake Hylia: the unmodified game (vanilla/vbench.c's view mode) and the mod
-# (fishmod/scripts/showcase_N.inc.c) from the same fixed cameras, a clear morning, the HUD off, each captured in ares
-# and laid side by side. Writes <outdir>/view_N_vanilla.png, view_N_mod.png and view_N.png (the pair).
+# (fishmod/scripts/showcase.inc.c) from the same fixed cameras (fishmod/scripts/showcase_stops.h), a clear morning
+# held still, the HUD off; each view captured from ares's raw frames (fishmod/tools/showcase_capture.py) and the two
+# laid side by side. Writes <outdir>/vanilla/view_NN.png, <outdir>/mod/view_NN.png and <outdir>/pair_NN.png.
 #
-# Usage: fishmod/tools/showcase.sh <outdir> [views...]   (default views: 1 2 3; needs ares, Xvfb, as harness.py)
+# Usage: fishmod/tools/showcase.sh <outdir>   (needs ares with the ARES_AUTOSHOT patch, Xvfb)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-OUT="$(realpath -m "$1")"; shift
-VIEWS="${*:-1 2 3}"
+ROOT="$(pwd)"
+OUT="$(realpath -m "$1")"
 mkdir -p "$OUT"
-export ARES="${ARES:-/opt/src/ares/build/rundir/bin/ares}" DISP="${DISP:-:190}"
-TREE="build/vanilla-bench"
-for v in $VIEWS; do
-    f="fishmod/scripts/showcase_$v.inc.c"
-    eye=$(sed -n 's/^#define SHOWCASE_EYE //p' "$f"); at=$(sed -n 's/^#define SHOWCASE_AT //p' "$f")
-    # the vanilla side: the bench tree with the view's defines in front of vbench.c
-    vanilla/build.sh >/dev/null 2>&1 || true  # (the tree and its apply; the plain bench ROM is rebuilt and kept)
-    python3 - "$TREE/src/code/vbench.c" "$eye" "$at" <<'P'
+export ARES="${ARES:-/opt/src/ares/build/rundir/bin/ares}"
+TREE="$ROOT/build/vanilla-bench"
+STOPS=fishmod/scripts/showcase_stops.h
+N=$(grep -c '^SHOWCASE_STOP(' "$STOPS")
+
+# the vanilla side: the bench tree (vanilla/build.sh sets it up and applies the bench), the view mode switched on
+vanilla/build.sh >/dev/null
+cp "$STOPS" "$TREE/src/code/vbench_showcase_stops.h"
+python3 - "$TREE/src/code/vbench.c" <<'P'
 import sys
-p, eye, at = sys.argv[1:]
+p = sys.argv[1]
 s = open(p).read()
-head = ("#define VBENCH_VIEW 1\n#define VBENCH_VIEW_EYE %s\n#define VBENCH_VIEW_AT %s\n"
-        "#define VBENCH_VIEW_LINK { 2150.0f, -1160.0f, 4750.0f }\n#define VBENCH_VIEW_TIME 0x6000\n" % (eye, at))
-open(p, "w").write(head + s)
+open(p, "w").write("#define VBENCH_VIEW 1\n#define VBENCH_VIEW_LINK { -3300.0f, -800.0f, 4600.0f }\n"
+                   "#define VBENCH_VIEW_TIME 0x6000\n" + s)
 P
-    (cd "$TREE" && make VERSION=ntsc-1.2 REGION=US NON_MATCHING=1 COMPARE=0 -j4 rom compress >/dev/null)
-    cp "$TREE/build/ntsc-1.2/oot-ntsc-1.2-compressed.z64" "$OUT/v.z64"
-    fishmod/build.sh --script "showcase_$v" --hw --texpack --colpack --meshpack --gcc-all >/dev/null
-    cp "$(ls -t fishmod/out/fish-oot-debug-showcase_$v-*.z64 | head -1)" "$OUT/m.z64"
-    for side in v m; do
-        rm -rf "$OUT/cap_$side"
-        fishmod/tools/ares_capture.sh "$OUT/$side.z64" "$OUT/cap_$side" 30 30 >/dev/null 2>&1 || true
-    done
-    name() { [ "$1" = v ] && echo vanilla || echo mod; }
-    for side in v m; do cp "$(ls "$OUT/cap_$side"/shot_*.png | tail -1)" "$OUT/view_${v}_$(name $side).png"; done
-    python3 - "$OUT" "$v" <<'P'
-import sys
+(cd "$TREE" && make VERSION=ntsc-1.2 REGION=US NON_MATCHING=1 COMPARE=0 -j4 rom compress >/dev/null)
+cp "$TREE/build/ntsc-1.2/oot-ntsc-1.2-compressed.z64" "$OUT/vanilla.z64"
+vanilla/build.sh >/dev/null  # (the plain bench back as it was)
+
+# the mod's side
+fishmod/build.sh --script showcase --hw --texpack --colpack --meshpack --gcc-all >/dev/null
+mv "$(ls -t fishmod/out/fish-oot-debug-showcase-*.z64 | head -1)" "$OUT/mod.z64"
+
+python3 fishmod/tools/showcase_capture.py "$OUT/vanilla.z64" "$OUT/vanilla" --views "$N" &
+python3 fishmod/tools/showcase_capture.py "$OUT/mod.z64" "$OUT/mod" --views "$N" --display :191
+wait
+rm -f "$OUT/vanilla.z64" "$OUT/mod.z64"
+
+python3 - "$OUT" "$STOPS" <<'P'
+import os, re, sys
 from PIL import Image, ImageDraw
-out, v = sys.argv[1:]
-a = Image.open(f"{out}/view_{v}_vanilla.png").convert("RGB")
-b = Image.open(f"{out}/view_{v}_mod.png").convert("RGB")
-pad = 8
-c = Image.new("RGB", (a.width + b.width + pad, a.height), (20, 20, 20))
-c.paste(a, (0, 0)); c.paste(b, (a.width + pad, 0))
-d = ImageDraw.Draw(c)
-for x, t in ((10, "BEFORE (vanilla)"), (a.width + pad + 10, "AFTER (fish-oot)")):
-    d.rectangle((x - 4, a.height - 30, x + 8 * len(t) + 6, a.height - 8), fill=(0, 0, 0))
-    d.text((x, a.height - 26), t, fill=(255, 255, 255))
-c.save(f"{out}/view_{v}.png")
+out, stops = sys.argv[1:]
+titles = re.findall(r'^SHOWCASE_STOP\(.*"(.*)"\)', open(stops).read(), re.M)
+for i, title in enumerate(titles, 1):
+    a, b = (os.path.join(out, side, "view_%02d.png" % i) for side in ("vanilla", "mod"))
+    if not (os.path.exists(a) and os.path.exists(b)):
+        continue
+    a, b = (Image.open(p).convert("RGB") for p in (a, b))
+    s = 3  # (the N64's picture, scaled up with sharp pixels)
+    a = a.resize((a.width * s, a.height * s), Image.NEAREST)
+    b = b.resize((b.width * s, b.height * s), Image.NEAREST)
+    pad, bar = 12, 34
+    c = Image.new("RGB", (a.width + b.width + pad, a.height + bar), (16, 16, 20))
+    c.paste(a, (0, bar)); c.paste(b, (a.width + pad, bar))
+    d = ImageDraw.Draw(c)
+    d.text((10, 10), "BEFORE: the original game   -   " + title, fill=(230, 230, 230))
+    d.text((a.width + pad + 10, 10), "AFTER: fish-oot", fill=(230, 230, 230))
+    c.save(os.path.join(out, "pair_%02d.png" % i))
 P
-    rm -rf "$OUT/v.z64" "$OUT/m.z64" "$OUT/cap_v" "$OUT/cap_m" fishmod/out/fish-oot-debug-showcase_$v-*.z64
-done
 echo "done: $OUT"

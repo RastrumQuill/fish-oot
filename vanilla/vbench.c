@@ -30,6 +30,7 @@
 #include "environment.h"
 #include "camera.h"
 #include "interface.h"
+#include "gfx_setupdl.h"
 #include "bgcheck.h"
 #include "message.h"
 #include "sys_math.h"
@@ -635,18 +636,36 @@ static void VBench_Route(PlayState* play, Player* player) {
 
 #ifdef VBENCH_VIEW
 /**
- * The view mode (fishmod/tools/showcase.sh): no route, a fixed camera at VBENCH_VIEW_EYE looking at VBENCH_VIEW_AT,
- * the HUD off and the time held at VBENCH_VIEW_TIME, Link put at VBENCH_VIEW_LINK (out of the view): the unmodified
- * game's side of the mod's showcase pictures (fishmod/scripts/showcase.inc.c, the same cameras).
+ * The view mode (fishmod/tools/showcase.sh): no route; fixed cameras (fishmod/scripts/showcase_stops.h, copied in as
+ * vbench_showcase_stops.h), each held VIEW_HOLD frames, everything that moves frozen once it has settled, the HUD off
+ * and the time held at VBENCH_VIEW_TIME, Link out of the views at VBENCH_VIEW_LINK: the unmodified game's side of the
+ * mod's showcase pictures (fishmod/scripts/showcase.inc.c, the same cameras). The marker in the corner is the mod's
+ * edge A/B one (red 8 * view number, blue 248 once frozen), for fishmod/tools/showcase_capture.py.
  */
+typedef struct VBenchView {
+    Vec3f eye;
+    Vec3f at;
+} VBenchView;
+#define SHOWCASE_STOP(ex, ey, ez, ax, ay, az, title) { { ex, ey, ez }, { ax, ay, az } },
+static VBenchView sViews[] = {
+#include "vbench_showcase_stops.h"
+};
+#undef SHOWCASE_STOP
+#define VIEW_HOLD 260
+#define VIEW_FREEZE 150
+static s32 sView;
+static s32 sViewFrame;
+static s32 sViewReady;
+
 static void VBench_View(PlayState* play, Player* player) {
     static s16 sCamId = SUB_CAM_ID_DONE;
-    static Vec3f sEye = VBENCH_VIEW_EYE;
-    static Vec3f sAt = VBENCH_VIEW_AT;
     static Vec3f sLink = VBENCH_VIEW_LINK;
+    static s32 sFrozenFrames;
+    static s16 sFrozenSky;
+    static s32 sFrozenState;
 
     gSaveContext.save.dayTime = VBENCH_VIEW_TIME;
-    if (sPlayFrames == 22) {
+    if (sPlayFrames <= 24) {
         player->actor.world.pos = player->actor.prevPos = player->actor.home.pos = sLink;
     }
     if (sPlayFrames < 40) {
@@ -658,7 +677,24 @@ static void VBench_View(PlayState* play, Player* player) {
         Play_ChangeCameraStatus(play, sCamId, CAM_STAT_ACTIVE);
     }
     Interface_ChangeHudVisibilityMode(HUD_VISIBILITY_NOTHING);
-    Play_SetCameraAtEye(play, sCamId, &sAt, &sEye);
+    if (++sViewFrame >= VIEW_HOLD) {
+        sViewFrame = 0;
+        sView = (sView + 1) % ARRAY_COUNT(sViews);
+        play->haltAllActors = false;
+    }
+    Play_SetCameraAtEye(play, sCamId, &sViews[sView].at, &sViews[sView].eye);
+    if (sViewFrame == VIEW_FREEZE) {
+        sFrozenFrames = play->gameplayFrames;
+        sFrozenSky = play->skyboxCtx.rot.y;
+        sFrozenState = play->state.frames;
+    }
+    sViewReady = sViewFrame >= VIEW_FREEZE + 30;
+    if (sViewFrame >= VIEW_FREEZE) {
+        play->gameplayFrames = sFrozenFrames;
+        play->skyboxCtx.rot.y = sFrozenSky;
+        play->state.frames = sFrozenState;
+        play->haltAllActors = true;
+    }
 }
 #endif
 
@@ -708,6 +744,18 @@ void VBench_Input(Input* input) {
 /** One line of text (as the mod's profile builds show only their profiler's line). */
 void VBench_DrawText(Gfx** gfxP) {
     GfxPrint printer;
+
+#ifdef VBENCH_VIEW
+    if (sPlaced) {
+        Gfx* gfx = Gfx_SetupDL_57(*gfxP);
+
+        gDPSetPrimColor(gfx++, 0, 0, (sView + 1) * 8, 0, sViewReady ? 248 : 0, 255);
+        gDPFillRectangle(gfx++, 0, 0, 16, 16);
+        gDPPipeSync(gfx++);
+        *gfxP = gfx;
+    }
+    return;
+#endif
 
     if (sTextLine[0] == '\0') {
         return;
