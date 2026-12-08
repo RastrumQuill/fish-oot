@@ -436,6 +436,8 @@ static void Fishmod_TourUpdate(PlayState* play) {
     // the showcase (fishmod/scripts/showcase.inc.c): the morning held, the HUD off
     gSaveContext.save.dayTime = FISHMOD_SCRIPT_TIME;
     Interface_ChangeHudVisibilityMode(HUD_VISIBILITY_NOTHING);
+    // (and every part of it gone now: the fade to nothing stalls while the view is frozen)
+    { InterfaceContext* ic = &play->interfaceCtx; ic->aAlpha = ic->bAlpha = ic->cLeftAlpha = ic->cDownAlpha = ic->cRightAlpha = ic->healthAlpha = ic->magicAlpha = ic->minimapAlpha = 0; ic->startAlpha = 0; }
 #endif
 #ifdef FISHMOD_EDGE_AB
     {
@@ -780,6 +782,9 @@ void Fishmod_DebugBoot(void) {
 
     gSaveContext.save.dayTime = sScript.dayTime;
     gSaveContext.save.totalDays = sScript.day;
+#ifdef FISHMOD_SHOWCASE
+    FISHMOD_SAVE->clearDay = (u16)(gSaveContext.save.totalDays + 1); // (a clear sky, as the vanilla side's)
+#endif
     gSaveContext.save.cutsceneIndex = 0;
 
     // Rod on C-Left, two empty bottles on C-Down / C-Right slots; the lures, and bottles 5 and 6 (one with milk).

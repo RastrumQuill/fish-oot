@@ -677,6 +677,8 @@ static void VBench_View(PlayState* play, Player* player) {
         Play_ChangeCameraStatus(play, sCamId, CAM_STAT_ACTIVE);
     }
     Interface_ChangeHudVisibilityMode(HUD_VISIBILITY_NOTHING);
+    // (and every part of it gone now: the fade to nothing stalls while the view is frozen)
+    { InterfaceContext* ic = &play->interfaceCtx; ic->aAlpha = ic->bAlpha = ic->cLeftAlpha = ic->cDownAlpha = ic->cRightAlpha = ic->healthAlpha = ic->magicAlpha = ic->minimapAlpha = 0; ic->startAlpha = 0; }
     if (++sViewFrame >= VIEW_HOLD) {
         sViewFrame = 0;
         sView = (sView + 1) % ARRAY_COUNT(sViews);
