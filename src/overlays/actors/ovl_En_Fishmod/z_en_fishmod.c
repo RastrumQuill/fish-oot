@@ -895,6 +895,14 @@ void EnFishmod_FishSetState(EnFishmod* this, s32 state) {
         this->jawRot = 0; // shuts its mouth (an escaped fish kept the bite's or the fight's gape)
     }
 
+    // bolting off the bottom: the bed's silt kicked up behind it
+    if ((state == FISH_STATE_FLEE) && (this->fishState != FISH_STATE_FLEE) &&
+        (this->actor.world.pos.y < this->floorY + 22.0f) && (this->actor.world.pos.y < this->waterY - 10.0f)) {
+        Vec3f bed = this->actor.world.pos;
+
+        bed.y = this->floorY + 2.0f;
+        EnFishmod_SiltPuff(&bed, 14.0f, 2);
+    }
     this->fishState = state;
     switch (state) {
         case FISH_STATE_WANDER:

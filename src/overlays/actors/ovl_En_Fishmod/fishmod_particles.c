@@ -210,6 +210,29 @@ void EnFishmod_ParticlesUpdate(PlayState* play) {
     }
 }
 
+/** The rising bubble nearest `eye`, within `range` of it (false: none). */
+s32 EnFishmod_ParticlesNearestBubble(Vec3f* eye, f32 range, Vec3f* out) {
+    f32 best = SQ(range);
+    s32 found = false;
+    s32 i;
+
+    for (i = 0; i < BUBBLE_MAX; i++) {
+        FishmodBubble* b = &sBubbles[i];
+        f32 d;
+
+        if (!b->alive) {
+            continue;
+        }
+        d = SQ(b->pos.x - eye->x) + SQ(b->pos.y - eye->y) + SQ(b->pos.z - eye->z);
+        if (d < best) {
+            best = d;
+            *out = b->pos;
+            found = true;
+        }
+    }
+    return found;
+}
+
 /** An s15.16 entry of a fixed-point matrix. */
 static void Particles_Set(Mtx* mtx, s32 r, s32 c, f32 v) {
     s32 f = (s32)(v * 65536.0f);

@@ -799,6 +799,7 @@ void EnFishmod_ManagerUpdate(EnFishmod* this, PlayState* play) {
     }
     Manager_UpdateMoods();
     EnFishmod_ParticlesUpdate(play);
+    EnFishmod_UnderwaterUpdate(play);
 }
 
 /**
@@ -889,6 +890,7 @@ void EnFishmod_ManagerDraw(EnFishmod* this, PlayState* play) {
         }
 #endif
         FISHMOD_PROF(FISHMOD_PROF_D_PARTICLES, EnFishmod_ParticlesDraw(play));
+        FISHMOD_PROF(FISHMOD_PROF_D_PARTICLES, EnFishmod_UnderwaterDraw(play));
     }
 #if FISHMOD_DEBUG
     if (gFishmodBench & FISHMOD_BENCH_NOFISH) {

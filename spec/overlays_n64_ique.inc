@@ -3252,4 +3252,5 @@ beginseg
     include "$(BUILD_DIR)/src/overlays/actors/ovl_En_Fishmod/fishmod_scatter.o"
     include "$(BUILD_DIR)/src/overlays/actors/ovl_En_Fishmod/fishmod_occlusion.o"
     include "$(BUILD_DIR)/src/overlays/actors/ovl_En_Fishmod/fishmod_particles.o"
+    include "$(BUILD_DIR)/src/overlays/actors/ovl_En_Fishmod/fishmod_underwater.o"
 endseg

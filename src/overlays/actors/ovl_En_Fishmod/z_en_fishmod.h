@@ -302,6 +302,11 @@ s32 EnFishmod_ScatterRandomDrawnPlant(Vec3f* eye, f32 range, Vec3f* out);
 // Underwater particles: bubbles from the weed, drifting specks (fishmod_particles.c)
 void EnFishmod_ParticlesUpdate(struct PlayState* play);
 void EnFishmod_ParticlesDraw(struct PlayState* play);
+s32 EnFishmod_ParticlesNearestBubble(Vec3f* eye, f32 range, Vec3f* out);
+// The water from inside it: the surface's light, shafts, silt, far schools, the bubbles' sound (fishmod_underwater.c)
+void EnFishmod_UnderwaterUpdate(struct PlayState* play);
+void EnFishmod_UnderwaterDraw(struct PlayState* play);
+void EnFishmod_SiltPuff(Vec3f* pos, f32 size, s32 count);
 void EnFishmod_ScatterDraw(struct PlayState* play);
 void EnFishmod_StressPlantsDraw(struct PlayState* play, s32 count); // (debug builds: the plant stress bench)
 
