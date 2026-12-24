@@ -437,6 +437,9 @@ static void Fishmod_TourUpdate(PlayState* play) {
     // the showcase (fishmod/scripts/showcase.inc.c): the morning held, the HUD off
     gSaveContext.save.dayTime = FISHMOD_SCRIPT_TIME;
     gFishmodNoInterface = true;
+#ifdef FISHMOD_SCRIPT_UW
+    gFishmodUW = FISHMOD_SCRIPT_UW; // (uw_show: which of the underwater parts are on)
+#endif
 #endif
 #ifdef FISHMOD_EDGE_AB
     {
