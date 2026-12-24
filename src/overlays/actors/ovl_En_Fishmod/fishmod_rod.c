@@ -1089,6 +1089,7 @@ static void Rod_UpdateSinker(f32 floor) {
         // reaching the bed: a tick through the line
         ROD->anchored = true;
         ROD->dip = 3.0f;
+#if FISHMOD_UNDERWATER
         {
             // (and a puff of silt where the weight lands)
             Vec3f bed = ROD->bobberPos;
@@ -1096,6 +1097,7 @@ static void Rod_UpdateSinker(f32 floor) {
             bed.y = floor + 2.0f;
             EnFishmod_SiltPuff(&bed, 12.0f, 2);
         }
+#endif
         Rod_Rumble(FEEL(FEEL_RUMBLE_NIBBLE), 200.0f, 2.0f, 100, 1);
     } else if (sSinkerY > floor + 4.0f) {
         ROD->anchored = false; // (drawn up off it: it ticks again when it lands)
@@ -1147,6 +1149,7 @@ static void Rod_UpdateRigDepth(PlayState* play, Input* input) {
     if ((ROD->rig != FISHMOD_RIG_LURE_POND) && !ROD->anchored && !ROD->sinking && (ROD->baitDepth > 4.0f)) {
         ROD->anchored = true;
         ROD->dip = 3.0f;
+#if FISHMOD_UNDERWATER
         {
             // (and a puff of silt where it lands)
             Vec3f bed = ROD->bobberPos;
@@ -1154,6 +1157,7 @@ static void Rod_UpdateRigDepth(PlayState* play, Input* input) {
             bed.y = ROD->waterY - ROD->baitDepth - 1.0f;
             EnFishmod_SiltPuff(&bed, 12.0f, 2);
         }
+#endif
         Rod_Rumble(FEEL(FEEL_RUMBLE_NIBBLE), 200.0f, 2.0f, 100, 1);
     }
 }

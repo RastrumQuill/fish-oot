@@ -832,6 +832,7 @@ void Fishmod_WeatherClearToday(void);
 f32 Fishmod_Light(struct PlayState* play);
 // Underwater haze, 0 (camera above water) to 1 (under)
 extern f32 gFishmodHaze;
+#if FISHMOD_UNDERWATER // (fishmod/build.sh --underwater: samples, not in the game)
 // The water from inside it (fishmod_underwater.c): which parts are on. Samples: each to be looked at on its own
 // (test mode: L + R steps through all / none / each alone)
 #define FISHMOD_UW_GLOW (1 << 0)   // the surface's light from below
@@ -849,6 +850,7 @@ extern s32 gFishmodUW;
 #define FISHMOD_UW_DEPTH_FROM 60.0f
 #define FISHMOD_UW_DEPTH_TO 650.0f
 #define FISHMOD_UW_DEPTH_MIN 105
+#endif
 // the RDP's hardware counters over the last frame (Fishmod_SampleRdp; RDP clock cycles, 24 bits)
 typedef struct FishmodRdpCounters {
     u32 clock;

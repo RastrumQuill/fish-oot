@@ -12,6 +12,8 @@
 #   --test-start N (test mode) where a test file starts and loads: 0 Link's house, 1 Kokiri Forest as child, 2 Lake
 #                  Hylia as adult, 3 Lake Hylia as child, 4 Lake Hylia drained; outputs get -kokiri / -lake /
 #                  -lakechild / -lakedrained
+#   --underwater   the underwater look's samples compiled in (surface light, shafts, silt...; see the roadmap): for
+#                  trying on the console, not part of the game; outputs get an -underwater suffix
 #   --expak        the ROM needs the Expansion Pak: its code can count on the 8 MB (#if FISHMOD_EXPAK), and without the
 #                  pak the game says so at power-on instead of starting; outputs get an -expak suffix. Without the
 #                  flag the game runs either way and uses the pak when it's there
@@ -83,6 +85,7 @@ F3DEX3=0
 TESTMODE=0
 TEST_START=0
 EXPAK=0
+UNDERWATER=0
 PROFILE=emu
 GCC="O2"
 MAKE_ARGS=()
@@ -95,6 +98,7 @@ while [ $# -gt 0 ]; do
         --testmode) TESTMODE=1 ;;
         --test-start) TEST_START="$2"; shift ;;
         --expak) EXPAK=1 ;;
+        --underwater) UNDERWATER=1 ;;
         --hw) PROFILE=hw ;;
         --profile) PROFILE="$2"; shift ;;
         --gcc) GCC="$2"; shift ;;
@@ -231,7 +235,7 @@ if [ "$STRIPS" = 1 ]; then
     fi
     TEXPACK_ARGS=(EXTRACTED_DIR="$ST_OUT")
 fi
-MODE="cc=${FISHMOD_GCC:-} gccrest=${GCC_REST:-0} modopt=$MODOPT notimers=$NOTIMERS texpack=$TEXPACK${TP_SUM:+-$TP_SUM} colpack=$COLPACK${CP_SUM:+-$CP_SUM} meshpack=$MESHPACK${MP_SUM:+-$MP_SUM} seams=$SEAMS${SP_SUM:+-$SP_SUM} strips=$STRIPS${ST_SUM:+-$ST_SUM} modstrips=$FISHMOD_STRIPS debug=$DEBUG f3dex3=$F3DEX3 occ=$F3DEX3_OCC prof=${F3DEX3_PROF:-} testmode=$TESTMODE teststart=$TEST_START expak=$EXPAK profile=$PROFILE gcc=$GCC clang=$CLANG$CLANG_SUM game=$CLANG_GAME audio=$CLANG_AUDIO$([ "$CLANG_AUDIO" = 1 ] && md5sum < tools/fishmod_clang_cc.sh | cut -c1-8) gccaudio=$GCC_AUDIO gccultra=$GCC_LIBULTRA$(md5sum < tools/fishmod_gcc_cc.sh | cut -c1-8) opt=$CLANG_OPT ${CLANG_EXTRA:-}"
+MODE="cc=${FISHMOD_GCC:-} gccrest=${GCC_REST:-0} modopt=$MODOPT notimers=$NOTIMERS texpack=$TEXPACK${TP_SUM:+-$TP_SUM} colpack=$COLPACK${CP_SUM:+-$CP_SUM} meshpack=$MESHPACK${MP_SUM:+-$MP_SUM} seams=$SEAMS${SP_SUM:+-$SP_SUM} strips=$STRIPS${ST_SUM:+-$ST_SUM} modstrips=$FISHMOD_STRIPS debug=$DEBUG f3dex3=$F3DEX3 occ=$F3DEX3_OCC prof=${F3DEX3_PROF:-} testmode=$TESTMODE teststart=$TEST_START expak=$EXPAK underwater=$UNDERWATER profile=$PROFILE gcc=$GCC clang=$CLANG$CLANG_SUM game=$CLANG_GAME audio=$CLANG_AUDIO$([ "$CLANG_AUDIO" = 1 ] && md5sum < tools/fishmod_clang_cc.sh | cut -c1-8) gccaudio=$GCC_AUDIO gccultra=$GCC_LIBULTRA$(md5sum < tools/fishmod_gcc_cc.sh | cut -c1-8) opt=$CLANG_OPT ${CLANG_EXTRA:-}"
 if [ ! -f "$STAMP" ] || [ "$(cat "$STAMP")" != "$MODE" ]; then
     make VERSION=$VERSION clean
 fi
@@ -288,7 +292,7 @@ elif [ "$CLANG" = 1 ]; then
     echo "error: --clang goes with the GCC build (not --ido)" >&2
     exit 1
 fi
-make VERSION=$VERSION REGION=$REGION NON_MATCHING=1 ${GCC_ARGS[@]+"${GCC_ARGS[@]}"} ${TEXPACK_ARGS[@]+"${TEXPACK_ARGS[@]}"} FISHMOD_DEBUG=$DEBUG FISHMOD_EXPAK=$EXPAK FISHMOD_MESHPACK=$MESHPACK FISHMOD_SCRIPT="$SCRIPT" FISHMOD_NOTIMERS=$NOTIMERS FISHMOD_MOD_OPT=$MODOPT F3DEX3=$F3DEX3 F3DEX3_OCC=$F3DEX3_OCC F3DEX3_PROF=${F3DEX3_PROF:-} FISHMOD_TESTMODE=$TESTMODE FISHMOD_TEST_START=$TEST_START \
+make VERSION=$VERSION REGION=$REGION NON_MATCHING=1 ${GCC_ARGS[@]+"${GCC_ARGS[@]}"} ${TEXPACK_ARGS[@]+"${TEXPACK_ARGS[@]}"} FISHMOD_DEBUG=$DEBUG FISHMOD_EXPAK=$EXPAK FISHMOD_UNDERWATER=$UNDERWATER FISHMOD_MESHPACK=$MESHPACK FISHMOD_SCRIPT="$SCRIPT" FISHMOD_NOTIMERS=$NOTIMERS FISHMOD_MOD_OPT=$MODOPT F3DEX3=$F3DEX3 F3DEX3_OCC=$F3DEX3_OCC F3DEX3_PROF=${F3DEX3_PROF:-} FISHMOD_TESTMODE=$TESTMODE FISHMOD_TEST_START=$TEST_START \
     compress -j"$(nproc)" ${MAKE_ARGS[@]+"${MAKE_ARGS[@]}"}
 
 mkdir -p "build/$VERSION"
@@ -304,6 +308,9 @@ if [ "$TESTMODE" = 1 ]; then
     if [ "$TEST_START" = 2 ]; then SUFFIX="$SUFFIX-lake"; fi
     if [ "$TEST_START" = 3 ]; then SUFFIX="$SUFFIX-lakechild"; fi
     if [ "$TEST_START" = 4 ]; then SUFFIX="$SUFFIX-lakedrained"; fi
+fi
+if [ "$UNDERWATER" = 1 ]; then
+    SUFFIX="$SUFFIX-underwater"
 fi
 if [ "$EXPAK" = 1 ]; then
     SUFFIX="$SUFFIX-expak"

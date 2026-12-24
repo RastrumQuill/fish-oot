@@ -338,6 +338,7 @@ void Fishmod_PlayUpdate(PlayState* play) {
         if (CHECK_BTN_ALL(press, BTN_DLEFT)) {
             sFpsDetail ^= 1;
         }
+#if FISHMOD_UNDERWATER
         // L + R: the underwater samples, stepped: all, none, then each alone (a high tick for all, a low one
         // for none, the item sound for each alone)
         if (CHECK_BTN_ALL(press, BTN_R)) {
@@ -348,6 +349,7 @@ void Fishmod_PlayUpdate(PlayState* play) {
             Sfx_PlaySfxCentered((sUwStep == 0) ? NA_SE_SY_DECIDE : (sUwStep == 1) ? NA_SE_SY_CANCEL
                                                                                : NA_SE_PL_PUT_OUT_ITEM);
         }
+#endif
         if (CHECK_BTN_ALL(press, BTN_DUP) && (play->sceneId != SCENE_KOKIRI_FOREST)) {
             entrance = ENTR_KOKIRI_FOREST_0;
         } else if (CHECK_BTN_ALL(press, BTN_DDOWN) && (play->sceneId != SCENE_LAKE_HYLIA)) {
@@ -1446,8 +1448,10 @@ void Fishmod_AdvanceTime(PlayState* play) {
 #define HAZE_FOG_NEAR 945 // the fog's start (of 1000, with vanilla's far plane; vanilla's water is about 990).
                           // 953 before the frame-rate pass: a little murkier, so the tall plants' 900 cut hides
 f32 gFishmodHaze;
+#if FISHMOD_UNDERWATER
 s32 gFishmodUW = FISHMOD_UW_DEFAULT;
 static f32 sHazeDepth; // the camera's, under the surface (0 over it)
+#endif
 
 static void Fishmod_UpdateHaze(PlayState* play) {
     Vec3f eye = play->view.eye;
@@ -1459,7 +1463,9 @@ static void Fishmod_UpdateHaze(PlayState* play) {
     if ((eye.x == eye.x) && (eye.z == eye.z) && (fabsf(eye.x) < 30000.0f) && (fabsf(eye.z) < 30000.0f)) {
         under = BgCheck_GetWaterSurface(play, &play->colCtx, eye.x, eye.z, &surface, &box) && (eye.y < surface);
     }
+#if FISHMOD_UNDERWATER
     sHazeDepth = under ? surface - eye.y : 0.0f;
+#endif
 #if FISHMOD_DEBUG
     if (gFishmodPop.haze >= 0.0f) {
         // (the pop-in test: the haze held where the camera crosses the surface)
@@ -2142,6 +2148,7 @@ void Fishmod_HazeTint(PlayState* play) {
     if ((gFishmodHaze > 0.0f) && (play->sceneId == SCENE_LAKE_HYLIA)) {
         Fishmod_WaterTint(play->lightCtx.fogColor, (s32)(gFishmodHaze * 256.0f));
     }
+#if FISHMOD_UNDERWATER
     // the haze darker the deeper the camera is (bright shallows, a dim basin): the fog's colour, which is also what
     // the frame is cleared to and what everything far off fades into
     if ((gFishmodHaze > 0.0f) && (gFishmodUW & FISHMOD_UW_DEPTH) && (sHazeDepth > FISHMOD_UW_DEPTH_FROM)) {
@@ -2153,6 +2160,7 @@ void Fishmod_HazeTint(PlayState* play) {
             play->lightCtx.fogColor[c] = (play->lightCtx.fogColor[c] * k) >> 8;
         }
     }
+#endif
 }
 
 /** The RSP's fog numbers for something this deep under the surface, seen from above (false: next to none: the

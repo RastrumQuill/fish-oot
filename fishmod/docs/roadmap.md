@@ -474,10 +474,11 @@ in the spirit of vanilla (ammo top left, arrows and tools right, bottles along t
   slot shows in the grid.
 - Not limited to OoT's models in the long run: new models where needed.
 
-## Underwater look: samples (not yet built or seen)
+## Underwater look: samples (set aside, not in the main ROM)
 
-`fishmod_underwater.c` adds six parts, each a bit of `gFishmodUW` (`include/fishmod.h`), all on by default. Test
-mode: **L + R** steps through all / none / each alone (a tick for all, the cancel sound for none, the item sound for
+`fishmod_underwater.c` adds six parts, each a bit of `gFishmodUW` (`include/fishmod.h`). They are compiled
+in only with `fishmod/build.sh --underwater` (`FISHMOD_UNDERWATER=1`): without it the ROM is byte for byte the one from
+before them. They wait for a test on the console. With it, all are on. Test mode: **L + R** steps through all / none / each alone (a tick for all, the cancel sound for none, the item sound for
 each alone, in the order below).
 
 1. the surface's light from below: a rippling bright disc over the camera, dimmer with depth;
@@ -487,6 +488,12 @@ each alone, in the order below).
 5. schools of dark shapes at the edge of the haze, now and then one flashing silver;
 6. the bubbles' sound while the camera is under and bubbles rise near it.
 
-Written without a base ROM in the container: only syntax-checked (and `fishmod.c` and `z_en_fishmod.c` not even
-that: their generated headers need the ROM). Never built, run, seen, heard or timed. Every number in it (sizes,
-alphas, colours, distances) is a first guess to be tuned on screen.
+Seen in the emulator with `--script uw_show --underwater` (and `uw_show_off`, the same views without them), six views:
+
+- surface light: clear when looking up from the pit, hardly changes shallow views;
+- shafts: visible, but with a stipple pattern and a hard top edge (to fix);
+- darker haze: clear in the pit;
+- distant schools: none could be picked out in the stills, so whether they draw isn't known;
+- silt and sound: not seen or heard yet.
+
+Not timed yet, in the emulator or on the console.

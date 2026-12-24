@@ -1,5 +1,6 @@
 // The water from inside it (fishmod_underwater.c): Lake Hylia from fixed cameras under the surface, a clear late
 // morning held still, the HUD off, each view frozen and marked for fishmod/tools/showcase_capture.py.
+// Build with --underwater: without it the parts aren't in the ROM and nothing here shows.
 // uw_show_off: the same with every part off (gFishmodUW 0), for before/after pictures.
 #define FISHMOD_SCRIPT_ENTRANCE ENTR_LAKE_HYLIA_0
 #define FISHMOD_SCRIPT_DAY 1

@@ -262,6 +262,11 @@ else
   CPP_DEFINES += -DFISHMOD_EXPAK=0
 endif
 
+# FISHMOD_UNDERWATER=1: the underwater look's samples (fishmod/build.sh --underwater; fishmod_underwater.c): for trying
+# on the console, not in the game (0, the default: compiled out)
+FISHMOD_UNDERWATER ?= 0
+CPP_DEFINES += -DFISHMOD_UNDERWATER=$(FISHMOD_UNDERWATER)
+
 # FISHMOD_TESTMODE=1: new files skip the intro and start with testing items (bottles, slingshot, bracelet...)
 FISHMOD_TESTMODE ?= 0
 ifeq ($(FISHMOD_TESTMODE),1)
