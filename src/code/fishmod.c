@@ -13,6 +13,7 @@
 #include "src/fishmod_data/fishmod_profile.h"
 #include "assert.h"
 #include "fishmod_species_data.h"
+#include "src/overlays/actors/ovl_En_Fish/z_en_fish.h"
 
 #include "array_count.h"
 #include "actor.h"
@@ -126,6 +127,9 @@ typedef struct FishmodRosterCaught {
 static FishmodRosterCaught sRosterCaught[24];
 static s32 sRosterCaughtNext;
 
+// a fishmod fish poured out on land (the game's flopping fish stands in for it until it's bottled again)
+static FishmodBottleFish sFloppingFish;
+
 s32 Fishmod_RosterIsCaught(s16 sceneId, s32 day, s32 index) {
     s32 i;
 
@@ -229,6 +233,8 @@ void Fishmod_OnSceneLoad(PlayState* play) {
     Fishmod_ViewSane(&play->view.at.z);
 #endif
     Fishmod_RelitForget();
+    bzero(&sFloppingFish, sizeof(sFloppingFish)); // (a fish left flopping went with the last scene)
+    gFishmodHaze = 0.0f; // (nor does the last scene's water haze this one)
     gFishmodRod = NULL;
     Fishmod_ResetRodInfo();
     Fishmod_WeatherLeaveScene();
@@ -290,11 +296,16 @@ static void Fishmod_SpawnSceneExtras(PlayState* play) {
             }
         }
         if (bestDist < 400.0f) {
+            Actor* hive;
+
             // just off the wall, hanging toward the water
             best.x -= Math_SinS(bestYaw) * 10.0f;
             best.z -= Math_CosS(bestYaw) * 10.0f;
-            Actor_Spawn(&play->actorCtx, play, ACTOR_OBJ_COMB, best.x, best.y, best.z, 0, bestYaw + 0x8000, 0,
-                        0xFF02);
+            hive = Actor_Spawn(&play->actorCtx, play, ACTOR_OBJ_COMB, best.x, best.y, best.z, 0, bestYaw + 0x8000, 0,
+                               0xFF02);
+            if (hive != NULL) {
+                hive->room = -1; // stays through room changes (Link may have arrived in another room of the scene)
+            }
             gFishmodHivePos = best;
         }
     }
@@ -315,7 +326,9 @@ void Fishmod_PlayUpdate(PlayState* play) {
     // own music has started
     if (sRainSoundPending && (play->transitionMode == TRANS_MODE_OFF) && (play->state.frames > 30)) {
         sRainSoundPending = false;
-        Environment_PlayStormNatureAmbience(play);
+        if (play->envCtx.precipitation[PRECIP_RAIN_MAX] != 0) { // (not where Link's in a snow zone by now)
+            Environment_PlayStormNatureAmbience(play);
+        }
     }
 
     // Repair files saved by old builds: one bug left a Deku Stick on B (vanilla never puts it there), and L used to
@@ -390,8 +403,6 @@ void Fishmod_PlayUpdate(PlayState* play) {
 
 f32 gFishmodSpawnLength;
 u8 gFishmodSpawnLook;
-// a fishmod fish poured out on land (the game's flopping fish stands in for it until it's bottled again)
-static FishmodBottleFish sFloppingFish;
 
 static const char* sBaitNames[FISHMOD_BAIT_MAX] = {
     "None", "Bee larva", "Bug", "Worm", "Coral earring", "Fish", "Pond lure", "Sinking lure",
@@ -536,14 +547,26 @@ s32 Fishmod_UseItem(PlayState* play, s32 item, s32 button) {
 
 static u8 sLarvaCaughtText;
 
-void Fishmod_OnBottleCatch(s32 actorId, s32 slot) {
-    if (actorId == ACTOR_EN_FISHMOD) {
+void Fishmod_OnBottleCatch(Actor* actor, s32 slot) {
+    if (actor->id == ACTOR_EN_FISHMOD) {
         sLarvaCaughtText = true;
-    } else if ((actorId == ACTOR_EN_FISH) && FISHMOD_IS_BOTTLE_SLOT(slot)) {
-        // the flopping fish poured out on land: if it was one of fishmod's, it's that fish again
-        FISHMOD_SAVE->bottleFish[FISHMOD_BOTTLE_INDEX(slot)] = sFloppingFish;
-        sFloppingFish.species = 0;
-        sFloppingFish.lengthTenths = 0;
+    } else if ((actor->id == ACTOR_EN_FISH) && FISHMOD_IS_BOTTLE_SLOT(slot)) {
+        FishmodBottleFish* bottle = &FISHMOD_SAVE->bottleFish[FISHMOD_BOTTLE_INDEX(slot)];
+
+        if (actor->params == EN_FISH_TYPE_DROPPED) {
+            // the flopping fish poured out on land: if it was one of fishmod's, it's that fish again
+            *bottle = sFloppingFish;
+            bzero(&sFloppingFish, sizeof(sFloppingFish));
+        } else {
+            bzero(bottle, sizeof(FishmodBottleFish)); // (one of the game's own fish)
+        }
+    }
+}
+
+/** The bottle in inventory slot `slot` was emptied: the fish it held isn't in it any more. */
+void Fishmod_OnBottleEmptied(s32 slot) {
+    if (FISHMOD_IS_BOTTLE_SLOT(slot)) {
+        bzero(&FISHMOD_SAVE->bottleFish[FISHMOD_BOTTLE_INDEX(slot)], sizeof(FishmodBottleFish));
     }
 }
 
@@ -574,13 +597,14 @@ s32 Fishmod_ReleaseBottleFish(PlayState* play, s32 slot, Vec3f* pos, s16 yaw) {
     s32 species;
     s32 i;
 
-    if ((spawns == NULL) || (gFishmodRod == NULL) || !FISHMOD_IS_BOTTLE_SLOT(slot)) {
+    if (!FISHMOD_IS_BOTTLE_SLOT(slot)) {
         return false;
     }
     bottle = &FISHMOD_SAVE->bottleFish[FISHMOD_BOTTLE_INDEX(slot)];
     // into real water a little ahead of Link (he pours it out in front of him): water boxes reach under the banks
-    // in places, so check there's water above the ground, deep enough to swim in
-    for (i = 0; i < 3; i++) {
+    // in places, so check there's water above the ground, deep enough to swim in (nowhere, in a scene without
+    // fishmod's fish)
+    for (i = ((spawns != NULL) && (gFishmodRod != NULL)) ? 0 : 3; i < 3; i++) {
         f32 x = pos->x + Math_SinS(yaw) * (i * 20.0f);
         f32 z = pos->z + Math_CosS(yaw) * (i * 20.0f);
 
@@ -597,7 +621,7 @@ s32 Fishmod_ReleaseBottleFish(PlayState* play, s32 slot, Vec3f* pos, s16 yaw) {
         }
     }
     if (i == 3) {
-        // on land: the game's own flopping fish, which remembers what it was if it's bottled again
+        // on land, or no fishing scene: the game's own fish, which remembers what it was if it's bottled again
         sFloppingFish = *bottle;
         bottle->species = 0;
         bottle->lengthTenths = 0;
@@ -717,7 +741,10 @@ void Fishmod_ShowCatchMessage(PlayState* play, const char* name, const char* siz
     u8* p = sCatchMsg;
     u8* end = sCatchMsg + sizeof(sCatchMsg) - 1;
 
-    p = Msg_PutString(p, end, "You caught a ");
+    p = Msg_PutString(p, end,
+                      ((name[0] == 'A') || (name[0] == 'E') || (name[0] == 'I') || (name[0] == 'O') || (name[0] == 'U'))
+                          ? "You caught an "
+                          : "You caught a ");
     p = Journal_PutColor(p, end, TEXT_COLOR_RED);
     p = Msg_PutString(p, end, name);
     p = Journal_PutColor(p, end, TEXT_COLOR_DEFAULT);
@@ -1143,6 +1170,8 @@ static_assert(FISHMOD_SAVE_SCENE * sizeof(SavedSceneFlags) + sizeof(FishmodSaveD
 static_assert(sizeof(FishmodSaveData) == 0xB4, "the save block's layout changed: bump FISHMOD_SAVE_VERSION");
 static_assert(FISHMOD_SPECIES_MAX <= FISHMOD_SAVE_SPECIES_MAX, "more species than the save keeps records for");
 
+static void Fishmod_TimeForget(void);
+
 /**
  * Bring a loaded (or new) file's save block up to this build: moved from where old builds kept it, then the
  * item page's six new slots set up empty (a new file, or one from before them).
@@ -1153,6 +1182,11 @@ void Fishmod_InitSaveExtras(void) {
 
     // (a file loaded or begun: the last one's bait isn't on this one's hook)
     gFishmodRodInfo.bait = gFishmodRodInfo.spareBait = gFishmodRodInfo.baitRequest = FISHMOD_BAIT_NONE;
+    // (nor are its fish kept today, the one it left flopping or the time it was owed)
+    bzero(sRosterCaught, sizeof(sRosterCaught));
+    sRosterCaughtNext = 0;
+    bzero(&sFloppingFish, sizeof(sFloppingFish));
+    Fishmod_TimeForget();
 
     if (save->magic != FISHMOD_SAVE_MAGIC) {
         // a save from before the move, or a new file (whose old place is zeros too): no scene of this build has
@@ -1396,6 +1430,8 @@ FishmodWaterMapHeader* Fishmod_LoadWaterMap(s16 sceneId) {
  *   time owed. At each scene change the visible time catches up by at most an hour, but never past the next barrier
  *   (day to dusk at 16:00, night to dawn at 4:00), so frozen places get later in the day or the night but never turn
  *   to dusk or dawn. Sunsets and sunrises only play where time flows; once one does, nothing is owed any more.
+ *   6:30 is a barrier for the catching up too: the new day is counted (and its cock crows) as the clock runs past it
+ *   in a scene, so a jump over it would lose the day.
  */
 
 #define TIME_DAY_SCALE 56    // per 256: 31403 units of day in 12 minutes at speed 10
@@ -1406,8 +1442,17 @@ FishmodWaterMapHeader* Fishmod_LoadWaterMap(s16 sceneId) {
 
 static u32 sTimeFrac;     // 1/256 units carried to the next frame
 static u32 sHiddenFrac;
+static u16 sTimeStep;     // what the clock was last moved by, until taken back (Fishmod_TimeUndoStep)
 static u32 sTimeOwed;     // time that passed while the clock was stopped
 static u16 sTimeLast;     // the visible time last frame (to see a barrier pass)
+
+/** A file loaded or begun: the time owed was the last one's. */
+static void Fishmod_TimeForget(void) {
+    sTimeFrac = 0;
+    sHiddenFrac = 0;
+    sTimeOwed = 0;
+    sTimeLast = gSaveContext.save.dayTime;
+}
 
 /** The time to add this frame, in 1/256 units. */
 static u32 Fishmod_TimeStep(u32 speed, s32 day) {
@@ -1426,9 +1471,11 @@ void Fishmod_AdvanceTime(PlayState* play) {
     u16 speed = gTimeSpeed;
     s32 day = IS_DAY;
 
+    sTimeStep = 0;
     if (gSaveContext.gameMode != GAMEMODE_NORMAL) {
         // the title screen and the credits: vanilla's clock (their scenes are timed to it)
-        gSaveContext.save.dayTime += gTimeSpeed;
+        sTimeStep = gTimeSpeed;
+        gSaveContext.save.dayTime += sTimeStep;
         return;
     }
 
@@ -1437,10 +1484,12 @@ void Fishmod_AdvanceTime(PlayState* play) {
     }
     if (speed >= 400) {
         // Sun's Song: as vanilla
-        gSaveContext.save.dayTime += speed;
+        sTimeStep = speed;
+        gSaveContext.save.dayTime += sTimeStep;
     } else if (speed != 0) {
         sTimeFrac += Fishmod_TimeStep(speed, day);
-        gSaveContext.save.dayTime += sTimeFrac >> 8;
+        sTimeStep = sTimeFrac >> 8;
+        gSaveContext.save.dayTime += sTimeStep;
         sTimeFrac &= 0xFF;
     } else {
         // the clock is stopped here: the hidden clock runs at the field's speed
@@ -1451,6 +1500,12 @@ void Fishmod_AdvanceTime(PlayState* play) {
             sTimeOwed = 0x10000;
         }
     }
+}
+
+/** A cutscene holding the clock still: the last step taken back (once: a frame the clock didn't move has none). */
+void Fishmod_TimeUndoStep(void) {
+    gSaveContext.save.dayTime -= sTimeStep;
+    sTimeStep = 0;
 }
 
 /** Once a frame: a sunset or sunrise that played out (or Sun's Song) means nothing is owed any more. */
@@ -1522,6 +1577,9 @@ void Fishmod_TimeOnSceneExit(void) {
     if ((u16)(CLOCK_TIME(4, 0) - now) < toBarrier) {
         toBarrier = (u16)(CLOCK_TIME(4, 0) - now);
     }
+    if ((u16)(CLOCK_TIME(6, 30) - now) < toBarrier) {
+        toBarrier = (u16)(CLOCK_TIME(6, 30) - now); // (the new day's start, counted only as the clock runs past it)
+    }
     if (toBarrier <= TIME_BARRIER_MARGIN) {
         return; // waiting at a barrier: only flowing time takes it past
     }
@@ -1569,6 +1627,7 @@ s32 Fishmod_WeatherRoll(s16 sceneId, s32 day) {
  * leaving.
  */
 static u8 sWeatherSceneOwned; // a whole-scene weather of the game's is up (it set gWeatherMode): it ends with the scene
+static u8 sWeatherCarriedIn;  // Link walked in under a weather zone's sky from the last scene: the day's waits behind it
 
 s32 Fishmod_WeatherDay(void) {
     if (FISHMOD_SAVE->clearDay == (u16)(gSaveContext.save.totalDays + 1)) {
@@ -1627,6 +1686,7 @@ void Fishmod_OnEnvironmentInit(PlayState* play) {
     EnvironmentContext* envCtx = &play->envCtx;
 
     sRainSoundPending = false;
+    sWeatherCarriedIn = (gWeatherMode != WEATHER_MODE_CLEAR);
     sWeather = Fishmod_WeatherToday(play, play->skyboxId, false);
     if (sWeather == FISHMOD_WEATHER_CLEAR) {
         return;
@@ -1684,9 +1744,26 @@ void Fishmod_WeatherClearToday(void) {
 }
 
 /** The rain's sound started again (once the scene's running: Fishmod_PlayUpdate): something stopped it and the day's
- * rain is still falling (the Song of Storms' own rain ending on a rainy day). */
+ * rain is falling again (Link leaving a snow zone on a rainy day). */
 void Fishmod_WeatherRainSound(void) {
     sRainSoundPending = true;
+}
+
+/**
+ * A weather zone of the game's is ending (gWeatherMode is clear again). If its sky came in with Link from the last scene
+ * (Kakariko and the Graveyard share a storm), the day's weather wasn't set up here: it starts now.
+ */
+void Fishmod_WeatherHandBack(PlayState* play) {
+    if (!sWeatherCarriedIn) {
+        return;
+    }
+    sWeatherCarriedIn = false;
+    sWeather = Fishmod_WeatherToday(play, play->skyboxId, false);
+    if ((sWeather == FISHMOD_WEATHER_RAIN) && (play->envCtx.precipitation[PRECIP_RAIN_MAX] == 0)) {
+        // (out of clouds alone; a rain zone's rain and its sound just go on: z_en_weather_tag.c)
+        play->envCtx.precipitation[PRECIP_RAIN_MAX] = 20;
+        sRainSoundPending = true;
+    }
 }
 
 /** The day's weather as this scene shows it (the Song of Storms not counted): vanilla's weather zones go back to it. */
@@ -1805,6 +1882,7 @@ static u8* sRelitRoom;        // (the room's segment, for the sources)
 u32 gFishmodRelitCount;       // (the times the terrain was lit again: a check that it isn't every frame)
 s32 gFishmodRelitDirty;       // set when a room vertex's normal changes (fishmod_scatter.c's bed shading): light again
 static const Vtx* sRelitSrc;
+static const Vtx* sRelitNoMem; // the table there was no memory to light: not tried again every frame
 static s32 sRelitCount;
 FishmodWaterFog gFishmodWaterFog; // the water fog seen from above, this frame (Fishmod_WaterFogSetup)
 static u8* sRelitDepth;        // each vertex's share of the light left by its depth under the surface (Fishmod_DepthShade)
@@ -1845,6 +1923,7 @@ static void Fishmod_RelitFree(void) {
     }
     sRelitSrcs = NULL;
     sRelitSrc = NULL;
+    sRelitNoMem = NULL;
     sRelitFront = -1;
     sRelitKeyLen = -1;
 }
@@ -2264,6 +2343,10 @@ Gfx* Fishmod_Relight(PlayState* play, Lights* lights, Gfx* gfx) {
     table = (void**)((u8*)play->roomCtx.curRoom.segment + ((u32)spot06_room_0_fishmodRelit & 0xFFFFFF));
     count = (s32)table[0];
     src = (const Vtx*)((u8*)play->roomCtx.curRoom.segment + ((u32)table[1] & 0xFFFFFF));
+    if (src == sRelitNoMem) {
+        gSPSegment(gfx++, FISHMOD_RELIT_SEG, src);
+        return gfx;
+    }
     if (src != sRelitSrc) {
         // the room (re)loaded: the buffers made from its table (positions, texture coordinates, alpha)
         Fishmod_RelitFree();
@@ -2274,7 +2357,10 @@ Gfx* Fishmod_Relight(PlayState* play, Lights* lights, Gfx* gfx) {
         if ((sRelitBuf[FISHMOD_RELIT_BUFS - 1] == NULL) || (sRelitBuf[0] == NULL) || (sRelitBuf[1] == NULL) ||
             (sRelitNormal == NULL)) {
             Fishmod_RelitFree();
-            return gfx; // (no memory: the lit pieces would read garbage; the segment is left unset)
+            // no memory: the lit pieces read the room's own vertices (the right shape, though not lit)
+            sRelitNoMem = src;
+            gSPSegment(gfx++, FISHMOD_RELIT_SEG, src);
+            return gfx;
         }
         sRelitRoom = play->roomCtx.curRoom.segment;
         sRelitSrcs = (const u32*)((u8*)play->roomCtx.curRoom.segment + ((u32)table[2] & 0xFFFFFF));
@@ -2291,12 +2377,18 @@ Gfx* Fishmod_Relight(PlayState* play, Lights* lights, Gfx* gfx) {
         s32 drained = !FISHMOD_DEPTH_SHADE || Fishmod_LakeDrained(play) || FISHMOD_BENCH_SKIP(FISHMOD_BENCH_NODEPTHSHADE);
 
         if (drained != sRelitDrained) {
-            if (sRelitDepth == NULL) {
+            if (drained) {
+                // (no table: the light as it is)
+                if (sRelitDepth != NULL) {
+                    ZELDA_ARENA_FREE(sRelitDepth, "../fishmod.c", __LINE__);
+                    sRelitDepth = NULL;
+                }
+            } else if (sRelitDepth == NULL) {
                 sRelitDepth = ZELDA_ARENA_MALLOC(sRelitCount, "../fishmod.c", __LINE__);
             }
             if (sRelitDepth != NULL) {
                 for (i = 0; i < sRelitCount; i++) {
-                    sRelitDepth[i] = drained ? 255 : CLAMP_MAX(Fishmod_DepthShade(FISHMOD_LAKE_SURFACE - sRelitSrc[i].v.ob[1]), 255);
+                    sRelitDepth[i] = CLAMP_MAX(Fishmod_DepthShade(FISHMOD_LAKE_SURFACE - sRelitSrc[i].v.ob[1]), 255);
                 }
             }
             sRelitDrained = drained;

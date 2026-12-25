@@ -263,7 +263,7 @@ void EnTp_Head_Attack(EnTp* this, PlayState* play) {
     if (this->redShineAmount < 255) {
         this->redShineAmount += 15;
     }
-    if (Math_CosF(this->unk_168) == 0.0f) {
+    if (Math_CosIsZeroF(this->unk_168)) {
         this->unk_170 = 2.0f * Rand_ZeroOne();
     }
     this->actor.world.pos.y += Math_CosF(this->unk_168) * (2.0f + this->unk_170);
@@ -388,7 +388,7 @@ void EnTp_Head_Hover(EnTp* this, PlayState* play) {
     if (this->redShineAmount != 0) {
         this->redShineAmount -= 15;
     }
-    if (Math_CosF(this->unk_168) == 0.0f) {
+    if (Math_CosIsZeroF(this->unk_168)) {
         this->unk_170 = Rand_ZeroOne() * 4.0f;
     }
     this->actor.world.pos.y += Math_CosF(this->unk_168) * ((this->actor.speed * 0.25f) + this->unk_170);

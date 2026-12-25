@@ -2699,6 +2699,10 @@ void Fishmod_SampleStoreUse(Sample* sample, s32 queue) {
         return;
     }
     if (slot->state == SAMPLE_STORE_READY) {
+        // (two samples can start at one address with different sizes: one longer than what was copied is streamed)
+        if (ALIGN16(slot->rom + sample->size) + SAMPLE_STORE_PAD > slot->romEnd) {
+            return;
+        }
         sample->sampleAddr = slot->ram + (slot->rom - slot->romStart);
         sample->medium = MEDIUM_RAM;
         return;

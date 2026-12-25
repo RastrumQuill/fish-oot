@@ -551,11 +551,14 @@ void EnVm_Draw(Actor* thisx, PlayState* play2) {
         Gfx_SetupDL_60NoCDXlu(play->state.gfxCtx);
         gDPSetEnvColor(POLY_XLU_DISP++, 0, 0, 255, 0);
         gSPSegment(POLY_XLU_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(D_80B2EB88[play->gameplayFrames % 8]));
+        IF_F3DEX3_ALWAYS_DONT_SKIP_TEX(POLY_XLU_DISP++);
         gSPDisplayList(POLY_XLU_DISP++, gEffEnemyDeathFlameDL);
         Matrix_RotateY(32767.0f, MTXMODE_APPLY);
         MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, play->state.gfxCtx, "../z_en_vm.c", 1044);
         gSPSegment(POLY_XLU_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(D_80B2EB88[(play->gameplayFrames + 4) % 8]));
+        IF_F3DEX3_ALWAYS_DONT_SKIP_TEX(POLY_XLU_DISP++); // (the same display list, another texture)
         gSPDisplayList(POLY_XLU_DISP++, gEffEnemyDeathFlameDL);
+        IF_F3DEX3_ALWAYS_DONT_SKIP_TEX(POLY_XLU_DISP++); // (nor for an enemy's death flame drawn next)
     }
     gSPSegment(POLY_OPA_DISP++, 0x08, func_80094E78(play->state.gfxCtx, 0, this->beamTexScroll));
     Matrix_Translate(this->beamPos1.x, this->beamPos1.y, this->beamPos1.z, MTXMODE_NEW);

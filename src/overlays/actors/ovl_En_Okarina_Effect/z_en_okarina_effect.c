@@ -5,6 +5,7 @@
  */
 
 #include "z_en_okarina_effect.h"
+#include "fishmod.h"
 
 #include "attributes.h"
 #include "printf.h"
@@ -45,6 +46,23 @@ void EnOkarinaEffect_SetupAction(EnOkarinaEffect* this, EnOkarinaEffectActionFun
     this->actionFunc = actionFunc;
 }
 
+/**
+ * fishmod: the day's own rain is falling here, so it goes on when the song's storm ends, and so does its sound (the same
+ * as the storm's).
+ */
+static s32 EnOkarinaEffect_DayRainGoesOn(PlayState* play) {
+    return (Fishmod_WeatherRolled() == FISHMOD_WEATHER_RAIN) && (play->envCtx.precipitation[PRECIP_RAIN_MAX] != 0);
+}
+
+/**
+ * fishmod: whether the rain falling now is only the day's own (20): not a rain zone's of the game's, which is heavier,
+ * and not the song's, which has lightning.
+ */
+static s32 EnOkarinaEffect_OnlyDayRain(PlayState* play) {
+    return (Fishmod_WeatherRolled() == FISHMOD_WEATHER_RAIN) && (play->envCtx.precipitation[PRECIP_RAIN_MAX] <= 20) &&
+           (play->envCtx.lightningState != LIGHTNING_ON);
+}
+
 void EnOkarinaEffect_Destroy(Actor* thisx, PlayState* play) {
     UNUSED EnOkarinaEffect* this = (EnOkarinaEffect*)thisx;
 
@@ -57,7 +75,9 @@ void EnOkarinaEffect_Destroy(Actor* thisx, PlayState* play) {
 #endif
     {
         play->envCtx.stormRequest = STORM_REQUEST_STOP;
-        Environment_StopStormNatureAmbience(play);
+        if (!EnOkarinaEffect_DayRainGoesOn(play)) {
+            Environment_StopStormNatureAmbience(play);
+        }
     }
     play->envCtx.lightningState = LIGHTNING_LAST;
 }
@@ -69,7 +89,8 @@ void EnOkarinaEffect_Init(Actor* thisx, PlayState* play) {
     PRINTF(VT_FGCOL(YELLOW) T("☆☆☆☆☆ オカリナあらし効果ビカビカビカ〜 ☆☆☆☆☆ \n",
                               "☆☆☆☆☆ Ocarina storm effect sparkle sparkle sparkle ☆☆☆☆☆ \n") VT_RST);
     PRINTF("\n\n");
-    if (play->envCtx.precipitation[PRECIP_RAIN_CUR] != 0) {
+    // fishmod: the song works in the rain of a rainy day (it only does nothing where a storm or a rain zone is)
+    if ((play->envCtx.precipitation[PRECIP_RAIN_CUR] != 0) && !EnOkarinaEffect_OnlyDayRain(play)) {
         Actor_Kill(&this->actor);
     }
     EnOkarinaEffect_SetupAction(this, EnOkarinaEffect_TriggerStorm);
@@ -110,7 +131,9 @@ void EnOkarinaEffect_ManageStorm(EnOkarinaEffect* this, PlayState* play) {
 
     if (this->timer == 0) {
         play->envCtx.precipitation[PRECIP_SOS_MAX] = 0;
-        if (play->csCtx.state == CS_STATE_IDLE) {
+        if (EnOkarinaEffect_DayRainGoesOn(play)) {
+            // fishmod: its sound stays on
+        } else if (play->csCtx.state == CS_STATE_IDLE) {
             Environment_StopStormNatureAmbience(play);
         } else if (Audio_GetActiveSeqId(SEQ_PLAYER_BGM_MAIN) == NA_BGM_NATURE_AMBIENCE) {
             Audio_SetNatureAmbienceChannelIO(NATURE_CHANNEL_LIGHTNING, CHANNEL_IO_PORT_1, 0);

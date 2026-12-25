@@ -1051,6 +1051,18 @@ static u16 BgCheck_SubBuildCell(CollisionContext* colCtx, s32 c) {
 }
 
 /**
+ * fish-oot: `size` bytes, 16-byte aligned, from the play state's memory for the tables below, or 0 if there isn't that
+ * much left (GAME_STATE_ALLOC doesn't check in a retail build: it would give memory that's in use).
+ */
+static uintptr_t BgCheck_AllocTables(PlayState* play, u32 size) {
+    // (30: the most that aligning the arena's end takes, before and after)
+    if (THA_GetRemaining(&play->state.tha) < (s32)(size + 30)) {
+        return 0;
+    }
+    return (uintptr_t)GAME_STATE_ALLOC(&play->state, size, "../z_bgcheck.c", __LINE__);
+}
+
+/**
  * Sets the index up, empty, if the polys have their records and there's memory for it that the game didn't have (see
  * BgCheck_MakeStaticTables): a table of the lookup's cells, and BGSUB_BUDGET (or what there is) for the cells made.
  */
@@ -1074,7 +1086,7 @@ static void BgCheck_MakeSubIndex(CollisionContext* colCtx, PlayState* play) {
         return;
     }
     size = tableSize + BGSUB_BUDGET;
-    mem = (uintptr_t)GAME_STATE_ALLOC(&play->state, size + 15, "../z_bgcheck.c", __LINE__);
+    mem = BgCheck_AllocTables(play, size + 15);
     if (mem == 0) {
         return;
     }
@@ -1843,8 +1855,11 @@ s32 BgCheck_SphVsStaticWall(StaticLookup* lookup, CollisionContext* colCtx, u16 
     CollisionPoly* inPoly = *outPoly;
     s32 result;
 
+    // (not when the poly given is a moving platform's: its place in that list can hold another poly by now, and the
+    // answer depends on the poly's type)
     if ((e->gen == sFloorCacheGen) && (e->lookup == lookup) && (e->inPoly == inPoly) && (e->px == px) &&
-        (e->py == py) && (e->pz == pz) && (e->radius == r) && (e->xpFlags == xpFlags)) {
+        (e->py == py) && (e->pz == pz) && (e->radius == r) && (e->xpFlags == xpFlags) &&
+        (((u32)inPoly - (u32)colCtx->dyna.polyList) >= (colCtx->dyna.polyListMax * sizeof(CollisionPoly)))) {
         if (e->wrote) {
             FloorCacheBits b;
 
@@ -2722,7 +2737,7 @@ static void BgCheck_MakeStaticTables(CollisionContext* colCtx, PlayState* play, 
                (size <= BGCHECK_TABLES_RAM_SIZE)) {
         mem = (uintptr_t)BGCHECK_TABLES_RAM;
     } else {
-        mem = (uintptr_t)GAME_STATE_ALLOC(&play->state, size + 15, "../z_bgcheck.c", __LINE__);
+        mem = BgCheck_AllocTables(play, size + 15);
         if (mem == 0) {
             return;
         }

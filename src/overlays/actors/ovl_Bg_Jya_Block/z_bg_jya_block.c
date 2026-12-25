@@ -79,9 +79,11 @@ void BgJyaBlock_Draw(Actor* thisx, PlayState* play) {
     Gfx_SetupDL_25Opa(play->state.gfxCtx);
 
     gSPSegment(POLY_OPA_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(gPushBlockGrayTex));
+    IF_F3DEX3_ALWAYS_DONT_SKIP_TEX(POLY_OPA_DISP++); // (the other push blocks draw the same display list)
     MATRIX_FINALIZE_AND_LOAD(POLY_OPA_DISP++, play->state.gfxCtx, "../z_bg_jya_block.c", 153);
     gDPSetEnvColor(POLY_OPA_DISP++, 232, 210, 176, 255);
     gSPDisplayList(POLY_OPA_DISP++, gPushBlockDL);
+    IF_F3DEX3_ALWAYS_DONT_SKIP_TEX(POLY_OPA_DISP++); // (nor for one of them drawn next)
 
     CLOSE_DISPS(play->state.gfxCtx, "../z_bg_jya_block.c", 158);
 }

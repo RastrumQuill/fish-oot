@@ -96,21 +96,10 @@ def proxies(instances, dist, stop_views):
     return out
 
 
-def bench4_distances():
-    """The selection as bench 4 drew it: no tuned under-water table."""
-    th = os.path.join(ROOT, "include/fishmod_lod_tune.h")
-    hidden = th + ".off"
-    os.rename(th, hidden)
-    try:
-        return sb.distances()
-    finally:
-        os.rename(hidden, th)
-
-
 def estimate(placement, ref):
     views = sb.stops()
     new = proxies(read_placement(placement), sb.distances(), views)
-    old = proxies(read_placement(ref), bench4_distances(), views)
+    old = proxies(read_placement(ref), sb.distances(), views)
     hw = hw4()
     rows = []
     for i, ((nn, nf, under, title), (on, of, _, _)) in enumerate(zip(new, old)):

@@ -55,7 +55,7 @@ here without one). The cloud's other limit is that it's reclaimed when idle, whi
 
 ```sh
 sudo pacman -S --needed base-devel git openssh tmux \
-    python python-pip python-pillow python-numpy imagemagick \
+    python python-pip python-pillow python-numpy python-scipy imagemagick \
     ffmpeg v4l-utils \
     docker docker-buildx docker-compose
 sudo systemctl enable --now docker
@@ -65,7 +65,7 @@ sudo usermod -aG docker,uucp,video "$USER"   # Docker, the serial port (SC64), t
 - `ffmpeg` + `v4l-utils`: grab frames and video from the capture card (`v4l2-ctl --list-devices`, then
   `ffmpeg -f v4l2 -i /dev/video0 -frames:v 1 shot.png`). Capture cards often give audio as well (`arecord -l`):
   useful later for checking the fish-on music on hardware.
-- `python-pillow`, `python-numpy`, `imagemagick`: the repo's tools (the item-page generator, the capture and report
+- `python-pillow`, `python-numpy`, `python-scipy`, `imagemagick`: the repo's tools (the item-page generator, the capture and report
   scripts).
 
 ### The build: Docker
@@ -73,7 +73,7 @@ sudo usermod -aG docker,uucp,video "$USER"   # Docker, the serial port (SC64), t
 Building the decomp natively on Arch needs MIPS cross tools that are only in the AUR, so the build runs in an Ubuntu
 container instead (Docker, or a `distrobox` Ubuntu 24.04 box, which shares the home folder and feels native; both
 are light on CPU when idle) (the repo has a `Dockerfile`; the mod needs a little more than it installs):
-`gcc-mips-linux-gnu`, `binutils-mips-linux-gnu`, Python with `requirements.txt` plus Pillow and NumPy, and Flips for
+`gcc-mips-linux-gnu`, `binutils-mips-linux-gnu`, Python with `requirements.txt` (NumPy, Pillow and SciPy among it), and Flips for
 the `.bps`. To do: a `fishmod/docker/Dockerfile` with those, so the VM builds exactly what the cloud container does.
 
 ### SummerCart64: `sc64deployer`

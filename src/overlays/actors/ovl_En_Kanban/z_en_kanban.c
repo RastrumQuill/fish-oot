@@ -934,6 +934,7 @@ void EnKanban_Draw(Actor* thisx, PlayState* play) {
                 }
             }
             gSPSegment(POLY_XLU_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(shadowTex));
+            IF_F3DEX3_ALWAYS_DONT_SKIP_TEX(POLY_XLU_DISP++); // (each piece of a sign has its own shadow)
             gSPDisplayList(POLY_XLU_DISP++, sShadowDL);
         }
     }

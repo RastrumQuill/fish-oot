@@ -8,6 +8,7 @@ f32 Math_Factorial(s32 n);
 f32 Math_PowF(f32 base, s32 exp);
 f32 Math_SinF(f32 angle);
 f32 Math_CosF(f32 angle);
+s32 Math_CosIsZeroF(f32 angle);
 s16 Math_Atan2S(f32 x, f32 y);
 f32 Math_Atan2F(f32 x, f32 y);
 

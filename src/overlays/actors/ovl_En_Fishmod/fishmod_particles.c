@@ -139,7 +139,7 @@ void EnFishmod_ParticlesUpdate(PlayState* play) {
     Vec3f eye = play->view.eye;
     s32 i;
 
-    if (!(eye.x == eye.x) || !(eye.z == eye.z) || (fabsf(eye.x) > 30000.0f) || (fabsf(eye.z) > 30000.0f)) {
+    if (!EnFishmod_EyeIsSet(play)) {
         return;
     }
     sActive = true;
@@ -293,10 +293,14 @@ void EnFishmod_ParticlesDraw(PlayState* play) {
         if (b->tex != lastTex) {
             lastTex = b->tex;
             gSPSegment(POLY_OPA_DISP++, 0x08, tex[b->tex]);
+            IF_F3DEX3_ALWAYS_DONT_SKIP_TEX(POLY_OPA_DISP++); // (the same display list with another texture)
         }
         gSPMatrix(POLY_OPA_DISP++, Particles_Matrix(&b->pos, b->scale * 0.01f, NULL),
                   G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
         gSPDisplayList(POLY_OPA_DISP++, SEGMENTED_TO_VIRTUAL(gEffBubbleDL));
+    }
+    if (lastTex >= 0) {
+        IF_F3DEX3_ALWAYS_DONT_SKIP_TEX(POLY_OPA_DISP++); // (nor for the game's own bubbles, if they come next)
     }
     gSPTexture(POLY_OPA_DISP++, 0, 0, 0, G_TX_RENDERTILE, G_OFF);
 

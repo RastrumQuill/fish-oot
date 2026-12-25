@@ -3,8 +3,7 @@
 kind, time of day and above or under water, the shortest distance that changed no view, for the cut (how far it's
 drawn), the single card and the half-size texture. A setting needing the most of any view is what's safe everywhere.
 
-Usage: fishmod/tools/lod_tune.py part00.sav [part01.sav ...] [--write]   (or a results folder: every *.sav in it)
-  --write: writes include/fishmod_lod_tune.h (the tables fishmod_scatter.c uses)
+Usage: fishmod/tools/lod_tune.py part00.sav [part01.sav ...]   (or a results folder: every *.sav in it)
 """
 import argparse
 import glob
@@ -16,7 +15,6 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prop_kinds as pk  # noqa: E402
 
-ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 KINDS_MAX = 48
 TIMES = ["dawn 6:30", "noon", "dusk 18:30", "midnight"]
 KNOBS = ["cut", "single card", "half texture"]
@@ -45,7 +43,6 @@ def idx(t, u, k, kind):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("saves", nargs="+")
-    ap.add_argument("--write", action="store_true")
     args = ap.parse_args()
     paths = []
     for p in args.saves:
@@ -78,25 +75,6 @@ def main():
                 row.append(" ".join(cells))
             if seen:
                 print(f"{name.lower():14s} " + " | ".join(row))
-
-    if args.write:
-        out = os.path.join(ROOT, "include", "fishmod_lod_tune.h")
-        with open(out, "w") as f:
-            f.write("#ifndef FISHMOD_LOD_TUNE_H\n#define FISHMOD_LOD_TUNE_H\n\n")
-            f.write("/*\n * Per prop kind: the shortest distances that changed no view of the LOD tuning (fishmod/tools/"
-                    "lod_tune.py,\n * from fishmod/scripts/lod_tune.inc.c run on the PC), in units, per time of day "
-                    f"({', '.join(TIMES)}),\n * above and under water: the cut, the single card, the half-size "
-                    "texture. 0: never in sight (the defaults stay).\n" + f" * {total} of {slots} view-times measured.\n */\n")
-            f.write(f"#define FISHMOD_LOD_TUNE_TIMES {len(TIMES)}\n")
-            f.write("// [kind][time][under][setting]\n")
-            f.write(f"static const u16 sLodTuned[][{len(TIMES)}][2][{len(KNOBS)}] = {{\n")
-            for kind, name in enumerate(names):
-                cells = ", ".join("{ " + ", ".join("{ " + ", ".join(str(need[idx(t, u, k, kind)] * STEP)
-                                                                     for k in range(len(KNOBS))) + " }"
-                                                   for u in range(2)) + " }" for t in range(len(TIMES)))
-                f.write(f"    /* {name} */ {{ {cells} }},\n")
-            f.write("};\n\n#endif\n")
-        print(f"\nwrote {os.path.relpath(out, ROOT)}")
 
 
 if __name__ == "__main__":

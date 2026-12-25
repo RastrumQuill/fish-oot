@@ -65,6 +65,7 @@ typedef struct FishmodRosterFish {
 
 static FishmodRosterFish sRoster[FISHMOD_ROSTER_MAX];
 static s32 sRosterCount;
+static s32 sRosterDay; // the day the roster was made for (morning can come while Link is still there)
 static u32 sRosterClock; // manager updates so far: unspawned fish travel by it
 static EnFishmod* sManager;
 static u8 sManagerSpawning;
@@ -74,6 +75,23 @@ static EnFishmodShared sShared;
  * Shared per-frame information
  */
 
+/**
+ * Is the camera's eye somewhere real? A camera being set up can give a NaN for a frame. From the numbers' bits: this
+ * overlay is compiled with fast maths, which takes there to be no NaNs and drops a check for one (its bits without the
+ * sign are greater than any number's, so the one comparison finds both).
+ */
+s32 EnFishmod_EyeIsSet(PlayState* play) {
+    union {
+        f32 f;
+        u32 u;
+    } x, z, limit;
+
+    x.f = play->view.eye.x;
+    z.f = play->view.eye.z;
+    limit.f = 30000.0f;
+    return ((x.u & 0x7FFFFFFF) < limit.u) && ((z.u & 0x7FFFFFFF) < limit.u);
+}
+
 EnFishmodShared* EnFishmod_Shared(PlayState* play) {
     if (sShared.frame != play->gameplayFrames) {
         Player* player = GET_PLAYER(play);
@@ -81,9 +99,8 @@ EnFishmodShared* EnFishmod_Shared(PlayState* play) {
         sShared.frame = play->gameplayFrames;
         sShared.linkPos = player->actor.world.pos;
         sShared.camPos = sShared.linkPos;
-        // attention follows the camera, not Link (a NaN guard: a camera being set up can give one for a frame)
-        if ((play->view.eye.x == play->view.eye.x) && (play->view.eye.z == play->view.eye.z) &&
-            (fabsf(play->view.eye.x) < 30000.0f) && (fabsf(play->view.eye.z) < 30000.0f)) {
+        // attention follows the camera, not Link
+        if (EnFishmod_EyeIsSet(play)) {
             sShared.camPos = play->view.eye;
         }
         sShared.rosterFocus = sShared.camPos;
@@ -124,7 +141,7 @@ void EnFishmod_RosterCaught(PlayState* play, EnFishmod* fish) {
     if (rec != NULL) {
         rec->caught = true;
         rec->fish = NULL;
-        Fishmod_RosterSetCaught(play->sceneId, gSaveContext.save.totalDays, rec->slot);
+        Fishmod_RosterSetCaught(play->sceneId, sRosterDay, rec->slot);
     }
 }
 
@@ -164,7 +181,7 @@ static s32 Roster_Crowd(Vec3f* pos) {
  */
 /** The seed of a roster slot's stream: the scene, the in-game day and the slot. */
 static u32 Roster_Seed(PlayState* play, s32 slot) {
-    return (u32)play->sceneId * 7919 + (u32)gSaveContext.save.totalDays * 104729 + (u32)slot * 2654435761u + 17;
+    return (u32)play->sceneId * 7919 + (u32)sRosterDay * 104729 + (u32)slot * 2654435761u + 17;
 }
 
 static void Manager_PlanDays(PlayState* play, FishmodRng* rng);
@@ -201,6 +218,7 @@ static void Manager_BuildRoster(PlayState* play) {
     s32 n;
 
     sRosterLevels = Roster_WaterLevels(play);
+    sRosterDay = gSaveContext.save.totalDays;
     sRosterCount = 0;
     sSchoolCount = 0; // (none until this roster's are found: a scene without fish keeps none)
     if ((spawns == NULL) || (numBoxes == 0) || FISHMOD_PHOTO_ON) {
@@ -284,7 +302,7 @@ static void Manager_BuildRoster(PlayState* play) {
             rec->slot = n;
             rec->length = lo + (hi - lo) * f;
             rec->yaw = (s16)Fishmod_RandZeroFloat(gFishmodRngNow, 0xFFFF);
-            rec->caught = Fishmod_RosterIsCaught(play->sceneId, gSaveContext.save.totalDays, n);
+            rec->caught = Fishmod_RosterIsCaught(play->sceneId, sRosterDay, n);
             rec->fish = NULL;
             rec->look = (u8)Fishmod_RandZeroFloat(gFishmodRngNow, 256.0f);
             // some hungry, some not (from the index, not the shared random numbers)
@@ -310,7 +328,7 @@ static void Manager_BuildRoster(PlayState* play) {
                     }
                     mate->length = CLAMP(sRoster[leader].length * (0.8f + Fishmod_RandZeroOne(gFishmodRngNow) * 0.4f), lo, hi);
                     mate->slot = n + 1;
-                    mate->caught = Fishmod_RosterIsCaught(play->sceneId, gSaveContext.save.totalDays, n + 1);
+                    mate->caught = Fishmod_RosterIsCaught(play->sceneId, sRosterDay, n + 1);
                     mate->look = (u8)Fishmod_RandZeroFloat(gFishmodRngNow, 256.0f);
                     mate->mood.hunger = 40 + ((sRosterCount * 97 + play->sceneId * 31) % 170);
                     mate->leader = leader;
@@ -654,13 +672,36 @@ static void Manager_UpdateRoster(EnFishmod* this, PlayState* play) {
 
     if (Roster_WaterLevels(play) != sRosterLevels) {
         // the water rose or fell since the roster was made: made again (its fish in the water there is now)
+        EnFishmod* onRod = NULL; // the fish on the rod stays, and goes to its record in the new roster
+        s32 onRodSlot = 0;
+        s32 onRodDay = sRosterDay;
+
         for (n = 0; n < sRosterCount; n++) {
-            if ((sRoster[n].fish != NULL) && (gFishmodRodState.fish != sRoster[n].fish)) {
-                Actor_Kill(&sRoster[n].fish->actor);
+            if (sRoster[n].fish != NULL) {
+                if (gFishmodRodState.fish != sRoster[n].fish) {
+                    Actor_Kill(&sRoster[n].fish->actor);
+                } else {
+                    onRod = sRoster[n].fish;
+                    onRodSlot = sRoster[n].slot;
+                }
             }
             sRoster[n].fish = NULL;
         }
         Manager_BuildRoster(play);
+        if (onRod != NULL) {
+            // (no record: the new roster is another day's, or found no water for it, or has another fish in its slot: a
+            // school that found no water leaves its members' slots to be drawn afresh)
+            onRod->rosterIndex = FISHMOD_NO_ROSTER;
+            onRod->leaderIndex = FISHMOD_NO_ROSTER;
+            for (n = 0; (n < sRosterCount) && (sRosterDay == onRodDay); n++) {
+                if ((sRoster[n].slot == onRodSlot) &&
+                    (&gFishmodSpecies[sRoster[n].species] == onRod->species)) {
+                    onRod->rosterIndex = n;
+                    sRoster[n].fish = onRod;
+                    break;
+                }
+            }
+        }
         sNext = 0;
         return;
     }
@@ -752,8 +793,10 @@ void EnFishmod_ManagerEnsure(PlayState* play) {
         Player* player = GET_PLAYER(play);
 
         sManagerSpawning = true;
-        Actor_Spawn(&play->actorCtx, play, ACTOR_EN_FISHMOD, player->actor.world.pos.x, player->actor.world.pos.y,
-                    player->actor.world.pos.z, 0, 0, 0, FISHMOD_PARAMS(FISHMOD_TYPE_MANAGER, 0));
+        if (Actor_Spawn(&play->actorCtx, play, ACTOR_EN_FISHMOD, player->actor.world.pos.x, player->actor.world.pos.y,
+                        player->actor.world.pos.z, 0, 0, 0, FISHMOD_PARAMS(FISHMOD_TYPE_MANAGER, 0)) == NULL) {
+            sManagerSpawning = false; // (no room for it now: the next to need it asks again)
+        }
     }
 }
 
@@ -909,6 +952,7 @@ void EnFishmod_ManagerDraw(EnFishmod* this, PlayState* play) {
         s32 close;
 
         if ((actor->id != ACTOR_EN_FISHMOD) || (fish->type != FISHMOD_TYPE_FISH) || (actor->init != NULL) ||
+            (actor->update == NULL) || // (killed: it goes once a frame has passed without it)
             !(actor->flags & (ACTOR_FLAG_INSIDE_CULLING_VOLUME | ACTOR_FLAG_DRAW_CULLING_DISABLED)) ||
             !fish->rigReady) {
             continue;
@@ -923,6 +967,9 @@ void EnFishmod_ManagerDraw(EnFishmod* this, PlayState* play) {
             ManagerDrawItem* item = &full[fullCount++];
 
             item->fish = fish;
+            // its tint tables are in its own memory, which the RSP reads while the next frame is made: marked drawn, as
+            // the engine does for actors with a draw function, a killed fish is freed only after a frame without it
+            actor->isDrawn = true;
             fish->drawnFull = 3; // (its swim wave keeps running while this lasts)
             item->wantFull = (close || ((dist < LOD_FULL_DIST) && (fish->lengthInches >= FISHMOD_SMALL_RIG_LENGTH)));
             item->variant = item->wantFull ? FISH_RIG_FULL : FISH_RIG_REDUCED;

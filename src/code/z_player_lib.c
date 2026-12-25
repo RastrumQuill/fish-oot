@@ -1,5 +1,6 @@
 #include "libc64/math64.h"
 #include "attributes.h"
+#include "fishmod.h"
 #include "gfx.h"
 #include "gfx_setupdl.h"
 #include "regs.h"
@@ -735,6 +736,9 @@ void Player_UpdateBottleHeld(PlayState* play, Player* this, s32 item, s32 itemAc
     if (item != ITEM_BOTTLE_EMPTY) {
         this->heldItemId = item;
         this->heldItemAction = itemAction;
+    } else {
+        // fishmod: whatever fish was in it (sold, say), the next one put in it isn't that one
+        Fishmod_OnBottleEmptied(Fishmod_ButtonSlot(this->heldItemButton));
     }
 
     this->itemAction = itemAction;

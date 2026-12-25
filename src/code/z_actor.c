@@ -2705,10 +2705,12 @@ void Actor_Draw(PlayState* play, Actor* actor) {
 #endif
 
     // fish-oot: an actor flung far outside the world isn't drawn (its matrix would overflow when made fixed point, a
-    // crash on the console: Matrix_MtxFToMtx's float to integer conversions trap). Written as "not inside", so a NaN
-    // position is caught too.
-    if (!((fabsf(actor->world.pos.x) < 30000.0f) && (fabsf(actor->world.pos.y) < 30000.0f) &&
-          (fabsf(actor->world.pos.z) < 30000.0f))) {
+    // crash on the console: Matrix_MtxFToMtx's float to integer conversions trap). Compared as bits (0x46EA6000 is
+    // 30000.0f, the sign bit left out), so a NaN position is caught too: it's above every number, and comparing it as
+    // a float would trap (and the compiler takes floats to never be NaN).
+    if (((*(u32*)&actor->world.pos.x & 0x7FFFFFFF) >= 0x46EA6000) ||
+        ((*(u32*)&actor->world.pos.y & 0x7FFFFFFF) >= 0x46EA6000) ||
+        ((*(u32*)&actor->world.pos.z & 0x7FFFFFFF) >= 0x46EA6000)) {
 #if FISHMOD_DEBUG
         Fishmod_DebugPrintf(6, "actor %04X out of the world: not drawn", actor->id);
 #endif

@@ -55,3 +55,13 @@ f32 Math_SinF(f32 angle) {
 f32 Math_CosF(f32 angle) {
     return Fishmod_CosBinang((s16)(angle * (0x7FFF / M_PI))); // fish-oot: as Math_SinF
 }
+
+/**
+ * fish-oot: is cos(angle) zero as the original sine table had it? The table's steps made it exactly 0 for 32 binangs in
+ * a row at each crossing; Math_CosF's polynomial gives 0 for one only. For the enemies that wait for a 0 to do
+ * something (En_Bb, En_Tp): the same angles as ever.
+ * @param angle radians
+ */
+s32 Math_CosIsZeroF(f32 angle) {
+    return (((s16)(angle * (0x7FFF / M_PI)) + 0x4000 + 0x10) & 0x7FE0) == 0;
+}

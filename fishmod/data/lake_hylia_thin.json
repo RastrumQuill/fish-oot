@@ -5,59 +5,64 @@
 "seeds": "7,19,23",
 "drop": [
 {
+"kind": "ribbon_weed",
+"x": 693,
+"z": 3003
+},
+{
 "kind": "bush_weed",
-"x": -3491,
-"z": 2978
+"x": 784,
+"z": 2970
+},
+{
+"kind": "bush_weed",
+"x": 777,
+"z": 2967
+},
+{
+"kind": "bush_weed",
+"x": 767,
+"z": 2963
 },
 {
 "kind": "grass_tuft",
-"x": 266,
-"z": 3020
+"x": 988,
+"z": 2813
 },
 {
 "kind": "grass_tuft",
-"x": 536,
-"z": 2957
-},
-{
-"kind": "grass_tuft",
-"x": 595,
-"z": 2945
-},
-{
-"kind": "grass_tuft",
-"x": 566,
-"z": 2936
-},
-{
-"kind": "grass_tuft",
-"x": 601,
-"z": 2926
+"x": 978,
+"z": 2822
 },
 {
 "kind": "ribbon_weed",
-"x": 532,
-"z": 3008
+"x": 1009,
+"z": 2928
+},
+{
+"kind": "ribbon_weed",
+"x": 1106,
+"z": 2931
+},
+{
+"kind": "ribbon_weed",
+"x": 1127,
+"z": 2957
+},
+{
+"kind": "ribbon_weed",
+"x": 1111,
+"z": 2939
+},
+{
+"kind": "bush_weed",
+"x": -3469,
+"z": 3176
 },
 {
 "kind": "grass_tuft",
-"x": -144,
-"z": 3211
-},
-{
-"kind": "grass_tuft",
-"x": -197,
-"z": 3301
-},
-{
-"kind": "grass_tuft",
-"x": -112,
-"z": 3299
-},
-{
-"kind": "grass_tuft",
-"x": 52,
-"z": 3301
+"x": -109,
+"z": 3312
 },
 {
 "kind": "grass_tuft",
@@ -65,64 +70,24 @@
 "z": 3390
 },
 {
-"kind": "broadleaf",
-"x": -82,
-"z": 3230
-},
-{
-"kind": "broadleaf",
-"x": -28,
-"z": 3237
-},
-{
-"kind": "broadleaf",
-"x": -24,
-"z": 3230
-},
-{
 "kind": "grass_tuft",
-"x": 435,
-"z": 3190
-},
-{
-"kind": "grass_tuft",
-"x": 168,
-"z": 3331
-},
-{
-"kind": "grass_tuft",
-"x": 157,
-"z": 3344
-},
-{
-"kind": "grass_tuft",
-"x": 174,
-"z": 3343
+"x": -174,
+"z": 3360
 },
 {
 "kind": "ribbon_weed",
-"x": 510,
-"z": 3042
+"x": 225,
+"z": 3123
 },
 {
 "kind": "ribbon_weed",
-"x": 500,
-"z": 3353
-},
-{
-"kind": "broadleaf",
-"x": 412,
-"z": 3252
+"x": 344,
+"z": 3149
 },
 {
 "kind": "bush_weed",
 "x": 188,
 "z": 3397
-},
-{
-"kind": "bush_weed",
-"x": 179,
-"z": 3418
 },
 {
 "kind": "vine_strand",
@@ -131,18 +96,48 @@
 },
 {
 "kind": "grass_tuft",
-"x": 845,
-"z": 3063
+"x": 729,
+"z": 3123
 },
 {
 "kind": "grass_tuft",
-"x": 851,
-"z": 3072
+"x": 732,
+"z": 3129
 },
 {
-"kind": "grass_tuft",
-"x": 561,
-"z": 3124
+"kind": "ribbon_weed",
+"x": 686,
+"z": 3143
+},
+{
+"kind": "ribbon_weed",
+"x": 667,
+"z": 3155
+},
+{
+"kind": "ribbon_weed",
+"x": 677,
+"z": 3148
+},
+{
+"kind": "ribbon_weed",
+"x": 560,
+"z": 3223
+},
+{
+"kind": "ribbon_weed",
+"x": 507,
+"z": 3351
+},
+{
+"kind": "ribbon_weed",
+"x": 532,
+"z": 3331
+},
+{
+"kind": "vine_strand",
+"x": 788,
+"z": 3174
 },
 {
 "kind": "vine_strand",
@@ -156,83 +151,93 @@
 },
 {
 "kind": "broadleaf",
-"x": -1834,
-"z": 3790
+"x": -1610,
+"z": 3779
 },
 {
 "kind": "broadleaf",
-"x": -1819,
-"z": 3799
-},
-{
-"kind": "grass_tuft",
-"x": -1473,
-"z": 3638
-},
-{
-"kind": "grass_tuft",
-"x": -1494,
-"z": 3661
-},
-{
-"kind": "grass_tuft",
-"x": -1473,
-"z": 3639
-},
-{
-"kind": "grass_tuft",
-"x": -1465,
-"z": 3646
-},
-{
-"kind": "grass_tuft",
-"x": -1461,
-"z": 3647
+"x": -1617,
+"z": 3782
 },
 {
 "kind": "broadleaf",
-"x": -1531,
-"z": 3783
+"x": -1574,
+"z": 3772
 },
 {
 "kind": "broadleaf",
-"x": -1531,
-"z": 3785
+"x": -1588,
+"z": 3772
 },
 {
 "kind": "broadleaf",
-"x": -1532,
-"z": 3764
+"x": -1546,
+"z": 3784
 },
 {
 "kind": "broadleaf",
-"x": -1660,
-"z": 3793
-},
-{
-"kind": "broadleaf",
-"x": -1496,
+"x": -1528,
 "z": 3787
 },
 {
 "kind": "broadleaf",
-"x": -1362,
-"z": 3775
+"x": -1527,
+"z": 3787
 },
 {
 "kind": "broadleaf",
-"x": -1361,
-"z": 3751
+"x": -1460,
+"z": 3796
+},
+{
+"kind": "grass_tuft",
+"x": -1412,
+"z": 3733
 },
 {
 "kind": "broadleaf",
-"x": -1349,
-"z": 3802
+"x": -1261,
+"z": 3616
 },
 {
 "kind": "bush_weed",
-"x": -1286,
+"x": -1329,
 "z": 3692
+},
+{
+"kind": "bush_weed",
+"x": -1340,
+"z": 3695
+},
+{
+"kind": "vine_strand",
+"x": -1314,
+"z": 3751
+},
+{
+"kind": "grass_tuft",
+"x": -272,
+"z": 3524
+},
+{
+"kind": "ribbon_weed",
+"x": -377,
+"z": 3553
+},
+{
+"kind": "ribbon_weed",
+"x": -454,
+"z": 3621
+},
+{
+"kind": "ribbon_weed",
+"x": -465,
+"z": 3617
+},
+{
+"kind": "bush_weed",
+"x": -591,
+"z": 3453
 },
 {
 "kind": "grass_tuft",
@@ -241,168 +246,33 @@
 },
 {
 "kind": "grass_tuft",
-"x": -255,
-"z": 3459
+"x": -258,
+"z": 3467
 },
 {
-"kind": "grass_tuft",
-"x": -403,
-"z": 3542
-},
-{
-"kind": "grass_tuft",
-"x": -275,
-"z": 3536
-},
-{
-"kind": "grass_tuft",
-"x": -294,
-"z": 3540
-},
-{
-"kind": "grass_tuft",
-"x": -328,
-"z": 3579
-},
-{
-"kind": "broadleaf",
-"x": -261,
-"z": 3688
-},
-{
-"kind": "broadleaf",
-"x": -261,
-"z": 3693
-},
-{
-"kind": "broadleaf",
-"x": -251,
-"z": 3696
-},
-{
-"kind": "broadleaf",
-"x": -281,
-"z": 3696
-},
-{
-"kind": "broadleaf",
-"x": -330,
-"z": 3747
-},
-{
-"kind": "broadleaf",
-"x": -354,
-"z": 3755
-},
-{
-"kind": "grass_tuft",
-"x": -142,
-"z": 3438
-},
-{
-"kind": "grass_tuft",
-"x": -38,
-"z": 3491
-},
-{
-"kind": "grass_tuft",
-"x": -24,
-"z": 3475
-},
-{
-"kind": "broadleaf",
-"x": -216,
-"z": 3653
-},
-{
-"kind": "broadleaf",
-"x": -202,
-"z": 3665
-},
-{
-"kind": "broadleaf",
-"x": -212,
-"z": 3650
-},
-{
-"kind": "broadleaf",
-"x": -208,
-"z": 3654
-},
-{
-"kind": "broadleaf",
-"x": -214,
-"z": 3670
-},
-{
-"kind": "broadleaf",
-"x": -213,
-"z": 3656
-},
-{
-"kind": "broadleaf",
-"x": -242,
-"z": 3703
+"kind": "ribbon_weed",
+"x": -42,
+"z": 3487
 },
 {
 "kind": "vine_strand",
-"x": -106,
-"z": 3715
+"x": -120,
+"z": 3710
 },
 {
 "kind": "vine_strand",
-"x": -141,
+"x": -121,
 "z": 3719
 },
 {
 "kind": "vine_strand",
-"x": 25,
-"z": 3792
+"x": -105,
+"z": 3702
 },
 {
 "kind": "vine_strand",
-"x": 7,
-"z": 3785
-},
-{
-"kind": "ribbon_weed",
-"x": 344,
-"z": 3465
-},
-{
-"kind": "ribbon_weed",
-"x": 339,
-"z": 3468
-},
-{
-"kind": "vine_strand",
-"x": 278,
-"z": 3630
-},
-{
-"kind": "vine_strand",
-"x": 254,
-"z": 3640
-},
-{
-"kind": "vine_strand",
-"x": 501,
-"z": 3761
-},
-{
-"kind": "vine_strand",
-"x": 152,
-"z": 3783
-},
-{
-"kind": "vine_strand",
-"x": 147,
-"z": 3778
-},
-{
-"kind": "ribbon_weed",
-"x": 584,
-"z": 3536
+"x": 486,
+"z": 3508
 },
 {
 "kind": "vine_strand",
@@ -416,1793 +286,1543 @@
 },
 {
 "kind": "vine_strand",
-"x": 891,
-"z": 3561
+"x": 505,
+"z": 3486
 },
 {
-"kind": "ribbon_weed",
-"x": -2654,
-"z": 4152
+"kind": "bush_weed",
+"x": -3020,
+"z": 4116
 },
 {
-"kind": "ribbon_weed",
-"x": -2653,
-"z": 4140
-},
-{
-"kind": "grass_tuft",
-"x": -1925,
-"z": 3837
+"kind": "bush_weed",
+"x": -3015,
+"z": 4128
 },
 {
 "kind": "grass_tuft",
-"x": -1940,
-"z": 3865
+"x": -2738,
+"z": 4165
+},
+{
+"kind": "grass_tuft",
+"x": -2755,
+"z": 4170
+},
+{
+"kind": "grass_tuft",
+"x": -2729,
+"z": 4161
+},
+{
+"kind": "grass_tuft",
+"x": -2629,
+"z": 4156
 },
 {
 "kind": "broadleaf",
-"x": -1836,
-"z": 3804
-},
-{
-"kind": "big_pondweed",
-"x": -2107,
-"z": 4141
-},
-{
-"kind": "big_pondweed",
-"x": -2107,
+"x": -2831,
 "z": 4143
 },
 {
-"kind": "big_pondweed",
-"x": -2112,
-"z": 4154
+"kind": "vine_strand",
+"x": -2908,
+"z": 4090
 },
 {
 "kind": "grass_tuft",
-"x": -1546,
+"x": -2237,
+"z": 4070
+},
+{
+"kind": "grass_tuft",
+"x": -2234,
+"z": 4063
+},
+{
+"kind": "ribbon_weed",
+"x": -2264,
+"z": 4172
+},
+{
+"kind": "ribbon_weed",
+"x": -2238,
+"z": 4170
+},
+{
+"kind": "big_pondweed",
+"x": -2552,
 "z": 4124
 },
 {
-"kind": "broadleaf",
-"x": -1483,
-"z": 3816
-},
-{
-"kind": "broadleaf",
-"x": -1479,
-"z": 3820
-},
-{
-"kind": "broadleaf",
-"x": -1482,
-"z": 3808
-},
-{
-"kind": "broadleaf",
-"x": -1473,
-"z": 3820
-},
-{
-"kind": "broadleaf",
-"x": -1500,
-"z": 3814
-},
-{
-"kind": "big_pondweed",
-"x": -1678,
-"z": 3983
-},
-{
-"kind": "big_pondweed",
-"x": -1681,
-"z": 3949
-},
-{
 "kind": "vine_strand",
-"x": -1722,
-"z": 3836
+"x": -2520,
+"z": 4174
 },
 {
 "kind": "grass_tuft",
-"x": -1294,
-"z": 3895
+"x": -1958,
+"z": 3892
 },
 {
-"kind": "ribbon_weed",
-"x": -1327,
-"z": 3824
+"kind": "grass_tuft",
+"x": -1963,
+"z": 3904
 },
 {
-"kind": "ribbon_weed",
-"x": -1356,
-"z": 3829
+"kind": "grass_tuft",
+"x": -1939,
+"z": 4109
 },
 {
-"kind": "ribbon_weed",
-"x": -1265,
-"z": 4068
+"kind": "grass_tuft",
+"x": -1955,
+"z": 4186
 },
 {
 "kind": "broadleaf",
-"x": -1308,
+"x": -1883,
+"z": 3996
+},
+{
+"kind": "broadleaf",
+"x": -1909,
+"z": 3998
+},
+{
+"kind": "bush_weed",
+"x": -1878,
+"z": 3852
+},
+{
+"kind": "bush_weed",
+"x": -1868,
+"z": 3875
+},
+{
+"kind": "bush_weed",
+"x": -1858,
+"z": 3856
+},
+{
+"kind": "big_pondweed",
+"x": -2103,
+"z": 4160
+},
+{
+"kind": "big_pondweed",
+"x": -2119,
+"z": 4152
+},
+{
+"kind": "broadleaf",
+"x": -1530,
+"z": 3805
+},
+{
+"kind": "broadleaf",
+"x": -1460,
+"z": 3819
+},
+{
+"kind": "broadleaf",
+"x": -1472,
+"z": 3810
+},
+{
+"kind": "broadleaf",
+"x": -1446,
+"z": 3804
+},
+{
+"kind": "broadleaf",
+"x": -1467,
 "z": 3811
 },
 {
 "kind": "broadleaf",
-"x": -1268,
-"z": 4137
-},
-{
-"kind": "broadleaf",
-"x": -1277,
-"z": 4133
-},
-{
-"kind": "broadleaf",
-"x": -1269,
-"z": 4137
-},
-{
-"kind": "broadleaf",
-"x": -1261,
-"z": 4142
-},
-{
-"kind": "broadleaf",
-"x": -1271,
-"z": 4132
+"x": -1772,
+"z": 4169
 },
 {
 "kind": "bush_weed",
-"x": -1284,
-"z": 3890
+"x": -1708,
+"z": 3825
+},
+{
+"kind": "bush_weed",
+"x": -1747,
+"z": 3821
+},
+{
+"kind": "bush_weed",
+"x": -1684,
+"z": 3819
+},
+{
+"kind": "big_pondweed",
+"x": -1495,
+"z": 3951
+},
+{
+"kind": "big_pondweed",
+"x": -1489,
+"z": 3958
 },
 {
 "kind": "vine_strand",
-"x": -1356,
-"z": 3876
+"x": -1755,
+"z": 3846
 },
 {
-"kind": "ribbon_weed",
-"x": -3446,
-"z": 4530
-},
-{
-"kind": "ribbon_weed",
-"x": -3354,
-"z": 4526
+"kind": "vine_strand",
+"x": -1566,
+"z": 3942
 },
 {
 "kind": "grass_tuft",
-"x": -3151,
-"z": 4500
+"x": -1393,
+"z": 3837
 },
 {
-"kind": "vine_strand",
-"x": -3008,
-"z": 4291
+"kind": "broadleaf",
+"x": -1328,
+"z": 3910
 },
 {
-"kind": "ribbon_weed",
-"x": -2848,
-"z": 4207
+"kind": "broadleaf",
+"x": -1326,
+"z": 3901
 },
 {
-"kind": "ribbon_weed",
-"x": -2710,
-"z": 4364
+"kind": "broadleaf",
+"x": -1335,
+"z": 3904
 },
 {
-"kind": "big_pondweed",
-"x": -2691,
-"z": 4216
+"kind": "broadleaf",
+"x": -1325,
+"z": 3904
 },
 {
-"kind": "big_pondweed",
-"x": -2670,
-"z": 4316
+"kind": "broadleaf",
+"x": -1414,
+"z": 3949
 },
 {
-"kind": "big_pondweed",
-"x": -2696,
-"z": 4319
+"kind": "broadleaf",
+"x": -1417,
+"z": 3940
 },
 {
-"kind": "big_pondweed",
-"x": -1649,
-"z": 4193
+"kind": "broadleaf",
+"x": -1313,
+"z": 4056
 },
 {
-"kind": "vine_strand",
-"x": -1624,
-"z": 4313
+"kind": "broadleaf",
+"x": -1311,
+"z": 4073
 },
 {
-"kind": "vine_strand",
-"x": -1624,
-"z": 4310
+"kind": "broadleaf",
+"x": -1317,
+"z": 4069
 },
 {
-"kind": "ribbon_weed",
+"kind": "broadleaf",
+"x": -1316,
+"z": 4042
+},
+{
+"kind": "broadleaf",
 "x": -1306,
-"z": 4213
-},
-{
-"kind": "bush_weed",
-"x": -4144,
-"z": 4941
-},
-{
-"kind": "bush_weed",
-"x": -4162,
-"z": 4940
-},
-{
-"kind": "ribbon_weed",
-"x": -3941,
-"z": 4911
-},
-{
-"kind": "broadleaf",
-"x": -3364,
-"z": 4890
-},
-{
-"kind": "ribbon_weed",
-"x": -3161,
-"z": 4648
-},
-{
-"kind": "grass_tuft",
-"x": -4096,
-"z": 5176
-},
-{
-"kind": "grass_tuft",
-"x": -4263,
-"z": 5326
-},
-{
-"kind": "ribbon_weed",
-"x": -4119,
-"z": 5129
-},
-{
-"kind": "ribbon_weed",
-"x": -4103,
-"z": 5192
-},
-{
-"kind": "ribbon_weed",
-"x": -4269,
-"z": 5231
-},
-{
-"kind": "broadleaf",
-"x": -4233,
-"z": 5254
-},
-{
-"kind": "broadleaf",
-"x": -4088,
-"z": 5296
-},
-{
-"kind": "grass_tuft",
-"x": -3867,
-"z": 5254
-},
-{
-"kind": "grass_tuft",
-"x": -4045,
-"z": 5331
-},
-{
-"kind": "ribbon_weed",
-"x": -3725,
-"z": 5032
-},
-{
-"kind": "ribbon_weed",
-"x": -3712,
-"z": 5051
-},
-{
-"kind": "ribbon_weed",
-"x": -3829,
-"z": 5055
-},
-{
-"kind": "ribbon_weed",
-"x": -4077,
-"z": 5206
-},
-{
-"kind": "bush_weed",
-"x": -3962,
-"z": 5276
-},
-{
-"kind": "bush_weed",
-"x": -3985,
-"z": 5277
-},
-{
-"kind": "bush_weed",
-"x": -3821,
-"z": 5326
+"z": 4054
 },
 {
 "kind": "big_pondweed",
-"x": -3768,
-"z": 5188
+"x": -1375,
+"z": 4162
 },
 {
 "kind": "big_pondweed",
-"x": -3726,
-"z": 5234
+"x": -1365,
+"z": 4140
+},
+{
+"kind": "big_pondweed",
+"x": -1388,
+"z": 4172
+},
+{
+"kind": "ribbon_weed",
+"x": -3373,
+"z": 4517
+},
+{
+"kind": "grass_tuft",
+"x": -3026,
+"z": 4255
+},
+{
+"kind": "ribbon_weed",
+"x": -2679,
+"z": 4256
+},
+{
+"kind": "ribbon_weed",
+"x": -2849,
+"z": 4462
+},
+{
+"kind": "bush_weed",
+"x": -2511,
+"z": 4484
+},
+{
+"kind": "big_pondweed",
+"x": -2232,
+"z": 4237
+},
+{
+"kind": "big_pondweed",
+"x": -2225,
+"z": 4239
 },
 {
 "kind": "vine_strand",
-"x": -3749,
-"z": 5168
+"x": -2531,
+"z": 4192
 },
 {
 "kind": "vine_strand",
-"x": -3921,
-"z": 5306
-},
-{
-"kind": "grass_tuft",
-"x": -3588,
-"z": 5064
-},
-{
-"kind": "grass_tuft",
-"x": -3355,
-"z": 5126
-},
-{
-"kind": "grass_tuft",
-"x": -3379,
-"z": 5226
-},
-{
-"kind": "grass_tuft",
-"x": -3355,
-"z": 5283
-},
-{
-"kind": "bush_weed",
-"x": -3549,
-"z": 4976
-},
-{
-"kind": "bush_weed",
-"x": -3468,
-"z": 5315
-},
-{
-"kind": "big_pondweed",
-"x": -3535,
-"z": 5201
-},
-{
-"kind": "big_pondweed",
-"x": -3547,
-"z": 5202
-},
-{
-"kind": "big_pondweed",
-"x": -3678,
-"z": 5292
-},
-{
-"kind": "broadleaf",
-"x": 2368,
-"z": 5277
-},
-{
-"kind": "broadleaf",
-"x": 2374,
-"z": 5282
-},
-{
-"kind": "grass_tuft",
-"x": -4310,
-"z": 5353
-},
-{
-"kind": "grass_tuft",
-"x": -4242,
-"z": 5494
-},
-{
-"kind": "grass_tuft",
-"x": -4237,
-"z": 5496
-},
-{
-"kind": "grass_tuft",
-"x": -4389,
-"z": 5545
-},
-{
-"kind": "grass_tuft",
-"x": -4385,
-"z": 5538
-},
-{
-"kind": "grass_tuft",
-"x": -4204,
-"z": 5535
-},
-{
-"kind": "grass_tuft",
-"x": -4203,
-"z": 5525
-},
-{
-"kind": "grass_tuft",
-"x": -4148,
-"z": 5541
-},
-{
-"kind": "grass_tuft",
-"x": -4333,
-"z": 5544
-},
-{
-"kind": "grass_tuft",
-"x": -4204,
-"z": 5583
-},
-{
-"kind": "grass_tuft",
-"x": -4205,
-"z": 5569
-},
-{
-"kind": "grass_tuft",
-"x": -4222,
-"z": 5578
+"x": -2508,
+"z": 4189
 },
 {
 "kind": "ribbon_weed",
-"x": -4254,
-"z": 5577
+"x": -2033,
+"z": 4286
 },
 {
-"kind": "broadleaf",
-"x": -4094,
-"z": 5349
+"kind": "ribbon_weed",
+"x": -2056,
+"z": 4416
 },
 {
-"kind": "broadleaf",
-"x": -4328,
-"z": 5560
+"kind": "ribbon_weed",
+"x": -1850,
+"z": 4413
 },
 {
-"kind": "broadleaf",
-"x": -4163,
-"z": 5714
+"kind": "ribbon_weed",
+"x": -1424,
+"z": 4273
 },
 {
-"kind": "broadleaf",
-"x": -4171,
-"z": 5696
-},
-{
-"kind": "bush_weed",
-"x": -4120,
-"z": 5440
-},
-{
-"kind": "big_pondweed",
-"x": -4369,
-"z": 5434
-},
-{
-"kind": "big_pondweed",
-"x": -4358,
-"z": 5434
-},
-{
-"kind": "big_pondweed",
-"x": -4376,
-"z": 5608
-},
-{
-"kind": "big_pondweed",
-"x": -4386,
-"z": 5565
-},
-{
-"kind": "big_pondweed",
-"x": -4288,
-"z": 5628
-},
-{
-"kind": "big_pondweed",
-"x": -4303,
-"z": 5641
-},
-{
-"kind": "big_pondweed",
-"x": -4301,
-"z": 5599
-},
-{
-"kind": "broadleaf",
-"x": -4084,
-"z": 5346
-},
-{
-"kind": "bush_weed",
-"x": -3880,
-"z": 5342
-},
-{
-"kind": "bush_weed",
-"x": -3963,
-"z": 5438
-},
-{
-"kind": "bush_weed",
-"x": -4031,
-"z": 5612
-},
-{
-"kind": "bush_weed",
-"x": -4045,
-"z": 5605
-},
-{
-"kind": "bush_weed",
-"x": -3894,
-"z": 5580
-},
-{
-"kind": "bush_weed",
-"x": -3883,
-"z": 5595
-},
-{
-"kind": "bush_weed",
-"x": -3880,
-"z": 5611
-},
-{
-"kind": "big_pondweed",
-"x": -4082,
-"z": 5582
-},
-{
-"kind": "big_pondweed",
-"x": -4050,
-"z": 5721
+"kind": "ribbon_weed",
+"x": -1427,
+"z": 4273
 },
 {
 "kind": "vine_strand",
-"x": -3814,
-"z": 5403
-},
-{
-"kind": "vine_strand",
-"x": -4086,
-"z": 5409
-},
-{
-"kind": "vine_strand",
-"x": -3791,
-"z": 5501
-},
-{
-"kind": "vine_strand",
-"x": -3781,
-"z": 5483
-},
-{
-"kind": "vine_strand",
-"x": -3996,
-"z": 5556
-},
-{
-"kind": "vine_strand",
-"x": -3991,
-"z": 5516
-},
-{
-"kind": "grass_tuft",
-"x": -3403,
-"z": 5370
-},
-{
-"kind": "ribbon_weed",
-"x": -3663,
-"z": 5647
-},
-{
-"kind": "ribbon_weed",
-"x": -3651,
-"z": 5624
-},
-{
-"kind": "broadleaf",
-"x": -3639,
-"z": 5357
+"x": -1802,
+"z": 4273
 },
 {
 "kind": "bush_weed",
-"x": -3658,
-"z": 5498
+"x": -1327,
+"z": 4433
+},
+{
+"kind": "ribbon_weed",
+"x": -3494,
+"z": 4811
 },
 {
 "kind": "bush_weed",
-"x": -3480,
-"z": 5588
-},
-{
-"kind": "bush_weed",
-"x": -3489,
-"z": 5601
-},
-{
-"kind": "big_pondweed",
-"x": -3691,
-"z": 5355
-},
-{
-"kind": "big_pondweed",
-"x": -3699,
-"z": 5343
-},
-{
-"kind": "big_pondweed",
-"x": -3638,
-"z": 5406
-},
-{
-"kind": "big_pondweed",
-"x": -3646,
-"z": 5456
-},
-{
-"kind": "bush_weed",
-"x": -3196,
-"z": 5426
-},
-{
-"kind": "bush_weed",
-"x": -3197,
-"z": 5400
-},
-{
-"kind": "ribbon_weed",
-"x": 2409,
-"z": 5514
-},
-{
-"kind": "ribbon_weed",
-"x": 2396,
-"z": 5710
-},
-{
-"kind": "broadleaf",
-"x": 2593,
-"z": 5615
-},
-{
-"kind": "big_pondweed",
-"x": 2489,
-"z": 5648
-},
-{
-"kind": "big_pondweed",
-"x": 2727,
-"z": 5657
-},
-{
-"kind": "big_pondweed",
-"x": 2727,
-"z": 5665
-},
-{
-"kind": "grass_tuft",
-"x": -4225,
-"z": 5742
-},
-{
-"kind": "grass_tuft",
-"x": -4117,
-"z": 5831
-},
-{
-"kind": "grass_tuft",
-"x": -4114,
-"z": 5877
-},
-{
-"kind": "ribbon_weed",
-"x": -4210,
-"z": 5752
-},
-{
-"kind": "ribbon_weed",
-"x": -4222,
-"z": 5771
-},
-{
-"kind": "ribbon_weed",
 "x": -4140,
-"z": 5886
-},
-{
-"kind": "ribbon_weed",
-"x": -4123,
-"z": 5875
-},
-{
-"kind": "ribbon_weed",
-"x": -4289,
-"z": 5990
+"z": 5191
 },
 {
 "kind": "big_pondweed",
-"x": -4322,
-"z": 5753
+"x": -4257,
+"z": 5210
 },
 {
 "kind": "big_pondweed",
-"x": -4319,
-"z": 5757
+"x": -4253,
+"z": 5217
 },
 {
 "kind": "big_pondweed",
-"x": -4172,
-"z": 5764
+"x": -4271,
+"z": 5229
 },
 {
 "kind": "big_pondweed",
-"x": -4168,
-"z": 5746
+"x": -4242,
+"z": 5211
 },
 {
 "kind": "big_pondweed",
-"x": -4094,
-"z": 5740
+"x": -4316,
+"z": 5288
 },
 {
 "kind": "big_pondweed",
-"x": -4205,
-"z": 5785
-},
-{
-"kind": "big_pondweed",
-"x": -4176,
-"z": 5779
-},
-{
-"kind": "big_pondweed",
-"x": -4321,
-"z": 5852
-},
-{
-"kind": "big_pondweed",
-"x": -4300,
-"z": 5830
+"x": -4325,
+"z": 5320
 },
 {
 "kind": "big_pondweed",
 "x": -4312,
-"z": 5877
-},
-{
-"kind": "big_pondweed",
-"x": -4290,
-"z": 5858
-},
-{
-"kind": "big_pondweed",
-"x": -4269,
-"z": 5849
-},
-{
-"kind": "big_pondweed",
-"x": -4130,
-"z": 6066
-},
-{
-"kind": "big_pondweed",
-"x": -4144,
-"z": 6053
-},
-{
-"kind": "vine_strand",
-"x": -4151,
-"z": 5919
-},
-{
-"kind": "vine_strand",
-"x": -4177,
-"z": 5981
+"z": 5331
 },
 {
 "kind": "ribbon_weed",
-"x": -4037,
-"z": 6101
+"x": -3779,
+"z": 5003
 },
 {
 "kind": "ribbon_weed",
-"x": -4064,
-"z": 6063
+"x": -3840,
+"z": 5083
+},
+{
+"kind": "ribbon_weed",
+"x": -3813,
+"z": 5088
+},
+{
+"kind": "ribbon_weed",
+"x": -3972,
+"z": 5308
+},
+{
+"kind": "ribbon_weed",
+"x": -4086,
+"z": 5315
+},
+{
+"kind": "broadleaf",
+"x": -3756,
+"z": 5253
+},
+{
+"kind": "big_pondweed",
+"x": -3828,
+"z": 5197
+},
+{
+"kind": "ribbon_weed",
+"x": -3593,
+"z": 5148
 },
 {
 "kind": "bush_weed",
-"x": -3957,
-"z": 5731
+"x": -3611,
+"z": 5294
+},
+{
+"kind": "big_pondweed",
+"x": -3681,
+"z": 5264
+},
+{
+"kind": "big_pondweed",
+"x": -3669,
+"z": 5321
+},
+{
+"kind": "broadleaf",
+"x": 2507,
+"z": 5311
+},
+{
+"kind": "grass_tuft",
+"x": -4319,
+"z": 5422
+},
+{
+"kind": "grass_tuft",
+"x": -4373,
+"z": 5477
+},
+{
+"kind": "grass_tuft",
+"x": -4117,
+"z": 5623
+},
+{
+"kind": "grass_tuft",
+"x": -4112,
+"z": 5631
+},
+{
+"kind": "ribbon_weed",
+"x": -4343,
+"z": 5453
+},
+{
+"kind": "ribbon_weed",
+"x": -4162,
+"z": 5639
+},
+{
+"kind": "broadleaf",
+"x": -4152,
+"z": 5643
+},
+{
+"kind": "broadleaf",
+"x": -4354,
+"z": 5698
+},
+{
+"kind": "broadleaf",
+"x": -4313,
+"z": 5698
+},
+{
+"kind": "broadleaf",
+"x": -4335,
+"z": 5677
 },
 {
 "kind": "bush_weed",
-"x": -3835,
-"z": 5805
+"x": -4149,
+"z": 5431
+},
+{
+"kind": "bush_weed",
+"x": -4257,
+"z": 5484
+},
+{
+"kind": "bush_weed",
+"x": -4242,
+"z": 5484
+},
+{
+"kind": "big_pondweed",
+"x": -4221,
+"z": 5585
+},
+{
+"kind": "big_pondweed",
+"x": -4236,
+"z": 5591
+},
+{
+"kind": "big_pondweed",
+"x": -4216,
+"z": 5563
+},
+{
+"kind": "big_pondweed",
+"x": -4224,
+"z": 5573
+},
+{
+"kind": "big_pondweed",
+"x": -4374,
+"z": 5641
+},
+{
+"kind": "big_pondweed",
+"x": -4282,
+"z": 5620
+},
+{
+"kind": "big_pondweed",
+"x": -4293,
+"z": 5710
+},
+{
+"kind": "ribbon_weed",
+"x": -3909,
+"z": 5444
+},
+{
+"kind": "ribbon_weed",
+"x": -3928,
+"z": 5422
+},
+{
+"kind": "ribbon_weed",
+"x": -3763,
+"z": 5410
+},
+{
+"kind": "ribbon_weed",
+"x": -4073,
+"z": 5514
+},
+{
+"kind": "broadleaf",
+"x": -4028,
+"z": 5410
 },
 {
 "kind": "bush_weed",
 "x": -3913,
-"z": 6045
+"z": 5468
 },
 {
 "kind": "bush_weed",
-"x": -3758,
-"z": 6096
+"x": -4020,
+"z": 5533
+},
+{
+"kind": "bush_weed",
+"x": -4008,
+"z": 5531
+},
+{
+"kind": "bush_weed",
+"x": -3970,
+"z": 5498
+},
+{
+"kind": "bush_weed",
+"x": -3757,
+"z": 5572
+},
+{
+"kind": "bush_weed",
+"x": -3821,
+"z": 5667
 },
 {
 "kind": "big_pondweed",
-"x": -4087,
+"x": -3982,
+"z": 5583
+},
+{
+"kind": "big_pondweed",
+"x": -3942,
+"z": 5652
+},
+{
+"kind": "big_pondweed",
+"x": -3914,
+"z": 5631
+},
+{
+"kind": "big_pondweed",
+"x": -4071,
+"z": 5664
+},
+{
+"kind": "vine_strand",
+"x": -3793,
+"z": 5366
+},
+{
+"kind": "vine_strand",
+"x": -3774,
+"z": 5372
+},
+{
+"kind": "ribbon_weed",
+"x": -3640,
+"z": 5640
+},
+{
+"kind": "bush_weed",
+"x": -3515,
+"z": 5341
+},
+{
+"kind": "bush_weed",
+"x": -3717,
+"z": 5567
+},
+{
+"kind": "bush_weed",
+"x": -3568,
+"z": 5630
+},
+{
+"kind": "bush_weed",
+"x": -3572,
+"z": 5622
+},
+{
+"kind": "bush_weed",
+"x": -3488,
+"z": 5610
+},
+{
+"kind": "big_pondweed",
+"x": -3646,
+"z": 5347
+},
+{
+"kind": "vine_strand",
+"x": -3595,
+"z": 5543
+},
+{
+"kind": "broadleaf",
+"x": 2737,
+"z": 5570
+},
+{
+"kind": "broadleaf",
+"x": 2753,
+"z": 5548
+},
+{
+"kind": "broadleaf",
+"x": 2732,
+"z": 5560
+},
+{
+"kind": "broadleaf",
+"x": 2693,
+"z": 5698
+},
+{
+"kind": "bush_weed",
+"x": 2466,
+"z": 5516
+},
+{
+"kind": "big_pondweed",
+"x": 2693,
+"z": 5532
+},
+{
+"kind": "broadleaf",
+"x": 2822,
+"z": 5642
+},
+{
+"kind": "big_pondweed",
+"x": 2826,
+"z": 5698
+},
+{
+"kind": "broadleaf",
+"x": -4121,
+"z": 5966
+},
+{
+"kind": "broadleaf",
+"x": -4127,
+"z": 5954
+},
+{
+"kind": "broadleaf",
+"x": -4287,
+"z": 5995
+},
+{
+"kind": "broadleaf",
+"x": -4279,
+"z": 6007
+},
+{
+"kind": "broadleaf",
+"x": -4274,
+"z": 5994
+},
+{
+"kind": "big_pondweed",
+"x": -4240,
+"z": 5758
+},
+{
+"kind": "big_pondweed",
+"x": -4233,
 "z": 5748
 },
 {
 "kind": "big_pondweed",
-"x": -4040,
-"z": 5876
+"x": -4136,
+"z": 5751
 },
 {
 "kind": "big_pondweed",
-"x": -3931,
-"z": 5914
+"x": -4142,
+"z": 5757
+},
+{
+"kind": "big_pondweed",
+"x": -4143,
+"z": 5765
+},
+{
+"kind": "big_pondweed",
+"x": -4277,
+"z": 5811
+},
+{
+"kind": "big_pondweed",
+"x": -4268,
+"z": 5810
+},
+{
+"kind": "big_pondweed",
+"x": -4241,
+"z": 5847
+},
+{
+"kind": "big_pondweed",
+"x": -4241,
+"z": 5854
+},
+{
+"kind": "big_pondweed",
+"x": -4255,
+"z": 5977
+},
+{
+"kind": "big_pondweed",
+"x": -4255,
+"z": 5971
+},
+{
+"kind": "big_pondweed",
+"x": -4275,
+"z": 5972
+},
+{
+"kind": "big_pondweed",
+"x": -4233,
+"z": 5978
+},
+{
+"kind": "big_pondweed",
+"x": -4243,
+"z": 5997
+},
+{
+"kind": "big_pondweed",
+"x": -4262,
+"z": 5995
 },
 {
 "kind": "vine_strand",
-"x": -3868,
-"z": 5750
-},
-{
-"kind": "vine_strand",
-"x": -3939,
-"z": 5838
-},
-{
-"kind": "vine_strand",
-"x": -3758,
-"z": 6046
-},
-{
-"kind": "vine_strand",
-"x": -3766,
-"z": 6056
-},
-{
-"kind": "vine_strand",
-"x": -3628,
-"z": 5958
-},
-{
-"kind": "grass_tuft",
-"x": 2774,
-"z": 5803
-},
-{
-"kind": "grass_tuft",
-"x": 2759,
-"z": 5805
-},
-{
-"kind": "broadleaf",
-"x": 2816,
-"z": 5789
-},
-{
-"kind": "broadleaf",
-"x": 2816,
+"x": -4233,
 "z": 5796
 },
 {
-"kind": "broadleaf",
-"x": 2800,
-"z": 5777
+"kind": "vine_strand",
+"x": -4245,
+"z": 5787
 },
 {
-"kind": "broadleaf",
-"x": 2539,
-"z": 6081
+"kind": "vine_strand",
+"x": -4113,
+"z": 5801
 },
 {
-"kind": "broadleaf",
-"x": 2705,
-"z": 6068
+"kind": "vine_strand",
+"x": -4118,
+"z": 5783
 },
 {
-"kind": "broadleaf",
-"x": 2716,
-"z": 6059
+"kind": "vine_strand",
+"x": -4190,
+"z": 5822
+},
+{
+"kind": "vine_strand",
+"x": -4109,
+"z": 5939
+},
+{
+"kind": "grass_tuft",
+"x": -3966,
+"z": 5877
+},
+{
+"kind": "grass_tuft",
+"x": -4089,
+"z": 6010
+},
+{
+"kind": "ribbon_weed",
+"x": -3752,
+"z": 5766
+},
+{
+"kind": "ribbon_weed",
+"x": -3736,
+"z": 5978
+},
+{
+"kind": "ribbon_weed",
+"x": -4085,
+"z": 6009
+},
+{
+"kind": "ribbon_weed",
+"x": -3904,
+"z": 6051
 },
 {
 "kind": "bush_weed",
-"x": 2553,
-"z": 5963
+"x": -3890,
+"z": 5907
+},
+{
+"kind": "bush_weed",
+"x": -4054,
+"z": 6020
+},
+{
+"kind": "bush_weed",
+"x": -4053,
+"z": 6005
 },
 {
 "kind": "big_pondweed",
-"x": 2705,
+"x": -4034,
+"z": 5731
+},
+{
+"kind": "big_pondweed",
+"x": -4105,
+"z": 5835
+},
+{
+"kind": "big_pondweed",
+"x": -4090,
+"z": 5818
+},
+{
+"kind": "big_pondweed",
+"x": -4105,
+"z": 5839
+},
+{
+"kind": "vine_strand",
+"x": -4104,
+"z": 5793
+},
+{
+"kind": "vine_strand",
+"x": -3990,
+"z": 5806
+},
+{
+"kind": "vine_strand",
+"x": -4106,
+"z": 5847
+},
+{
+"kind": "vine_strand",
+"x": -3905,
+"z": 5937
+},
+{
+"kind": "vine_strand",
+"x": -4012,
+"z": 5989
+},
+{
+"kind": "ribbon_weed",
+"x": -3674,
+"z": 5765
+},
+{
+"kind": "bush_weed",
+"x": -3552,
+"z": 5850
+},
+{
+"kind": "bush_weed",
+"x": -3572,
+"z": 5859
+},
+{
+"kind": "bush_weed",
+"x": -3654,
+"z": 5884
+},
+{
+"kind": "bush_weed",
+"x": -3648,
+"z": 5912
+},
+{
+"kind": "bush_weed",
+"x": -3647,
+"z": 6000
+},
+{
+"kind": "grass_tuft",
+"x": 2725,
+"z": 5990
+},
+{
+"kind": "grass_tuft",
+"x": 2737,
+"z": 6006
+},
+{
+"kind": "ribbon_weed",
+"x": 2546,
+"z": 5859
+},
+{
+"kind": "ribbon_weed",
+"x": 2444,
+"z": 6029
+},
+{
+"kind": "ribbon_weed",
+"x": 2430,
+"z": 6026
+},
+{
+"kind": "broadleaf",
+"x": 2677,
+"z": 5729
+},
+{
+"kind": "broadleaf",
+"x": 2692,
+"z": 5725
+},
+{
+"kind": "bush_weed",
+"x": 2540,
+"z": 5819
+},
+{
+"kind": "big_pondweed",
+"x": 2713,
+"z": 5755
+},
+{
+"kind": "big_pondweed",
+"x": 2709,
 "z": 5759
 },
 {
 "kind": "big_pondweed",
-"x": 2712,
-"z": 5744
+"x": 2746,
+"z": 5898
 },
 {
 "kind": "big_pondweed",
-"x": 2688,
-"z": 5804
+"x": 2579,
+"z": 6096
 },
 {
 "kind": "vine_strand",
-"x": 2470,
-"z": 6016
+"x": 2518,
+"z": 5769
 },
 {
 "kind": "vine_strand",
-"x": 2657,
-"z": 6101
-},
-{
-"kind": "vine_strand",
-"x": 2671,
-"z": 6076
-},
-{
-"kind": "grass_tuft",
-"x": 2928,
-"z": 5818
+"x": 2537,
+"z": 5764
 },
 {
 "kind": "broadleaf",
-"x": 2825,
-"z": 5786
+"x": 2844,
+"z": 5870
 },
 {
 "kind": "broadleaf",
-"x": 2907,
-"z": 5803
+"x": 2861,
+"z": 5859
 },
 {
 "kind": "broadleaf",
-"x": 2884,
-"z": 5809
-},
-{
-"kind": "broadleaf",
-"x": 2880,
-"z": 5780
-},
-{
-"kind": "broadleaf",
-"x": -4198,
-"z": 6171
-},
-{
-"kind": "bush_weed",
-"x": -3750,
-"z": 6141
-},
-{
-"kind": "bush_weed",
-"x": -3633,
-"z": 6140
-},
-{
-"kind": "bush_weed",
-"x": -3614,
-"z": 6139
-},
-{
-"kind": "grass_tuft",
-"x": 2260,
-"z": 6425
-},
-{
-"kind": "grass_tuft",
-"x": 2401,
-"z": 6460
+"x": 2860,
+"z": 5856
 },
 {
 "kind": "big_pondweed",
-"x": 2285,
-"z": 6384
+"x": 2874,
+"z": 5836
 },
 {
 "kind": "big_pondweed",
-"x": 2291,
-"z": 6362
+"x": 2843,
+"z": 5836
 },
 {
-"kind": "vine_strand",
-"x": 2179,
-"z": 6371
+"kind": "ribbon_weed",
+"x": 2238,
+"z": 6359
+},
+{
+"kind": "ribbon_weed",
+"x": 2217,
+"z": 6360
 },
 {
 "kind": "vine_strand",
 "x": 2263,
-"z": 6394
+"z": 6144
 },
 {
 "kind": "broadleaf",
-"x": 2624,
-"z": 6151
-},
-{
-"kind": "tall_weed",
-"x": -747,
-"z": 6615
-},
-{
-"kind": "tall_weed",
-"x": -531,
-"z": 6754
-},
-{
-"kind": "tall_weed",
-"x": -490,
-"z": 6813
-},
-{
-"kind": "tall_weed",
-"x": -469,
-"z": 6773
-},
-{
-"kind": "grass_tuft",
-"x": 2038,
-"z": 6702
-},
-{
-"kind": "ribbon_weed",
-"x": 2005,
-"z": 6542
-},
-{
-"kind": "ribbon_weed",
-"x": 1973,
-"z": 6625
-},
-{
-"kind": "ribbon_weed",
-"x": 2041,
-"z": 6767
-},
-{
-"kind": "ribbon_weed",
-"x": 1794,
-"z": 6815
-},
-{
-"kind": "broadleaf",
-"x": 2023,
-"z": 6856
-},
-{
-"kind": "ribbon_weed",
-"x": 2241,
-"z": 6673
-},
-{
-"kind": "ribbon_weed",
-"x": 2092,
-"z": 6841
-},
-{
-"kind": "ribbon_weed",
-"x": 2197,
-"z": 6865
+"x": 2595,
+"z": 6178
 },
 {
 "kind": "big_pondweed",
-"x": 2174,
-"z": 6542
+"x": 2627,
+"z": 6156
+},
+{
+"kind": "big_pondweed",
+"x": 2638,
+"z": 6166
 },
 {
 "kind": "ribbon_weed",
-"x": -251,
-"z": 7006
+"x": -706,
+"z": 6694
 },
 {
 "kind": "ribbon_weed",
-"x": -256,
-"z": 7008
+"x": -673,
+"z": 6734
+},
+{
+"kind": "tall_weed",
+"x": -574,
+"z": 6718
+},
+{
+"kind": "tall_weed",
+"x": -534,
+"z": 6765
+},
+{
+"kind": "tall_weed",
+"x": -382,
+"z": 6820
+},
+{
+"kind": "tall_weed",
+"x": -322,
+"z": 6852
+},
+{
+"kind": "tall_weed",
+"x": -376,
+"z": 6867
+},
+{
+"kind": "tall_weed",
+"x": -312,
+"z": 6907
+},
+{
+"kind": "tall_weed",
+"x": -333,
+"z": 6954
+},
+{
+"kind": "tall_weed",
+"x": -168,
+"z": 7054
+},
+{
+"kind": "tall_weed",
+"x": -126,
+"z": 7243
+},
+{
+"kind": "kelp_frond",
+"x": 24,
+"z": 7216
+},
+{
+"kind": "kelp_frond",
+"x": 45,
+"z": 7214
 },
 {
 "kind": "vine_strand",
-"x": 1618,
-"z": 7109
+"x": -61,
+"z": 7138
 },
 {
 "kind": "ribbon_weed",
-"x": 2041,
-"z": 6979
+"x": -118,
+"z": 7394
 },
 {
 "kind": "ribbon_weed",
-"x": 2029,
-"z": 7011
+"x": -144,
+"z": 7407
 },
 {
-"kind": "ribbon_weed",
-"x": 1894,
-"z": 7157
+"kind": "tall_weed",
+"x": -71,
+"z": 7366
 },
 {
-"kind": "broadleaf",
-"x": 2000,
-"z": 6896
+"kind": "tall_weed",
+"x": -80,
+"z": 7342
 },
 {
-"kind": "big_pondweed",
-"x": 1971,
-"z": 6933
+"kind": "vine_strand",
+"x": -45,
+"z": 7273
 },
 {
-"kind": "big_pondweed",
-"x": 1923,
-"z": 6966
-},
-{
-"kind": "big_pondweed",
-"x": 1858,
-"z": 7110
-},
-{
-"kind": "kelp_frond",
-"x": -119,
-"z": 7511
-},
-{
-"kind": "kelp_frond",
-"x": -81,
-"z": 7498
-},
-{
-"kind": "kelp_frond",
+"kind": "vine_strand",
 "x": -89,
-"z": 7510
+"z": 7440
+},
+{
+"kind": "vine_strand",
+"x": -67,
+"z": 7433
+},
+{
+"kind": "tall_weed",
+"x": -649,
+"z": 7985
 },
 {
 "kind": "kelp_frond",
-"x": -130,
-"z": 7559
+"x": -98,
+"z": 7878
 },
 {
 "kind": "kelp_frond",
 "x": -125,
-"z": 7576
+"z": 7875
 },
 {
 "kind": "kelp_frond",
-"x": -61,
-"z": 7554
-},
-{
-"kind": "kelp_frond",
-"x": -82,
-"z": 7562
-},
-{
-"kind": "kelp_frond",
-"x": -97,
-"z": 7557
-},
-{
-"kind": "kelp_frond",
-"x": -111,
-"z": 7556
-},
-{
-"kind": "ribbon_weed",
-"x": 1760,
-"z": 7388
+"x": -79,
+"z": 7856
 },
 {
 "kind": "tall_weed",
-"x": -1350,
-"z": 7867
+"x": -764,
+"z": 8093
 },
 {
 "kind": "tall_weed",
-"x": -1070,
-"z": 7985
+"x": -655,
+"z": 8143
 },
 {
 "kind": "tall_weed",
-"x": -698,
-"z": 7960
-},
-{
-"kind": "tall_weed",
-"x": -733,
-"z": 7971
-},
-{
-"kind": "tall_weed",
-"x": -917,
-"z": 8003
-},
-{
-"kind": "tall_weed",
-"x": -867,
-"z": 8009
-},
-{
-"kind": "tall_weed",
-"x": -613,
-"z": 7987
-},
-{
-"kind": "tall_weed",
-"x": -614,
-"z": 7997
+"x": -646,
+"z": 8141
 },
 {
 "kind": "kelp_frond",
-"x": -453,
-"z": 8002
+"x": -306,
+"z": 8075
 },
 {
 "kind": "kelp_frond",
-"x": -449,
-"z": 8008
+"x": -456,
+"z": 8109
 },
 {
 "kind": "kelp_frond",
-"x": -466,
-"z": 8009
+"x": -374,
+"z": 8098
 },
 {
 "kind": "kelp_frond",
-"x": -397,
-"z": 8024
+"x": -366,
+"z": 8099
 },
 {
 "kind": "kelp_frond",
-"x": -598,
-"z": 8008
+"x": -260,
+"z": 8056
 },
 {
 "kind": "kelp_frond",
-"x": -321,
-"z": 8026
+"x": -179,
+"z": 8076
 },
 {
 "kind": "kelp_frond",
-"x": -328,
-"z": 8019
+"x": -193,
+"z": 8058
 },
 {
 "kind": "kelp_frond",
-"x": -308,
-"z": 8022
-},
-{
-"kind": "kelp_frond",
-"x": -33,
-"z": 7645
-},
-{
-"kind": "kelp_frond",
-"x": -22,
-"z": 7655
-},
-{
-"kind": "kelp_frond",
-"x": -102,
-"z": 7935
-},
-{
-"kind": "kelp_frond",
-"x": -94,
-"z": 7938
-},
-{
-"kind": "kelp_frond",
-"x": -93,
-"z": 7926
-},
-{
-"kind": "tall_weed",
-"x": -1205,
-"z": 8083
-},
-{
-"kind": "tall_weed",
-"x": -881,
-"z": 8031
-},
-{
-"kind": "tall_weed",
-"x": -913,
-"z": 8089
-},
-{
-"kind": "tall_weed",
-"x": -886,
-"z": 8079
-},
-{
-"kind": "tall_weed",
-"x": -926,
-"z": 8133
-},
-{
-"kind": "tall_weed",
-"x": -758,
-"z": 8150
-},
-{
-"kind": "tall_weed",
-"x": -708,
-"z": 8142
-},
-{
-"kind": "tall_weed",
-"x": -654,
-"z": 8119
-},
-{
-"kind": "tall_weed",
-"x": -470,
-"z": 8081
-},
-{
-"kind": "kelp_frond",
-"x": -609,
-"z": 8045
-},
-{
-"kind": "kelp_frond",
-"x": -377,
-"z": 8057
-},
-{
-"kind": "kelp_frond",
-"x": -361,
-"z": 8042
-},
-{
-"kind": "kelp_frond",
-"x": -343,
-"z": 8049
-},
-{
-"kind": "kelp_frond",
-"x": -304,
-"z": 8047
-},
-{
-"kind": "kelp_frond",
-"x": -328,
-"z": 8054
-},
-{
-"kind": "kelp_frond",
-"x": -280,
-"z": 8053
-},
-{
-"kind": "kelp_frond",
-"x": -604,
-"z": 8069
-},
-{
-"kind": "kelp_frond",
-"x": -380,
-"z": 8050
-},
-{
-"kind": "kelp_frond",
-"x": -333,
-"z": 8092
-},
-{
-"kind": "kelp_frond",
-"x": -320,
-"z": 8095
-},
-{
-"kind": "kelp_frond",
-"x": -320,
-"z": 8089
-},
-{
-"kind": "kelp_frond",
-"x": -589,
-"z": 8123
-},
-{
-"kind": "kelp_frond",
-"x": -448,
-"z": 8118
-},
-{
-"kind": "kelp_frond",
-"x": -445,
-"z": 8115
+"x": -169,
+"z": 8043
 },
 {
 "kind": "bush_weed",
-"x": -1533,
-"z": 8677
+"x": -1881,
+"z": 8472
 },
 {
 "kind": "bush_weed",
-"x": -1339,
-"z": 8786
+"x": -1890,
+"z": 8501
 },
 {
 "kind": "bush_weed",
-"x": -964,
+"x": -1842,
+"z": 8577
+},
+{
+"kind": "bush_weed",
+"x": -1863,
+"z": 8569
+},
+{
+"kind": "bush_weed",
+"x": -1872,
+"z": 8570
+},
+{
+"kind": "bush_weed",
+"x": -1771,
+"z": 8524
+},
+{
+"kind": "bush_weed",
+"x": -1736,
+"z": 8561
+},
+{
+"kind": "big_pondweed",
+"x": -1767,
+"z": 8735
+},
+{
+"kind": "big_pondweed",
+"x": -1780,
+"z": 8734
+},
+{
+"kind": "bush_weed",
+"x": -439,
 "z": 8699
 },
 {
 "kind": "bush_weed",
-"x": -958,
-"z": 8732
-},
-{
-"kind": "ribbon_weed",
-"x": -349,
-"z": 8760
-},
-{
-"kind": "ribbon_weed",
-"x": -329,
-"z": 8781
+"x": -435,
+"z": 8698
 },
 {
 "kind": "bush_weed",
-"x": -470,
-"z": 8595
+"x": -471,
+"z": 8715
 },
 {
 "kind": "grass_tuft",
-"x": -78,
-"z": 8686
+"x": 87,
+"z": 8589
 },
 {
 "kind": "grass_tuft",
-"x": -78,
-"z": 8675
+"x": 111,
+"z": 8590
 },
 {
 "kind": "grass_tuft",
-"x": -57,
-"z": 8689
-},
-{
-"kind": "grass_tuft",
-"x": -79,
-"z": 8688
-},
-{
-"kind": "grass_tuft",
-"x": 0,
-"z": 8791
-},
-{
-"kind": "vine_strand",
-"x": -28,
-"z": 8578
-},
-{
-"kind": "grass_tuft",
-"x": 305,
-"z": 8570
-},
-{
-"kind": "broadleaf",
-"x": 351,
-"z": 8625
-},
-{
-"kind": "broadleaf",
-"x": 361,
-"z": 8624
-},
-{
-"kind": "broadleaf",
-"x": 336,
-"z": 8604
-},
-{
-"kind": "broadleaf",
-"x": 260,
-"z": 8671
-},
-{
-"kind": "broadleaf",
-"x": 265,
-"z": 8674
-},
-{
-"kind": "broadleaf",
-"x": 252,
-"z": 8679
-},
-{
-"kind": "broadleaf",
-"x": 430,
-"z": 8648
-},
-{
-"kind": "broadleaf",
-"x": 414,
-"z": 8650
-},
-{
-"kind": "broadleaf",
-"x": 431,
-"z": 8650
-},
-{
-"kind": "broadleaf",
-"x": 421,
-"z": 8635
-},
-{
-"kind": "broadleaf",
-"x": 438,
+"x": -71,
 "z": 8641
 },
 {
-"kind": "broadleaf",
-"x": 505,
-"z": 8737
+"kind": "grass_tuft",
+"x": -59,
+"z": 8646
+},
+{
+"kind": "ribbon_weed",
+"x": -255,
+"z": 8650
+},
+{
+"kind": "ribbon_weed",
+"x": -218,
+"z": 8764
 },
 {
 "kind": "broadleaf",
-"x": 499,
+"x": 95,
+"z": 8724
+},
+{
+"kind": "broadleaf",
+"x": 106,
+"z": 8731
+},
+{
+"kind": "broadleaf",
+"x": 76,
+"z": 8752
+},
+{
+"kind": "broadleaf",
+"x": 81,
 "z": 8730
 },
 {
 "kind": "broadleaf",
-"x": 491,
+"x": 96,
+"z": 8718
+},
+{
+"kind": "ribbon_weed",
+"x": 454,
+"z": 8481
+},
+{
+"kind": "broadleaf",
+"x": 494,
+"z": 8637
+},
+{
+"kind": "broadleaf",
+"x": 487,
+"z": 8649
+},
+{
+"kind": "broadleaf",
+"x": 482,
+"z": 8717
+},
+{
+"kind": "broadleaf",
+"x": 487,
+"z": 8697
+},
+{
+"kind": "broadleaf",
+"x": 485,
+"z": 8710
+},
+{
+"kind": "broadleaf",
+"x": 458,
+"z": 8733
+},
+{
+"kind": "broadleaf",
+"x": 479,
 "z": 8730
 },
 {
 "kind": "broadleaf",
-"x": 501,
-"z": 8754
-},
-{
-"kind": "broadleaf",
-"x": 489,
-"z": 8737
+"x": 492,
+"z": 8721
 },
 {
 "kind": "grass_tuft",
-"x": 537,
-"z": 8506
+"x": 534,
+"z": 8530
 },
 {
 "kind": "broadleaf",
-"x": 655,
-"z": 8689
+"x": 511,
+"z": 8646
 },
 {
 "kind": "broadleaf",
-"x": 670,
-"z": 8694
-},
-{
-"kind": "broadleaf",
-"x": 658,
-"z": 8688
-},
-{
-"kind": "broadleaf",
-"x": 629,
+"x": 622,
 "z": 8702
 },
 {
 "kind": "broadleaf",
-"x": 650,
-"z": 8691
+"x": 632,
+"z": 8695
 },
 {
-"kind": "bush_weed",
-"x": 676,
-"z": 8544
+"kind": "broadleaf",
+"x": 621,
+"z": 8689
 },
 {
-"kind": "bush_weed",
-"x": 696,
-"z": 8584
+"kind": "broadleaf",
+"x": 619,
+"z": 8714
 },
 {
-"kind": "grass_tuft",
-"x": -1106,
-"z": 8991
+"kind": "broadleaf",
+"x": 616,
+"z": 8701
+},
+{
+"kind": "broadleaf",
+"x": 618,
+"z": 8687
 },
 {
 "kind": "ribbon_weed",
-"x": -1182,
-"z": 8920
+"x": -1324,
+"z": 8806
 },
 {
-"kind": "broadleaf",
-"x": -1058,
-"z": 8953
+"kind": "ribbon_weed",
+"x": -1055,
+"z": 9001
+},
+{
+"kind": "ribbon_weed",
+"x": -1083,
+"z": 8987
 },
 {
 "kind": "bush_weed",
-"x": -1345,
-"z": 8802
-},
-{
-"kind": "broadleaf",
-"x": -356,
-"z": 8823
-},
-{
-"kind": "broadleaf",
-"x": -374,
-"z": 8826
-},
-{
-"kind": "broadleaf",
-"x": -331,
-"z": 8818
-},
-{
-"kind": "broadleaf",
-"x": -453,
-"z": 8909
-},
-{
-"kind": "broadleaf",
-"x": -447,
-"z": 8930
-},
-{
-"kind": "broadleaf",
-"x": -451,
-"z": 8933
-},
-{
-"kind": "broadleaf",
-"x": -452,
-"z": 8915
-},
-{
-"kind": "broadleaf",
-"x": -588,
-"z": 8965
-},
-{
-"kind": "broadleaf",
-"x": -580,
-"z": 8968
-},
-{
-"kind": "broadleaf",
-"x": -374,
-"z": 9011
-},
-{
-"kind": "broadleaf",
-"x": -373,
-"z": 8994
-},
-{
-"kind": "broadleaf",
-"x": -364,
-"z": 8989
-},
-{
-"kind": "broadleaf",
-"x": -354,
-"z": 8981
-},
-{
-"kind": "broadleaf",
-"x": -386,
-"z": 8994
+"x": -1278,
+"z": 8951
 },
 {
 "kind": "grass_tuft",
-"x": 11,
-"z": 8810
+"x": -687,
+"z": 9038
 },
 {
 "kind": "grass_tuft",
-"x": 14,
-"z": 8797
+"x": -694,
+"z": 9044
+},
+{
+"kind": "ribbon_weed",
+"x": -1025,
+"z": 8910
 },
 {
 "kind": "broadleaf",
-"x": -117,
-"z": 8883
+"x": -887,
+"z": 9099
 },
 {
 "kind": "broadleaf",
-"x": -121,
-"z": 8882
+"x": -961,
+"z": 9122
 },
 {
-"kind": "broadleaf",
-"x": -103,
-"z": 8899
+"kind": "bush_weed",
+"x": -881,
+"z": 8832
 },
 {
-"kind": "broadleaf",
-"x": -234,
-"z": 8913
+"kind": "bush_weed",
+"x": -441,
+"z": 8881
 },
 {
-"kind": "broadleaf",
-"x": -231,
-"z": 8911
+"kind": "bush_weed",
+"x": -321,
+"z": 8941
 },
 {
-"kind": "broadleaf",
-"x": -247,
-"z": 8929
-},
-{
-"kind": "broadleaf",
-"x": -240,
-"z": 8897
-},
-{
-"kind": "broadleaf",
-"x": -233,
-"z": 8936
-},
-{
-"kind": "broadleaf",
-"x": 218,
-"z": 8809
-},
-{
-"kind": "broadleaf",
-"x": 225,
-"z": 8818
-},
-{
-"kind": "broadleaf",
-"x": 209,
-"z": 8820
-},
-{
-"kind": "broadleaf",
-"x": 225,
-"z": 8816
-},
-{
-"kind": "broadleaf",
-"x": 221,
-"z": 8826
+"kind": "bush_weed",
+"x": -338,
+"z": 8934
 }
 ]
 }

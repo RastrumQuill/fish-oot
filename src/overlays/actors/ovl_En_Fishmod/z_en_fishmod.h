@@ -170,6 +170,7 @@ typedef struct EnFishmod {
     f32 leapVelPrev;
     f32 leapRise;   // the rush up to the surface before a leap: its speed this frame
     u8 leapPending; // frames left to get near enough to the surface for the leap it has in mind (0: none)
+    u8 settled;     // inspecting: it has reached its spot by the bait (or the bobber was moved while it came in)
     Vec3f mouthPos; // world position of its mouth (the tip of its snout), from the last draw: where it's held by
 } EnFishmod;
 
@@ -353,6 +354,7 @@ typedef struct EnFishmodShared {
     u32 splashFrame;
 } EnFishmodShared;
 EnFishmodShared* EnFishmod_Shared(struct PlayState* play);
+s32 EnFishmod_EyeIsSet(struct PlayState* play);
 void EnFishmod_LookTable(struct EnFishmod* this, struct PlayState* play);
 struct EnFishmod* EnFishmod_RosterFish(s32 index);
 void EnFishmod_Disturb(struct PlayState* play, Vec3f* pos, f32 radius, s32 fear);

@@ -37,21 +37,11 @@ def stops():
 
 
 def distances():
-    """Per kind: (above, under) draw distance, as fishmod_scatter.c ends up with them (under: the tuned, at most)."""
+    """Per kind: (above, under) draw distance, as fishmod_scatter.c ends up with them."""
     sc = open(os.path.join(ROOT, "src/overlays/actors/ovl_En_Fishmod/fishmod_scatter.c")).read()
     lod = dict((k, (int(a), int(u))) for k, a, u in
                re.findall(r"X\((\w+), (-?\d+), (-?\d+)\)", open(os.path.join(ROOT, "include/fishmod_lod.h")).read()))
     kinds = [k.upper() for k in pk.GAME]
-    tuned = {}
-    th = os.path.join(ROOT, "include/fishmod_lod_tune.h")
-    if os.path.exists(th):
-        rows = re.findall(r"/\* (\w+) \*/ \{(.*)\},", open(th).read())
-        for name, body in rows:
-            nums = list(map(int, re.findall(r"\d+", body)))  # [time][under][setting]
-            tuned[name.upper()] = min(max(nums[t * 6 + 3] for t in range(4)), 1400)  # (UNDER_CUT_MAX)
-            if name.upper() in ("KELP_FROND", "TALL_WEED", "RIBBON_WEED", "BIG_PONDWEED", "VINE_STRAND") and \
-                    tuned[name.upper()]:
-                tuned[name.upper()] = min(tuned[name.upper()], 900)  # (UNDER_CUT_TALL)
     out = {}
     for k in kinds:
         d = pk.BY_NAME[k.lower()]["dist"]
@@ -61,8 +51,6 @@ def distances():
         u = min(a, 900.0)
         if k in lod and lod[k][1] > 0:
             u = min(u, lod[k][1])
-        if tuned.get(k):
-            u = tuned[k]
         if k == "MOSS_PATCH":
             a, u = 600.0, 500.0  # (fishmod_scatter.c: moss near only)
         out[k.lower()] = (a, u)

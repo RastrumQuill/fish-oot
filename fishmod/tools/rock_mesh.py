@@ -30,8 +30,9 @@ BASE_SINK = 3.0   # the base ring this far into the bed
 ROCK_W, ROCK_H = 60.0, 56.0  # the old rock's half-width and height at scale 1 (what each rock replaces)
 
 
-def _bed(finder, x, z, y0):
-    f = finder.floor(int(x), int(z), int(y0 + 400))
+def _bed(finder, x, z, y0, up):
+    """the bed at (x, z), looked for down from `up` over the rock's foot: no higher, or a shelf over the rock is it"""
+    f = finder.floor(int(x), int(z), int(y0 + up))
     return y0 if f is None else f
 
 
@@ -45,6 +46,7 @@ def make(x, y, z, scale, finder):
     r = ROCK_W * k * (st[0] + st[2]) / 2
     h = ROCK_H * k * st[1]
     yaw = rnd.uniform(0, 2 * math.pi)
+    up = h + 60  # (over its own top and a little: the bed's rise under a rock on a slope stays well below that)
 
     def blob(ox, oz, rr, hh, n, lean):
         pts = []
@@ -58,10 +60,10 @@ def make(x, y, z, scale, finder):
                 rad = rr * fr * rnd.uniform(0.85, 1.12)
                 px = x + ox + math.cos(a) * rad * 1.15
                 pz = z + oz + math.sin(a) * rad * 0.9
-                b = _bed(finder, px, pz, y)
+                b = _bed(finder, px, pz, y, up)
                 py = b - BASE_SINK if fh is None else b + hh * fh * rnd.uniform(0.85, 1.1)
                 pts.append((px, py, pz))
-        b = _bed(finder, x + ox, z + oz, y)
+        b = _bed(finder, x + ox, z + oz, y, up)
         top = (0.86, 0.96) if lean else (0.95, 1.08)
         pts.append((x + ox + rnd.uniform(-0.1, 0.1) * rr, b + hh * rnd.uniform(*top), z + oz))
         return pts

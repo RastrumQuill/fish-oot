@@ -474,8 +474,10 @@ void Fishmod_ClaimDisplayLists(struct GraphicsContext* gfxCtx);
 void* Fishmod_ItemIcon(s32 item);
 // The item whose name the pause menu shows for `item`
 s32 Fishmod_ItemNameIndex(s32 item);
-// A bottle just caught `actorId` into inventory slot `slot` (fish records, the larva message)
-void Fishmod_OnBottleCatch(s32 actorId, s32 slot);
+// A bottle just caught `actor` into inventory slot `slot` (fish records, the larva message)
+void Fishmod_OnBottleCatch(struct Actor* actor, s32 slot);
+// A bottle in slot `slot` was emptied (the fish recorded in it is forgotten)
+void Fishmod_OnBottleEmptied(s32 slot);
 
 // Bottled fish: what went into a bottle, and letting it go again (returns true if fishmod handled the release)
 void Fishmod_BottleFish(s32 species, f32 lengthInches, s32 look);
@@ -809,6 +811,7 @@ extern s32 gFishmodNoPropCol; // the debug harness can leave the props' collisio
 
 // Time: the 20 minute day and the hidden clock for places where time stands still (fishmod.c)
 void Fishmod_AdvanceTime(struct PlayState* play);
+void Fishmod_TimeUndoStep(void);
 void Fishmod_TimeUpdate(struct PlayState* play);
 void Fishmod_TimeOnSceneExit(void);
 
@@ -823,6 +826,7 @@ void Fishmod_OnEnvironmentInit(struct PlayState* play);
 s32 Fishmod_Weather(struct PlayState* play);
 s32 Fishmod_WeatherRolled(void);
 void Fishmod_WeatherRainSound(void);
+void Fishmod_WeatherHandBack(struct PlayState* play);
 s32 Fishmod_WeatherToday(struct PlayState* play, s16 skyboxId, s32 beforeEnvInit);
 s32 Fishmod_WeatherDay(void);
 s32 Fishmod_WeatherWholeScene(s16 sceneId, s32 tagType);

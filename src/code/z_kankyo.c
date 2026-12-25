@@ -662,12 +662,11 @@ void Environment_UpdateStorm(EnvironmentContext* envCtx, UNUSED u8 arg1) {
                     (Fishmod_WeatherRolled() != FISHMOD_WEATHER_CLEAR)) {
                     // fishmod: the Song of Storms' rain ending on a day that's overcast or rainy of its own: back to
                     // the day's weather, not to a clear sky (the clouds and the darker light stay; the day's own rain
-                    // falls on, its sound started again)
+                    // falls on, its sound left on by the song)
                     gWeatherMode = WEATHER_MODE_CLEAR;
                     envCtx->stormRequest = STORM_REQUEST_NONE;
                     if (Fishmod_WeatherRolled() == FISHMOD_WEATHER_RAIN) {
                         envCtx->precipitation[PRECIP_RAIN_MAX] = 20;
-                        Fishmod_WeatherRainSound();
                     } else {
                         envCtx->precipitation[PRECIP_RAIN_MAX] = 0;
                         envCtx->stormState = STORM_STATE_OFF;

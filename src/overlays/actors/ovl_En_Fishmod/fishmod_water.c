@@ -40,14 +40,16 @@ typedef struct FishmodWaterGrid {
     f32 openSurface;   // the water level it was worked out for
 } FishmodWaterGrid;
 
-// Exact floors near banks, cached by 4-unit spot
+// Exact floors near banks, cached by 4-unit spot and water level (the cast starts from it, and one room's water can be
+// over another's)
 #define EXACT_CACHE_SIZE 512 // 4 KB: bank raycasts cost about 0.6 ms each, so misses are expensive
 typedef struct {
     s16 x;
     s16 z;
     s16 floor;
-    s16 used;
+    s16 surface;
 } FishmodExactFloor;
+#define EXACT_NONE 0x7FFF // (as its x: nothing there yet)
 static FishmodExactFloor sExactCache[EXACT_CACHE_SIZE];
 
 static f32 EnFishmod_RaycastFloor(PlayState* play, f32 x, f32 y, f32 z);
@@ -108,7 +110,9 @@ void EnFishmod_WaterGridInit(PlayState* play) {
     }
 
     EnFishmod_WaterGridDestroy(play);
-    bzero(sExactCache, sizeof(sExactCache));
+    for (i = 0; i < EXACT_CACHE_SIZE; i++) {
+        sExactCache[i].x = EXACT_NONE;
+    }
     bzero(sCellMemo, sizeof(sCellMemo));
 
     // Baked at build time from the scene's collision: no raycasts for the corners at all.
@@ -276,18 +280,29 @@ static s32 EnFishmod_GridCorner(PlayState* play, FishmodWaterGrid* grid, s32 ix,
 }
 
 
+/** Whether a water box holds water now, as the engine's search has it: not another room's, not switched off. */
+static s32 EnFishmod_BoxActive(PlayState* play, WaterBox* box) {
+    s32 room = WATERBOX_ROOM(box->properties);
+
+    return ((room == play->roomCtx.curRoom.num) || (room == WATERBOX_ROOM_ALL)) &&
+           !(box->properties & WATERBOX_IS_DISABLED);
+}
+
 static f32 EnFishmod_ExactFloor(PlayState* play, f32 x, f32 z, f32 surface) {
     s16 kx = (s16)((s32)x >> 2);
     s16 kz = (s16)((s32)z >> 2);
+    s16 ks = (s16)surface;
     FishmodExactFloor* e = &sExactCache[((kx * 31) ^ kz) & (EXACT_CACHE_SIZE - 1)];
 
-    if (!e->used || (e->x != kx) || (e->z != kz)) {
+    if ((e->x != kx) || (e->z != kz) || (e->surface != ks)) {
         f32 floor = EnFishmod_RaycastFloor(play, x, surface + GRID_CAST_HEIGHT, z);
 
         e->x = kx;
         e->z = kz;
-        e->floor = (s16)CLAMP(floor, -0x7FF0, 0x7FF0);
-        e->used = true;
+        // no floor at all: behind a wall, or past the edge of the scene's ground. No water to be in, so as a bank: as
+        // high as the water (not a bottomless pit, that a fish or a camera would take for deep water)
+        e->floor = (floor <= BGCHECK_Y_MIN + 1.0f) ? ks : (s16)CLAMP(floor, -0x7FF0, 0x7FF0);
+        e->surface = ks;
     }
     return e->floor;
 }
@@ -319,13 +334,13 @@ s32 EnFishmod_WaterFloorImpl(PlayState* play, f32 x, f32 z, f32* surface, f32* f
     FishmodWaterGrid* grid = NULL;
     s32 i;
 
-    // The grids are the scene's water boxes in the scene's order, so the first one the point is in is the box the
-    // engine's search would find, without its walk over every box.
+    // The grids are the scene's water boxes in the scene's order, so the first active one the point is in is the box
+    // the engine's search would find, without its walk over every box.
     for (i = 0; i < sGridCount; i++) {
         WaterBox* box = sGrids[i].box;
 
         if ((x >= box->xMin) && (x <= box->xMin + box->xLength) && (z >= box->zMin) &&
-            (z <= box->zMin + box->zLength)) {
+            (z <= box->zMin + box->zLength) && EnFishmod_BoxActive(play, box)) {
             grid = &sGrids[i];
             *surface = box->ySurface;
             break;
@@ -488,7 +503,7 @@ s32 EnFishmod_OpenWaterDir(PlayState* play, f32 x, f32 z, s16* yaw) {
         WaterBox* box = grid->box;
 
         if ((x >= box->xMin) && (x <= box->xMin + box->xLength) && (z >= box->zMin) &&
-            (z <= box->zMin + box->zLength)) {
+            (z <= box->zMin + box->zLength) && EnFishmod_BoxActive(play, box)) {
             s32 ix;
             s32 iz;
             s32 w = grid->width;
@@ -528,7 +543,7 @@ s32 EnFishmod_WaterCell(PlayState* play, f32 x, f32 z) {
         WaterBox* box = grid->box;
 
         if ((x >= box->xMin) && (x <= box->xMin + box->xLength) && (z >= box->zMin) &&
-            (z <= box->zMin + box->zLength)) {
+            (z <= box->zMin + box->zLength) && EnFishmod_BoxActive(play, box)) {
             s32 ix = (s32)((x - grid->x0) * grid->invCell);
             s32 iz = (s32)((z - grid->z0) * grid->invCell);
 

@@ -461,15 +461,16 @@ SkyboxFaceParams sSkybox128FaceParams[6] = {
 // render mode reads nothing back): the same picture, half the texture loads, one cycle a pixel (Skybox_Draw)
 Gfx (*gFishmodSkyOneTex)[150];
 
-/** Copies a face list leaving out the loads of the second sky's texture (segment 8): each from its SETTIMG to its
- * SETTILESIZE (gDPLoadMultiTile's commands). */
+/** Copies a face list leaving out the loads of the second sky's texture: each from its SETTIMG to its SETTILESIZE
+ * (gDPLoadMultiTile's commands). They're the ones that load to texture memory at 0x80, as the SETTILE after the SETTIMG
+ * says (the first sky's load to 0); the second sky's address is a plain pointer, nothing to tell it by. */
 static void Skybox_CopyOneTex(Gfx* src, Gfx* dst) {
     s32 skipping = false;
 
     for (;; src++) {
         u32 op = src->words.w0 >> 24;
 
-        if ((op == G_SETTIMG) && ((src->words.w1 >> 24) == 0x08)) {
+        if ((op == G_SETTIMG) && ((src[1].words.w0 & 0x1FF) == 0x80)) {
             skipping = true;
         }
         if (!skipping) {

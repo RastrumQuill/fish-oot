@@ -736,6 +736,7 @@ void ObjectKankyo_DrawSnow(Actor* thisx, PlayState* play2) {
 
             gDPPipeSync(POLY_XLU_DISP++);
         }
+        IF_F3DEX3_ALWAYS_DONT_SKIP_TEX(POLY_XLU_DISP++); // (the dust effects draw the same display list)
 
         CLOSE_DISPS(play->state.gfxCtx, "../z_object_kankyo.c", 1127);
     }

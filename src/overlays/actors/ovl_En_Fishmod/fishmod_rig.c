@@ -773,6 +773,15 @@ static s32 Rig_BuildBase(s32 model, s32 variant, u8* partMap) {
     base->vtxBone = ZeldaArena_Malloc(base->vtxCount);
     base->dl = ZeldaArena_Malloc(gfxCount * sizeof(Gfx));
     if ((base->vtxBone == NULL) || (base->dl == NULL)) {
+        // whichever did fit goes back: the next fish of this model tries again from nothing
+        if (base->vtxBone != NULL) {
+            ZeldaArena_Free(base->vtxBone);
+        }
+        if (base->dl != NULL) {
+            ZeldaArena_Free(base->dl);
+        }
+        base->vtxBone = NULL;
+        base->dl = NULL;
         return false;
     }
     Rig_Spine(base, ones, &axis, &up, &sMin, &sMax);
@@ -1352,15 +1361,19 @@ void EnFishmod_RigDraw(EnFishmod* this, PlayState* play, s32 variant, s32 wantBo
             for (i = 0; i < 3; i++) {
                 scale[i] = light[i] * keep;
             }
-            for (i = 0; i < ARRAY_COUNT(this->lookGfx); i++) {
-                this->flatGfx[i] = this->lookGfx[i];
-            }
+            // (each tint written once, finished: the RSP may still be drawing the last frame from this table, and
+            // must not see an unshaded one)
             for (i = 0; i < FISHMOD_PART_MAX; i++) {
-                u32 c = this->flatGfx[i * 2].words.w1;
+                u32 c = this->lookGfx[i * 2].words.w1;
 
+                this->flatGfx[i * 2].words.w0 = this->lookGfx[i * 2].words.w0;
                 this->flatGfx[i * 2].words.w1 = ((((c >> 24) * scale[0]) >> 16) << 24) |
                                                 (((((c >> 16) & 0xFF) * scale[1]) >> 16) << 16) |
                                                 (((((c >> 8) & 0xFF) * scale[2]) >> 16) << 8) | (c & 0xFF);
+                this->flatGfx[i * 2 + 1] = this->lookGfx[i * 2 + 1];
+            }
+            for (i = FISHMOD_PART_MAX * 2; i < ARRAY_COUNT(this->lookGfx); i++) {
+                this->flatGfx[i] = this->lookGfx[i];
             }
         }
         gSPSegment(POLY_OPA_DISP++, RIG_SEG_TINT, this->flatGfx);

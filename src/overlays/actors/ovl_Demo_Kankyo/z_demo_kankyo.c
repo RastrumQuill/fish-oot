@@ -710,6 +710,7 @@ void DemoKankyo_DrawClouds(Actor* thisx, PlayState* play) {
         gSPMatrix(POLY_XLU_DISP++, &D_01000000, G_MTX_NOPUSH | G_MTX_MUL | G_MTX_MODELVIEW);
         gSPDisplayList(POLY_XLU_DISP++, gEffDustDL);
     }
+    IF_F3DEX3_ALWAYS_DONT_SKIP_TEX(POLY_XLU_DISP++); // (the dust effects draw the same display list)
 
     CLOSE_DISPS(play->state.gfxCtx, "../z_demo_kankyo.c", 1474);
 }

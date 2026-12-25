@@ -53,10 +53,8 @@ AudioTask* AudioThread_Update(void) {
     return AudioThread_UpdateImpl();
 }
 
-#if !(OOT_VERSION < PAL_1_0 || !PLATFORM_N64)
 static s32 sMaxAbiCmdCnt = 0x80;
 static AudioTask* sWaitingAudioTask = NULL;
-#endif
 
 /**
  * This is Audio_Update for the audio thread
@@ -323,10 +321,6 @@ static AudioTask* AudioThread_Body(u32 samplesRemainingInAi, u32 taskCount, s32 
 }
 
 AudioTask* AudioThread_UpdateImpl(void) {
-#if OOT_VERSION < PAL_1_0 || !PLATFORM_N64
-    static s32 sMaxAbiCmdCnt = 0x80;
-    static AudioTask* sWaitingAudioTask = NULL;
-#endif
     u32 samplesRemainingInAi;
     s32 abiCmdCnt;
     STACK_PAD(s32);

@@ -508,6 +508,7 @@ void EnBa_Draw(Actor* thisx, PlayState* play) {
         Matrix_Push();
         gSPSegment(POLY_OPA_DISP++, 0x0C, mtx);
         gSPSegment(POLY_OPA_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(D_809B8118[this->actor.params]));
+        IF_F3DEX3_ALWAYS_DONT_SKIP_TEX(POLY_OPA_DISP++); // (each kind has its own texture)
         gSPSegment(POLY_OPA_DISP++, 0x09,
                    Gfx_TwoTexScroll(play->state.gfxCtx, G_TX_RENDERTILE, 0, 0, 16, 16, 1, 0,
                                     (play->gameplayFrames * -10) % 128, 32, 32));

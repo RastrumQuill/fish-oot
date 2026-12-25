@@ -640,7 +640,9 @@ void Fault_DrawMemDumpContents(const char* title, void* memory, UNUSED u32 arg2)
     Fault_DrawRecBlack(22, 16, 276, 208);
     Fault_DrawText(36, 18, "%s %08x", title != NULL ? title : "PrintDump", ptr);
 
-    if (((uintptr_t)ptr >= PHYS_TO_K0(0x000000)) && ((uintptr_t)ptr <= PHYS_TO_K0(0x400000))) {
+    // fish-oot: up to the end of the console's memory, not of the first 4 MB (here and in the two below): with an
+    // Expansion Pak the game's heap goes on above that, so its overlays' code can be there
+    if (((uintptr_t)ptr >= PHYS_TO_K0(0x000000)) && ((uintptr_t)ptr <= PHYS_TO_K0(osMemSize))) {
         for (y = 28; y < 226; y += 9) {
             Fault_DrawText(28, y, "%06x", ptr);
             for (x = 82; x < 290; x += 52) {
@@ -653,7 +655,7 @@ void Fault_DrawMemDumpContents(const char* title, void* memory, UNUSED u32 arg2)
 void Fault_DrawMemDumpPC(OSThread* thread) {
     u32* pc = (u32*)thread->context.pc;
 
-    if (((uintptr_t)pc >= 0x80000020) && ((uintptr_t)pc <= 0x80400000)) {
+    if (((uintptr_t)pc >= 0x80000020) && ((uintptr_t)pc <= PHYS_TO_K0(osMemSize))) {
         Fault_DrawMemDumpContents("PC Trace", pc - 0x20, 0);
     }
 }
@@ -661,7 +663,7 @@ void Fault_DrawMemDumpPC(OSThread* thread) {
 void Fault_DrawMemDumpSP(OSThread* thread) {
     u32* sp = (u32*)(u32)thread->context.sp;
 
-    if (((uintptr_t)sp >= 0x80000020) && ((uintptr_t)sp <= 0x80400000)) {
+    if (((uintptr_t)sp >= 0x80000020) && ((uintptr_t)sp <= PHYS_TO_K0(osMemSize))) {
         Fault_DrawMemDumpContents("Stack Trace", sp, 0);
     }
 }

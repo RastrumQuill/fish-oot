@@ -34,6 +34,14 @@ def load_tool(name):
     return mod
 
 
+def scene_caustic_fade():
+    """(from, to): the depths over which the lake bed's caustics fade out (tools/meshpack.py draws the bed)."""
+    spec = importlib.util.spec_from_file_location("meshpack", os.path.join(ROOT, "tools", "meshpack.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.CAUSTIC_FROM, mod.CAUSTIC_TO
+
+
 gw = load_tool("gen_watermap")
 
 SCENES = {"SCENE_LAKE_HYLIA": "overworld/spot06"}
@@ -174,7 +182,6 @@ SLOPE_MAX = math.radians(25)
 # Rocks (all one vanilla model) get variety for free: stretched along each axis by a hash of where they stand (the
 # game computes the same, fishmod_scatter.c Scatter_RockStretch: no per-prop data) and tilted a little at random
 ROCK_KINDS = pk.flagged("rock")
-CAUSTIC_FROM, CAUSTIC_TO = 150, 550  # the caustics' fade with depth (tools/meshpack.py's, the lake bed's)
 ROCK_TILT = math.radians(12)
 ROCK_RADIUS = 66  # the vanilla rock's reach from its middle at scale 1
 
@@ -318,7 +325,9 @@ def place(scene, seed=SEED):
                     # where they'd grow: their feet in water (not on the bank), a soft shelving shore, not at the foot
                     # of a cliff or a wall (the far bank under the cliffs had stands of them against the rock)
                     if depth < EMERGENT_MIN_DEPTH or shore_wall(x, z, surf):
-                        chance = 0.0  # (not skipped: the random numbers, so every other prop, stay as they were)
+                        # (not skipped: its own number is still drawn. But a cluster that no longer grows draws none of
+                        # its plants' numbers, so everything placed after it moves, and thin_beds.py's list with it)
+                        chance = 0.0
                     chance *= 1.0 - min(1.0, open_shore * 3.0)
                     # standing out of the water only on gentle banks: at the foot of a cliff or the island's steep
                     # shelf they read as grass stuck on the wall
@@ -487,14 +496,23 @@ def density_capped(instances):
 
 
 THIN = os.path.join(ROOT, "fishmod", "data", "lake_hylia_thin.json")
+THIN_FOUND_MIN = 0.95  # the share of its plants that must still be where the list says
 
 
-def thinned(instances):
-    """Without the plants thin_beds.py picked (where the console needs it)."""
+def thin_list(instances):
+    """The plants thin_beds.py picked to go (where the console needs it): {(kind, x, z)}. The list goes by position: if
+    the layout has changed since and its plants aren't there any more, the build stops (it would thin nothing, and say
+    nothing)."""
     if not os.path.exists(THIN) or not BED:
-        return instances
+        return set()
     picked = {(o["kind"], o["x"], o["z"]) for o in json.load(open(THIN))["drop"]}
-    return [p for p in instances if (p["kind"], int(p["x"]), int(p["z"])) not in picked]
+    found = picked & {(p["kind"], int(p["x"]), int(p["z"])) for p in instances}
+    print(f"thin_beds.py's list: {len(found)} of its {len(picked)} plants found")
+    if len(found) < THIN_FOUND_MIN * len(picked):
+        raise SystemExit(f"gen_scatter.py: {os.path.relpath(THIN, ROOT)} was made for another layout: only {len(found)} "
+                         f"of its {len(picked)} plants are where it says. Delete it, run gen_scatter.py --c, then "
+                         "thin_beds.py --views 150 --limit 46, then gen_scatter.py --c again")
+    return found
 
 
 def place_moss(seed, rnd_state, surface_at, floor_at, zones, excluded, boxes):
@@ -777,9 +795,10 @@ def preview(scene, instances, outdir):
 CHUNK = 384
 
 
-def write_c(scene, instances):
+def write_c(scene, instances, gone=()):
     """The scene's props for the game: src/fishmod_data/fishmod_sc_<scene folder>.c (generated at build time from
-    the extracted scene, not committed)."""
+    the extracted scene, not committed). gone: thin_beds.py's list, left out only once the random numbers below are
+    drawn: which clumps of the patch kinds are kept is then as in the placement the list was made from."""
     gh = load_tool("gen_habitat")
     kinds = pk.GAME
     folder = SCENES[scene]
@@ -790,10 +809,17 @@ def write_c(scene, instances):
     props = []
     for it in instances:
         kind = {"boulder": "rock"}.get(it["kind"], it["kind"])
+        if (it["kind"], int(it["x"]), int(it["z"])) in gone:
+            continue
+        x, z = it["x"], it["z"]
+        if kind in ROCK_KINDS:
+            # (a rock is made for its whole-unit place, and sorted again by it below: in whole units from here, so it
+            # can't change chunk between the two sorts)
+            x, z = int(x), int(z)
         # patch kinds are several clumps per mesh: keep one in that many
         if kind in gh.PATCH and rnd.random() >= 1.0 / gh.PATCH[kind]:
             continue
-        props.append((it["x"], it["y"], it["z"], kind, it["yaw"], it["scale"], it["tint"], it.get("tilt", (0.0, 0.0))))
+        props.append((x, it["y"], z, kind, it["yaw"], it["scale"], it["tint"], it.get("tilt", (0.0, 0.0))))
         if kind == "lily_pad" and rnd.random() < 0.15:
             # a flower on some of the pads, near the pad's middle (vanilla's pad sits off its origin)
             r, cx, cz = FLOAT_SPACE["lily_pad"]
@@ -818,12 +844,15 @@ def write_c(scene, instances):
         while i < len(props) and chunk_of(props[i]) == c:
             i += 1
     starts.append(len(props))
-    surfaces = []
-    for c in range(w * h):
-        cx, cz = x0 + (c % w + 0.5) * CHUNK, z0 + (c // w + 0.5) * CHUNK
-        surf = next((b["y"] for b in boxes if b["xMin"] <= cx <= b["xMin"] + b["xLen"] and
-                     b["zMin"] <= cz <= b["zMin"] + b["zLen"]), -32768)
-        surfaces.append(surf)
+
+    def level_at(p):
+        """the level of the water box the prop stands in, by its whole-unit place (as the game finds it)"""
+        px, pz = int(p[0]), int(p[2])
+        return next((b["y"] for b in boxes if b["xMin"] <= px <= b["xMin"] + b["xLen"] and
+                     b["zMin"] <= pz <= b["zMin"] + b["zLen"]), -32768)
+
+    # (a chunk's surface: the highest over its props, where two water boxes meet in it)
+    surfaces = [max([level_at(p) for p in props[starts[c]:starts[c + 1]]] or [-32768]) for c in range(w * h)]
     n = len(props)
     # the rocks: each its own mesh, made for where it lies (rock_mesh.py), its list's index in its prop's yaw; in the
     # lake's shallows the bed's caustics on it too (rock_lit: tools/meshpack.py's fade, the same steps by depth)
@@ -831,16 +860,20 @@ def write_c(scene, instances):
     finder = gw.FloorFinder(gw.parse_floors(gw.one(d, "*_PolyList.inc.c"), gw.parse_vtx(gw.one(d, "*_VtxList.inc.c"))))
     rock_vtx, rock_dls = [], []  # (words), (prefix, nverts, faces, vertex word offset)
     out_props = []
+    caustic_from, caustic_to = scene_caustic_fade()
     for x, y, z, kind, yaw, scale, tint, tilt in props:
         if kind in ROCK_KINDS:
             xi, yi, zi = int(x), int(y), int(z)
             sq = max(1, min(255, int(scale * 64)))
             vs, uvs, cs, faces = rock_mesh.make(xi, yi, zi, sq / 64.0, finder)
-            surf = surfaces[chunk_of((x, y, z))]
+            surf = level_at((x, y, z))
+            top = yi + max(v[1] for v in vs)
+            if top > surf:
+                sys.exit(f"gen_scatter: the rock at ({xi}, {yi}, {zi}) reaches {top - surf:.0f} above the water")
             depth = surf - yi
             step = 4
             if scene == "SCENE_LAKE_HYLIA" and depth >= 0:
-                f = min(max((depth - CAUSTIC_FROM) / float(CAUSTIC_TO - CAUSTIC_FROM), 0.0), 1.0)
+                f = min(max((depth - caustic_from) / float(caustic_to - caustic_from), 0.0), 1.0)
                 step = int(round(f * 4))
             prefix = []
             if step < 4:
@@ -868,7 +901,8 @@ def write_c(scene, instances):
     hdr = 0x2C
     o_start = hdr
     o_surf = o_start + 2 * (w * h + 1)
-    o_props = o_surf + 2 * (w * h)
+    o_boxes = o_surf + 2 * (w * h)  # (the water boxes: straight after the chunks' surfaces)
+    o_props = o_boxes + 10 * len(boxes)
     o_rtab = (o_props + 12 * n + 3) & ~3
     o_rdata = (o_rtab + 4 * max(1, len(rock_dls)) + 7) & ~7
     # the data: the vertices, then the lists (their vertex loads by offset in the file: the game adds where it loaded)
@@ -882,7 +916,7 @@ def write_c(scene, instances):
     lines = ["// Generated by fishmod/tools/gen_scatter.py from the scene. Do not edit.",
              '#include "fishmod_scatter.h"', '#include "stddef.h"', "",
              "typedef struct {", "    FishmodScatterHeader header;", f"    u16 chunkStart[{w * h + 1}];",
-             f"    s16 chunkSurface[{w * h}];", f"    FishmodProp props[{n}];",
+             f"    s16 chunkSurface[{w * h}];", f"    FishmodScatterBox boxes[{len(boxes)}];", f"    FishmodProp props[{n}];",
              f"    u32 rockList[{max(1, len(rock_dls))}];"] + (
              [f"    u32 rockPad[{(o_rdata - o_rtab - 4 * max(1, len(rock_dls))) // 4}];"]
              if o_rdata > o_rtab + 4 * max(1, len(rock_dls)) else []) + [
@@ -893,9 +927,11 @@ def write_c(scene, instances):
              f"(offsetof(FishmodScatter_{base}, rockData) == {o_rdata})) ? 1 : -1];", "",
              f"FishmodScatter_{base} gFishmodScatter_{base} = {{",
              f"    {{ FISHMOD_SCATTER_MAGIC, {x0}, {z0}, {CHUNK}, {w}, {h}, {n}, {o_start}, {o_surf}, {o_props}, "
-             f"{o_rtab}, {len(rock_dls)}, 0, {o_rdata}, {len(words)} }},",
+             f"{o_rtab}, {len(rock_dls)}, {len(boxes)}, {o_rdata}, {len(words)} }},",
              "    { " + ", ".join(str(v) for v in starts) + " },",
-             "    { " + ", ".join(str(v) for v in surfaces) + " },", "    {"]
+             "    { " + ", ".join(str(v) for v in surfaces) + " },",
+             "    { " + ", ".join(f"{{ {b['xMin']}, {b['zMin']}, {b['xMin'] + b['xLen']}, {b['zMin'] + b['zLen']}, {b['y']} }}"
+                                  for b in boxes) + " },", "    {"]
     for x, y, z, kind, yaw, scale, tint, tilt in props:
         tx, tz = (int(round(t / (2 * math.pi) * 256)) for t in tilt)
         lines.append(f"        {{ {int(x)}, {int(y)}, {int(z)}, {kinds.index(kind)}, {int(yaw / (2 * math.pi) * 256) & 255}, "
@@ -927,8 +963,12 @@ def main():
     args = ap.parse_args()
     inst = accents(rocks_reworked(place(args.scene)))
     # the profile's thinning (fishmod/data/profiles.json; --unthinned: none, for A/B)
+    gone = set()
     if not args.unthinned and build_profile.load()["thinning"]:
-        inst = thinned(density_capped(inst))
+        inst = density_capped(inst)
+        gone = thin_list(inst)
+    every = inst
+    inst = [p for p in every if (p["kind"], int(p["x"]), int(p["z"])) not in gone]
     counts = {}
     for it in inst:
         counts[it["kind"]] = counts.get(it["kind"], 0) + 1
@@ -938,7 +978,7 @@ def main():
     check_caps(inst)
     check_under(inst)
     if args.c:
-        write_c(args.scene, inst)
+        write_c(args.scene, every, gone)
 
 
 def check_under(inst):

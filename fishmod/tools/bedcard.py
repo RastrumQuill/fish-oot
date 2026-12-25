@@ -101,15 +101,11 @@ def render_chunk(members):
     for v in range(VIEWS):
         yaw = math.radians(v * 180.0 / VIEWS)
         img = np.zeros((TEX_H * impostor.SUPER, fine_w * impostor.SUPER, 4))
-        depth = None
-        # each kind's meshes drawn with its own texture; nearer pixels win across kinds (one depth test per render)
-        layers = []
+        depth = np.full(img.shape[:2], -1e9)
+        # each plant drawn with its own kind's texture over the others: nearer pixels win (one depth buffer for all)
         for kind, items in by_tex.items():
             for world, uv, col, tris, tex in items:
-                layers.append(impostor.render(world, uv, col, tris, tex, yaw, texel, origin, (fine_w, TEX_H)))
-        for layer in layers:  # (no shared depth between renders: later ones fill only what's still empty)
-            empty = img[:, :, 3] == 0
-            img[empty] = layer[empty]
+                impostor.render(world, uv, col, tris, tex, yaw, texel, origin, (fine_w, TEX_H), over=(img, depth))
         views.append(img)
     return views, reach, y_top
 

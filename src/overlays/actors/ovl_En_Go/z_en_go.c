@@ -1229,6 +1229,8 @@ void EnGo_DrawEffects(EnGo* this, PlayState* play) {
         if (!materialFlag) {
             POLY_XLU_DISP = Gfx_SetupDL(POLY_XLU_DISP, SETUPDL_0);
             gSPDisplayList(POLY_XLU_DISP++, gGoronDL_00FD40);
+            // (both kinds of Goron actor draw their dust with the same display list)
+            IF_F3DEX3_ALWAYS_DONT_SKIP_TEX(POLY_XLU_DISP++);
             gDPSetEnvColor(POLY_XLU_DISP++, 100, 60, 20, 0);
             materialFlag = true;
         }

@@ -574,7 +574,7 @@ void EnBb_Blue(EnBb* this, PlayState* play) {
                            0.0f);
     }
     SkelAnime_Update(&this->skelAnime);
-    if (Math_CosF(this->bobPhase) == 0.0f) {
+    if (Math_CosIsZeroF(this->bobPhase)) {
         if (this->charge) {
             this->bobSpeedMod = Rand_ZeroOne() * 2.0f;
         } else {
@@ -1030,7 +1030,7 @@ void EnBb_Green(EnBb* this, PlayState* play) {
                 Actor_PlaySfx(&this->actor, NA_SE_EN_BUBLE_BITE);
                 this->collider.base.atFlags &= ~AT_HIT;
             }
-            if (Math_CosF(this->bobPhase) == 0.0f) {
+            if (Math_CosIsZeroF(this->bobPhase)) {
                 if (this->charge) {
                     this->bobSpeedMod = Rand_ZeroOne();
                 } else {

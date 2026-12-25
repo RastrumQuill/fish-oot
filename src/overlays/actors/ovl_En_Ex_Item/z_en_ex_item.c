@@ -524,7 +524,9 @@ void EnExItem_DrawKey(EnExItem* this, PlayState* play, s32 index) {
     Gfx_SetupDL_41Opa(play->state.gfxCtx);
     MATRIX_FINALIZE_AND_LOAD(POLY_OPA_DISP++, play->state.gfxCtx, "../z_en_ex_item.c", 887);
     gSPSegment(POLY_OPA_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(keySegments[index]));
+    IF_F3DEX3_ALWAYS_DONT_SKIP_TEX(POLY_OPA_DISP++); // (dropped items draw the same display list)
     gSPDisplayList(POLY_OPA_DISP++, gItemDropDL);
+    IF_F3DEX3_ALWAYS_DONT_SKIP_TEX(POLY_OPA_DISP++); // (nor for one of them drawn next)
 
     CLOSE_DISPS(play->state.gfxCtx, "../z_en_ex_item.c", 893);
 }

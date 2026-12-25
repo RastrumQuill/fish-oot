@@ -406,8 +406,11 @@ void KaleidoScope_DrawItemSelect(PlayState* play) {
                                 pauseCtx->equipTargetCBtn = 2;
                             }
 
-                            if (gSaveContext.save.info.equips.cButtonSlots[pauseCtx->equipTargetCBtn] == cursorSlot) {
-                                // fishmod: the same C button again takes it off
+                            if ((gSaveContext.save.info.equips.cButtonSlots[pauseCtx->equipTargetCBtn] == cursorSlot) &&
+                                (gSaveContext.save.info.equips.buttonItems[pauseCtx->equipTargetCBtn + 1] ==
+                                 cursorItem)) {
+                                // fishmod: the same C button again takes it off (the bow with an arrow set on it is
+                                // in the bow's slot too, but another item: the plain bow replaces it, below)
                                 gSaveContext.save.info.equips.cButtonSlots[pauseCtx->equipTargetCBtn] = SLOT_NONE;
                                 gSaveContext.save.info.equips.buttonItems[pauseCtx->equipTargetCBtn + 1] = ITEM_NONE;
                                 SFX_PLAY_CENTERED(NA_SE_SY_DECIDE);
@@ -487,7 +490,9 @@ void KaleidoScope_DrawItemSelect(PlayState* play) {
     gDPSetEnvColor(POLY_OPA_DISP++, 0, 0, 0, 0);
 
     for (i = 0, j = ITEM_QUAD_GRID_SELECTED_C_LEFT * 4; i < 3; i++, j += 4) {
-        if (gSaveContext.save.info.equips.buttonItems[i + 1] != ITEM_NONE) {
+        // (fishmod: equipment on the button has no box here, and its quad isn't filled in)
+        if ((gSaveContext.save.info.equips.buttonItems[i + 1] != ITEM_NONE) &&
+            (gSaveContext.save.info.equips.cButtonSlots[i] < INVENTORY_SLOTS)) {
             gSPVertex(POLY_OPA_DISP++, &pauseCtx->itemVtx[j], 4, 0);
             POLY_OPA_DISP = KaleidoScope_QuadTextureIA8(POLY_OPA_DISP, gEquippedItemOutlineTex, 32, 32, 0);
         }

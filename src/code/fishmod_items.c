@@ -38,10 +38,11 @@ static const FishmodItemDef sItems[] = {
     { ITEM_LURE_POND, PLAYER_IA_NONE, false, 0, 1, ITEM_LURE_POND, NULL },
     { ITEM_LURE_SINKING, PLAYER_IA_NONE, false, 1, 2, ITEM_LURE_SINKING, NULL },
     { ITEM_SINKER, PLAYER_IA_NONE, false, 2, 3, ITEM_SINKER, NULL },
-    // bait bottles: Link holds them as bottles (using one is fishmod's); their names in the item page's graphics
-    { ITEM_BOTTLE_LARVA_3, PLAYER_IA_BOTTLE, true, NO_PAGE_INDEX, 5, ITEM_BOTTLE_EMPTY, gFishmodBottleLarva3Tex },
-    { ITEM_BOTTLE_LARVA_2, PLAYER_IA_BOTTLE, true, NO_PAGE_INDEX, 5, ITEM_BOTTLE_EMPTY, gFishmodBottleLarva2Tex },
-    { ITEM_BOTTLE_LARVA_1, PLAYER_IA_BOTTLE, true, NO_PAGE_INDEX, 5, ITEM_BOTTLE_EMPTY, gFishmodBottleLarva1Tex },
+    // bait bottles: Link holds them as bottles (using one is fishmod's); their names in the item page's graphics.
+    // (larvae: as a bottle of bugs, which is what's in his hand when he catches them, or he'd put it straight away)
+    { ITEM_BOTTLE_LARVA_3, PLAYER_IA_BOTTLE_BUG, true, NO_PAGE_INDEX, 5, ITEM_BOTTLE_EMPTY, gFishmodBottleLarva3Tex },
+    { ITEM_BOTTLE_LARVA_2, PLAYER_IA_BOTTLE_BUG, true, NO_PAGE_INDEX, 5, ITEM_BOTTLE_EMPTY, gFishmodBottleLarva2Tex },
+    { ITEM_BOTTLE_LARVA_1, PLAYER_IA_BOTTLE_BUG, true, NO_PAGE_INDEX, 5, ITEM_BOTTLE_EMPTY, gFishmodBottleLarva1Tex },
     { ITEM_BOTTLE_WORM, PLAYER_IA_BOTTLE, true, NO_PAGE_INDEX, 6, ITEM_BOTTLE_EMPTY, gFishmodBottleWormTex },
 };
 

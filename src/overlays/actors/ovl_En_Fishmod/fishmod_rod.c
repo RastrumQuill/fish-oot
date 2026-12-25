@@ -48,6 +48,8 @@
 #include "sequence.h"
 #include "regs.h"
 
+#include "assets/objects/gameplay_keep/gameplay_keep.h"
+
 FishmodRod gFishmodRodState;
 
 #define ROD (&gFishmodRodState)
@@ -209,6 +211,13 @@ static s16 sLandWindow;
 // a leap: seen, and the rod dropped for it
 static u8 sLeapSeen;
 static u8 sLeapDipped;
+// the fight's run, as the last frame left it: whether the stick was held against the fish, whether it was in a run
+static u8 sOpposing;
+static u8 sRunning;
+// a new fight's banner ("FISH ON!") is left up this many frames; the first run's command waits for it
+#define FISH_ON_FRAMES 10
+static u8 sFishOnFrames;
+static u8 sCommandDue;
 // the catch's hero shot: the camera's distance, easing back
 static f32 sHeroDist;
 
@@ -286,6 +295,8 @@ static void Rod_Splash(PlayState* play, Vec3f* pos, s32 big) {
  * Z cycles zoom levels.
  */
 
+extern s32 sSceneInitLetterboxTimer; // (z_camera_data.inc.c)
+
 static void Rod_CameraStart(PlayState* play) {
     Camera* mainCam;
 
@@ -293,6 +304,9 @@ static void Rod_CameraStart(PlayState* play) {
         return;
     }
     ROD->camId = Play_CreateSubCamera(play);
+    // a new camera asks for a scene's opening black bars, which the main camera would show (with the HUD hidden) for
+    // 3 frames once the cast is over: not wanted here
+    sSceneInitLetterboxTimer = 0;
     Play_ChangeCameraStatus(play, CAM_ID_MAIN, CAM_STAT_WAIT);
     Play_ChangeCameraStatus(play, ROD->camId, CAM_STAT_ACTIVE);
     mainCam = Play_GetCamera(play, CAM_ID_MAIN);
@@ -431,12 +445,17 @@ static void Rod_CameraUpdate(PlayState* play, Player* player, Vec3f* focus) {
         static f32 sZoomDist[] = { 0.0f, 330.0f, 200.0f, 120.0f };
         Vec3f look;
         f32 far;
-        f32 want = sZoomDist[ROD->zoom] * ((ROD->biting && (ROD->state == ROD_STATE_FLOAT)) ? 0.85f : 1.0f);
+        f32 want;
 
         look.x = focus->x - eyeTarget.x;
         look.y = focus->y + 25.0f - eyeTarget.y;
         look.z = focus->z - eyeTarget.z;
         far = sqrtf(SQ(look.x) + SQ(look.y) + SQ(look.z));
+        // (all the way out there's no distance of its own: a bite leans in from where the eye is)
+        want = (ROD->zoom == 0) ? far : sZoomDist[ROD->zoom];
+        if (ROD->biting && (ROD->state == ROD_STATE_FLOAT)) {
+            want *= 0.85f;
+        }
         if (far > want) {
             f32 t = (far - want) / far;
 
@@ -573,6 +592,9 @@ static void Rod_StartFight(PlayState* play, Player* player) {
     ROD->biting = false;
     ROD->tension = 35.0f;
     ROD->overTimer = ROD->slackTimer = 0;
+    // afloat, the line's length is measured level; in the fight, straight to the fish: without the height between them
+    // the line was too short for where the fish already was, and it was snatched toward Link
+    ROD->lineOut = CLAMP_MAX(MAX(ROD->lineOut, Math_Vec3f_DistXYZ(&ROD->tipPos, &fish->actor.world.pos)), LINE_MAX);
     ROD->hookedBait = ROD->bait;
     FT_ADD(FT_FIGHTS);
     if (ROD->bait >= FISHMOD_BAIT_LURE_POND) {
@@ -590,6 +612,8 @@ static void Rod_StartFight(PlayState* play, Player* player) {
     func_800F5ACC(NA_BGM_FISHMOD_FIGHT); // fish-on music in place of the area's, until the fight ends
     Rod_FightMusicReset();
     sLandPhase = sLeapSeen = sLeapDipped = false;
+    sRunning = sOpposing = sCommandDue = false; // (the last fight may have ended in the middle of a run)
+    sFishOnFrames = FISH_ON_FRAMES;
 }
 
 static void Rod_LoseFish(PlayState* play, Player* player, const char* why) {
@@ -616,6 +640,9 @@ static void Rod_LoseFish(PlayState* play, Player* player, const char* why) {
     if (fish != NULL) {
         ROD->bobberPos.x = fish->actor.world.pos.x;
         ROD->bobberPos.z = fish->actor.world.pos.z;
+        // afloat the line's measured level again: the height the fight's line had in it would be slack to reel in first
+        // (not under what it had at Link's feet, or the cast would end there and then)
+        ROD->lineOut = MIN(ROD->lineOut, MAX(Math_Vec3f_DistXZ(&ROD->tipPos, &ROD->bobberPos), LINE_MIN + 2.0f));
     }
     EnFishmod_RodMessage(2, why, NULL);
 }
@@ -631,11 +658,9 @@ static f32 Rod_DistFromTip(Vec3f* pos) {
  * pays out line above ~85. Holding the stick against the fish's run tires it faster and eases the tension.
  */
 // What the fight's indicators show (Rod_DrawHud) and sound: which way to hold the stick (the angle the stick has when
-// it's right against the fish's run, as Rod_UpdateFight reads the stick), whether it's held there, whether the fish is
-// in a run, and how much it has left.
+// it's right against the fish's run, as Rod_UpdateFight reads the stick) and how much the fish has left (whether the
+// stick's held there and whether it's in a run: sOpposing and sRunning, above).
 static s16 sPullAngle;
-static u8 sOpposing;
-static u8 sRunning;
 static f32 sFishLeft;
 // the fight's zones on the tension's 0-100 (Rod_UpdateFight's own numbers: the hook falls out under 6 held slack,
 // the drag pays out over 85, the line parts at 100)
@@ -715,13 +740,25 @@ static void Rod_UpdateFight(EnFishmod* this, PlayState* play, Player* player, In
 
         sPullAngle = (s16)(fish->runYaw + 0x8000 - Camera_GetInputDirYaw(GET_ACTIVE_CAM(play)));
         if (running && !sRunning && !fish->jumping) {
+            Sfx_PlaySfxCentered(NA_SE_SY_ATTENTION_ON);
+            sCommandDue = true;
+        }
+        if (!running || fish->jumping) {
+            sCommandDue = false;
+        }
+        if (sFishOnFrames > 0) {
+            sFishOnFrames--;
+            if (sLandPhase) {
+                sCommandDue = false; // (hooked at Link's feet: what the landing says stays up)
+            }
+        } else if (sCommandDue) {
             // it's off on a run: the command, as Sega Bass Fishing calls it (which way to hold the rod against it:
             // the stick's way that the arrow shows)
             static const char* sCommand[] = { "! Pull right !", "! Pull left !", "! Push forward !", "! Pull back !" };
             f32 sx = -Math_SinS(sPullAngle);
             f32 sy = Math_CosS(sPullAngle);
 
-            Sfx_PlaySfxCentered(NA_SE_SY_ATTENTION_ON);
+            sCommandDue = false;
             EnFishmod_RodMessage(2, sCommand[(fabsf(sx) > fabsf(sy)) ? ((sx > 0.0f) ? 0 : 1) : ((sy > 0.0f) ? 2 : 3)],
                                  "against the run");
             ROD->messageTimer = 30;
@@ -903,6 +940,7 @@ static void Rod_UpdateFight(EnFishmod* this, PlayState* play, Player* player, In
             sLandTimeout = 140;
             sLandWait = 8;
             sLandWindow = 0;
+            sCommandDue = false; // (a command still waiting for the banner would cover this)
             EnFishmod_RodMessage(1, "Land it!", "A when it shows");
         }
         if (--sLandTimeout <= 0) {
@@ -1372,6 +1410,9 @@ static void Rod_TestCallFish(PlayState* play, Input* input) {
             continue;
         }
         d = Math_Vec3f_DistXYZ(&a->world.pos, &ROD->bobberPos);
+        if ((f->fishState == FISH_STATE_APPROACH) && (d < 40.0f + f->halfLength * 4.0f)) {
+            return; // (one's on its way in already: put back out each call, a slow one never got here)
+        }
         if (d < bestDist) {
             bestDist = d;
             best = f;
@@ -1398,6 +1439,27 @@ static void Rod_TestCallFish(PlayState* play, Input* input) {
     EnFishmod_RodMessage(1, "Test: here comes", best->species->name);
 }
 #endif
+
+/** Whether Link is still in his throwing or waiting pose: a hit (or a cutscene) puts him in another animation, and
+ * leaves the rod in his hand and unk_860 as they were. */
+static s32 Rod_LinkFishing(Player* player) {
+    return (player->skelAnime.animation == &gPlayerAnim_link_fishing_throw) ||
+           (player->skelAnime.animation == &gPlayerAnim_link_fishing_wait);
+}
+
+/** The tackle comes to the water, from a cast or dragged off the bank: its depth and action start afresh. */
+static void Rod_EnterWater(f32 waterY) {
+    ROD->state = ROD_STATE_FLOAT;
+    ROD->waterY = waterY;
+    ROD->bobberPos.y = waterY;
+    ROD->reeling = ROD->twitchHeat = 0;
+    ROD->stillFrames = 0x7FFF; // (still since it landed: no stop-and-go yet)
+    ROD->baitDepth = (ROD->rig == FISHMOD_RIG_BOBBER) ? BAIT_DEPTH_START : 0.0f;
+    ROD->baitTarget = ROD->baitDepth;
+    ROD->anchored = false;
+    sSinkerLive = false; // (the sinker rig starts again from here: Rod_UpdateSinker)
+    ROD->lineOut = Math_Vec3f_DistXZ(&ROD->tipPos, &ROD->bobberPos);
+}
 
 void EnFishmod_RodUpdate(EnFishmod* this, PlayState* play) {
     sRodScene = play->sceneId;
@@ -1428,6 +1490,9 @@ void EnFishmod_RodUpdate(EnFishmod* this, PlayState* play) {
         if (ROD->state >= ROD_STATE_FLYING) {
             Rod_DropLine(play);
         }
+        if (holding && (ROD->state >= ROD_STATE_WINDUP)) {
+            player->unk_860 = 0; // (or Z-targeting stays off and A says Reel until the next cast)
+        }
         ROD->state = holding ? ROD_STATE_HELD : ROD_STATE_NONE;
         if (!holding) {
             // put away: the bait stays on the hook, but a bottle's request for it is dropped
@@ -1441,8 +1506,9 @@ void EnFishmod_RodUpdate(EnFishmod* this, PlayState* play) {
         return;
     }
 
-    // Link was knocked out of his fishing pose (damage, a cutscene...) while the line was out: end the cast
-    if ((ROD->state >= ROD_STATE_FLYING) && (ROD->state != ROD_STATE_LANDING) && (player->unk_860 <= 0)) {
+    // Link was knocked out of his fishing pose (damage, a cutscene...) while casting or with the line out: end the cast
+    if ((ROD->state >= ROD_STATE_WINDUP) && (ROD->state != ROD_STATE_LANDING) &&
+        ((player->unk_860 <= 0) || !Rod_LinkFishing(player))) {
         if (ROD->fish != NULL) {
             EnFishmod_FishSetState(ROD->fish, FISH_STATE_FLEE);
         }
@@ -1506,6 +1572,7 @@ void EnFishmod_RodUpdate(EnFishmod* this, PlayState* play) {
                 ROD->state = ROD_STATE_WINDUP;
                 ROD->timer = WINDUP_FRAMES;
                 ROD->castPower = 0.0f;
+                ROD->castHolding = false; // (left set if the last one was cut short while charging)
                 ROD->castYaw = 0;
             }
             break;
@@ -1590,21 +1657,12 @@ void EnFishmod_RodUpdate(EnFishmod* this, PlayState* play) {
             groundY = Rod_GroundY(play, &ROD->bobberPos);
             if (Rod_WaterY(play, &ROD->bobberPos, &waterY) && (groundY < waterY) &&
                 (ROD->bobberPos.y <= waterY)) {
-                ROD->state = ROD_STATE_FLOAT;
-                ROD->waterY = waterY;
-                ROD->bobberPos.y = waterY;
+                Rod_EnterWater(waterY);
                 ROD->dip = 6.0f;
                 ROD->splashed = true;
-                ROD->reeling = ROD->twitchHeat = 0;
-                ROD->stillFrames = 0x7FFF; // (still since it landed: no stop-and-go yet)
                 EnFishmod_Disturb(play, &ROD->bobberPos, 0.0f, 0);
                 // the bait sinks under the bobber to the depth the water gives it (Rod_UpdateSink)
-                ROD->baitDepth = (ROD->rig == FISHMOD_RIG_BOBBER) ? BAIT_DEPTH_START : 0.0f;
-                ROD->baitTarget = ROD->baitDepth;
                 ROD->sinking = true;
-                ROD->anchored = false;
-                sSinkerLive = false; // (the sinker rig starts again from the splash: Rod_UpdateSinker)
-                ROD->lineOut = Math_Vec3f_DistXZ(&ROD->tipPos, &ROD->bobberPos);
                 Actor_PlaySfx(&this->actor, NA_SE_EV_BOMB_DROP_WATER);
                 Rod_Splash(play, &ROD->bobberPos, true);
                 player->unk_860 = 2;
@@ -1625,6 +1683,7 @@ void EnFishmod_RodUpdate(EnFishmod* this, PlayState* play) {
             if (CHECK_BTN_ALL(input->cur.button, BTN_A) || CHECK_BTN_ALL(input->press.button, BTN_B)) {
                 Vec3f toTip;
                 f32 dist;
+                f32 groundY;
 
                 ROD->lineOut -= 4.0f;
                 toTip.x = ROD->tipPos.x - ROD->bobberPos.x;
@@ -1634,7 +1693,17 @@ void EnFishmod_RodUpdate(EnFishmod* this, PlayState* play) {
                     ROD->bobberPos.x += toTip.x / dist * CLAMP_MAX(dist, 4.0f);
                     ROD->bobberPos.z += toTip.z / dist * CLAMP_MAX(dist, 4.0f);
                 }
-                ROD->bobberPos.y = Rod_GroundY(play, &ROD->bobberPos);
+                groundY = Rod_GroundY(play, &ROD->bobberPos);
+                if (groundY <= BGCHECK_Y_MIN) {
+                    // drawn in under a high ledge, no ground under it: up onto the ledge, looked for from Link's height
+                    Vec3f above = ROD->bobberPos;
+
+                    above.y = MAX(above.y, player->actor.world.pos.y);
+                    groundY = Rod_GroundY(play, &above);
+                }
+                if (groundY > BGCHECK_Y_MIN) {
+                    ROD->bobberPos.y = groundY;
+                }
                 Sfx_PlaySfxCentered(NA_SE_IT_FISHING_REEL_SLOW - SFX_FLAG);
                 if (dist < LINE_MIN) {
                     Rod_EndCast(play, player);
@@ -1646,13 +1715,9 @@ void EnFishmod_RodUpdate(EnFishmod* this, PlayState* play) {
 
                     if (Rod_WaterY(play, &ROD->bobberPos, &waterY) &&
                         (ROD->bobberPos.y < waterY - 2.0f)) {
-                        ROD->state = ROD_STATE_FLOAT;
-                        ROD->waterY = waterY;
-                        ROD->bobberPos.y = waterY;
+                        Rod_EnterWater(waterY);
                         ROD->dip = ROD->dipTarget = 0.0f;
-                        ROD->baitDepth = BAIT_DEPTH_START;
                         ROD->sinking = false;
-                        ROD->lineOut = Math_Vec3f_DistXZ(&ROD->tipPos, &ROD->bobberPos);
                         Rod_Splash(play, &ROD->bobberPos, false);
                     }
                 }
@@ -1700,7 +1765,9 @@ void EnFishmod_RodUpdate(EnFishmod* this, PlayState* play) {
             s32 decided = 0; // 1 keep, 2 release
             u8 textState = Message_GetState(&play->msgCtx);
 
-            ROD->timer--;
+            if (ROD->timer > -20) { // (held there while the textbox waits, however long: it wrapped round in the end)
+                ROD->timer--;
+            }
             if (ROD->timer == 0) {
                 ROD->choice = Inventory_HasEmptyBottle() ? 1 : 2;
                 Fishmod_ShowCatchMessage(play, (fish != NULL) ? fish->species->name : "fish", sCatchSize, sCatchRecord,
@@ -2065,12 +2132,17 @@ static void Rod_DrawLine(PlayState* play) {
 
     Rod_LineShape(&end, &sag);
     // The whole line lies in one vertical plane, so it's one flat strip under a single matrix (the same 0.3-unit
-    // wide horizontal ribbon the per-segment model drew). Vertices are relative to the rod tip in 1/32 units.
+    // wide horizontal ribbon the per-segment model drew). Vertices are relative to the rod tip in 1/32 units (1/16 for
+    // the longest casts: a vertex holds 1023 units at 1/32).
     {
         Vtx* vtx = GRAPH_ALLOC(play->state.gfxCtx, sizeof(Vtx) * 2 * (LINE_SEGMENTS + 1));
         f32 yaw = Math_FAtan2F(end.x - ROD->tipPos.x, end.z - ROD->tipPos.z);
-        s16 sideX = (s16)(cosf(yaw) * 0.15f * 32.0f + ((cosf(yaw) < 0.0f) ? -0.5f : 0.5f));
-        s16 sideZ = (s16)(-sinf(yaw) * 0.15f * 32.0f + ((sinf(yaw) > 0.0f) ? -0.5f : 0.5f));
+        f32 unit = ((fabsf(end.x - ROD->tipPos.x) > 1000.0f) || (fabsf(end.y - ROD->tipPos.y) > 1000.0f) ||
+                    (fabsf(end.z - ROD->tipPos.z) > 1000.0f))
+                       ? 16.0f
+                       : 32.0f;
+        s16 sideX = (s16)(cosf(yaw) * 0.15f * unit + ((cosf(yaw) < 0.0f) ? -0.5f : 0.5f));
+        s16 sideZ = (s16)(-sinf(yaw) * 0.15f * unit + ((sinf(yaw) > 0.0f) ? -0.5f : 0.5f));
 
         if ((sideX == 0) && (sideZ == 0)) {
             sideX = 5;
@@ -2095,9 +2167,9 @@ static void Rod_DrawLine(PlayState* play) {
             for (k = 0; k < 2; k++) {
                 s16 sign = (k == 0) ? -1 : 1;
 
-                v[k].v.ob[0] = (s16)((cur.x - ROD->tipPos.x) * 32.0f) + sign * sideX;
-                v[k].v.ob[1] = (s16)((cur.y - ROD->tipPos.y) * 32.0f);
-                v[k].v.ob[2] = (s16)((cur.z - ROD->tipPos.z) * 32.0f) + sign * sideZ;
+                v[k].v.ob[0] = (s16)((cur.x - ROD->tipPos.x) * unit) + sign * sideX;
+                v[k].v.ob[1] = (s16)((cur.y - ROD->tipPos.y) * unit);
+                v[k].v.ob[2] = (s16)((cur.z - ROD->tipPos.z) * unit) + sign * sideZ;
                 v[k].v.flag = 0;
                 v[k].v.tc[0] = v[k].v.tc[1] = 0;
                 v[k].v.cn[0] = v[k].v.cn[1] = v[k].v.cn[2] = v[k].v.cn[3] = 255;
@@ -2105,7 +2177,7 @@ static void Rod_DrawLine(PlayState* play) {
         }
 
         Matrix_Translate(ROD->tipPos.x, ROD->tipPos.y, ROD->tipPos.z, MTXMODE_NEW);
-        Matrix_Scale(1.0f / 32.0f, 1.0f / 32.0f, 1.0f / 32.0f, MTXMODE_APPLY);
+        Matrix_Scale(1.0f / unit, 1.0f / unit, 1.0f / unit, MTXMODE_APPLY);
         MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, play->state.gfxCtx, "../fishmod_rod.c", __LINE__);
         // the vertex buffer holds 32: points 0-15 first, then 15-16
         gSPVertex(POLY_XLU_DISP++, vtx, 32, 0);

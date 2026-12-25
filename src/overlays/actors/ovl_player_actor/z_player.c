@@ -1691,6 +1691,9 @@ static u8 D_80854384[2] = { PLAYER_MWA_BIG_SPIN_1H, PLAYER_MWA_BIG_SPIN_2H };
 // fishmod: and the D-pad (buttons 4-7: Fishmod_DpadItem)
 static u16 sItemButtons[] = { BTN_B, BTN_CLEFT, BTN_CDOWN, BTN_CRIGHT, BTN_DUP, BTN_DDOWN, BTN_DLEFT, BTN_DRIGHT };
 
+// fishmod: the C buttons but C-Up, and the D-pad, which does whatever they do
+#define C_DPAD_BUTTONS (BTN_CLEFT | BTN_CDOWN | BTN_CRIGHT | BTN_DUP | BTN_DDOWN | BTN_DLEFT | BTN_DRIGHT)
+
 static u8 sMagicSpellCosts[] = { 12, 24, 24, 12, 24, 12 };
 
 static u16 D_80854398[] = { NA_SE_IT_BOW_DRAW, NA_SE_IT_SLING_DRAW, NA_SE_IT_HOOKSHOT_READY };
@@ -2393,8 +2396,9 @@ s8 Player_ItemToItemAction(s32 item) {
         return PLAYER_IA_SWORD_CS;
     } else if (item == ITEM_FISHING_POLE) {
         return PLAYER_IA_FISHING_POLE;
-    } else if (item >= ITEM_INVALID_1) {
-        return Fishmod_ItemAction(item); // fishmod: its items (past the end of sItemActions)
+    } else if (item >= ARRAY_COUNT(sItemActions)) {
+        // fishmod: past the end of the table: its own items, or none for a shield, tunic or boots on a button
+        return Fishmod_ItemAction(item);
     } else {
         return sItemActions[item];
     }
@@ -2707,7 +2711,9 @@ void Player_ProcessItemButtons(Player* this, PlayState* play) {
 
             item = Player_GetItemOnButton(play, i);
 
-            if ((item < ITEM_NONE_FE) && (Player_ItemToItemAction(item) == this->heldItemAction)) {
+            // (fishmod: equipment on a C or D-pad button isn't held: a tunic's no action would match empty hands)
+            if ((item < ITEM_NONE_FE) && ((i == 0) || !Fishmod_IsEquipItem(item)) &&
+                (Player_ItemToItemAction(item) == this->heldItemAction)) {
                 sHeldItemButtonIsHeldDown = true;
             }
         } else if ((i >= 1) && Fishmod_IsEquipItem(item)) {
@@ -3070,7 +3076,7 @@ int func_80834E44(PlayState* play) {
 int func_80834E7C(PlayState* play) {
     return (play->shootingGalleryStatus != 0) &&
            ((play->shootingGalleryStatus < 0) ||
-            CHECK_BTN_ANY(sControlInput->cur.button, BTN_A | BTN_B | BTN_CUP | BTN_CDOWN | BTN_CLEFT | BTN_CRIGHT));
+            CHECK_BTN_ANY(sControlInput->cur.button, BTN_A | BTN_B | BTN_CUP | C_DPAD_BUTTONS));
 }
 
 s32 func_80834EB8(Player* this, PlayState* play) {
@@ -7500,7 +7506,7 @@ s32 Player_CanThrowCarriedActor(Player* this, Actor* actor) {
 
 s32 Player_ActionHandler_9(Player* this, PlayState* play) {
     if ((this->stateFlags1 & PLAYER_STATE1_CARRYING_ACTOR) && (this->heldActor != NULL) &&
-        CHECK_BTN_ANY(sControlInput->press.button, BTN_A | BTN_B | BTN_CLEFT | BTN_CDOWN | BTN_CRIGHT)) {
+        CHECK_BTN_ANY(sControlInput->press.button, BTN_A | BTN_B | C_DPAD_BUTTONS)) {
         if (!func_80835644(play, this, this->heldActor)) {
             if (!Player_CanThrowCarriedActor(this, this->heldActor)) {
                 Player_SetupAction(play, this, Player_Action_808464B0, 1);
@@ -9601,7 +9607,7 @@ void Player_Action_8084411C(Player* this, PlayState* play) {
             heldActor = this->heldActor;
 
             if (!func_80835644(play, this, heldActor) && (heldActor->id == ACTOR_EN_NIW) &&
-                CHECK_BTN_ANY(sControlInput->press.button, BTN_A | BTN_B | BTN_CLEFT | BTN_CDOWN | BTN_CRIGHT)) {
+                CHECK_BTN_ANY(sControlInput->press.button, BTN_A | BTN_B | C_DPAD_BUTTONS)) {
                 func_8084409C(play, this, this->speedXZ + 2.0f, this->actor.velocity.y + 2.0f);
             }
         }
@@ -10411,7 +10417,7 @@ void Player_Action_80846260(Player* this, PlayState* play) {
         } else if (LinkAnimation_OnFrame(&this->skelAnime, 25.0f)) {
             Player_PlayVoiceSfx(this, NA_SE_VO_LI_SWORD_L);
         }
-    } else if (CHECK_BTN_ANY(sControlInput->press.button, BTN_A | BTN_B | BTN_CLEFT | BTN_CDOWN | BTN_CRIGHT)) {
+    } else if (CHECK_BTN_ANY(sControlInput->press.button, BTN_A | BTN_B | C_DPAD_BUTTONS)) {
         Player_SetupAction(play, this, Player_Action_80846358, 1);
         Player_AnimPlayOnce(play, this, &gPlayerAnim_link_silver_throw);
     }
@@ -12541,7 +12547,7 @@ void Player_Action_8084B1D8(Player* this, PlayState* play) {
            (!func_8002DD78(this) && !func_808334B4(this)))) ||
          ((this->unk_6AD == 1) &&
           CHECK_BTN_ANY(sControlInput->press.button,
-                        BTN_A | BTN_B | BTN_R | BTN_CUP | BTN_CDOWN | BTN_CLEFT | BTN_CRIGHT)))) {
+                        BTN_A | BTN_B | BTN_R | BTN_CUP | C_DPAD_BUTTONS)))) {
         func_8083C148(this, play);
         Sfx_PlaySfxCentered(NA_SE_SY_CAMERA_ZOOM_UP);
     } else if ((DECR(this->av2.actionVar2) == 0) || (this->unk_6AD != 2)) {
@@ -12684,6 +12690,8 @@ static AnimSfxEntry D_80854870[] = {
 
 void Player_Action_8084B898(Player* this, PlayState* play) {
     this->stateFlags2 |= PLAYER_STATE2_0 | PLAYER_STATE2_6 | PLAYER_STATE2_8;
+    // fish-oot: his steps as fast as his push (set first: letting go starts another animation below, at its own speed)
+    this->skelAnime.playSpeed = Fishmod_PushSpeedScale();
 
     if (func_80832CB0(play, this, &gPlayerAnim_link_normal_pushing)) {
         this->av2.actionVar2 = 1;
@@ -12712,8 +12720,7 @@ void Player_Action_8084B898(Player* this, PlayState* play) {
         }
     }
 
-    // fish-oot: stronger Link pushes faster (Fishmod_PushSpeedScale: his strength upgrade), his steps sped up to match
-    this->skelAnime.playSpeed = Fishmod_PushSpeedScale();
+    // fish-oot: stronger Link pushes faster (Fishmod_PushSpeedScale: his strength upgrade)
     if (this->stateFlags2 & PLAYER_STATE2_4) {
         func_8084B840(play, this, 2.0f * Fishmod_PushSpeedScale());
         this->speedXZ = 2.0f * Fishmod_PushSpeedScale();
@@ -14157,7 +14164,7 @@ void Player_Action_SwingBottle(Player* this, PlayState* play) {
                     this->interactRangeActor->parent = &this->actor;
 
                     Player_UpdateBottleHeld(play, this, catchInfo->itemId, ABS(catchInfo->itemAction));
-                    Fishmod_OnBottleCatch(catchInfo->actorId,
+                    Fishmod_OnBottleCatch(this->interactRangeActor,
                                           Fishmod_ButtonSlot(this->heldItemButton));
                     Player_AnimPlayOnceAdjusted(play, this, swingEntry->catchAnimation);
                     Player_SetTurnAroundCamera(play, CAM_ITEM_TYPE_4);

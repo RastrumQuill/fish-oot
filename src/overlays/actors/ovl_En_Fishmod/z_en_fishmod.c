@@ -596,8 +596,6 @@ void EnFishmod_Init(Actor* thisx, PlayState* play) {
         // don't draw fish that are off screen or far away (they still swim)
         this->actor.flags &= ~ACTOR_FLAG_DRAW_CULLING_DISABLED;
         this->actor.cullingVolumeDistance = FISHMOD_CULL_DIST;
-        this->actor.cullingVolumeScale = this->halfLength * 2.0f + 20.0f;
-        this->actor.cullingVolumeDownward = this->halfLength * 2.0f + 20.0f;
     }
     // middling: a roster fish gets its own from its record when the manager spawns it
     this->mood.hunger = 128;
@@ -618,6 +616,9 @@ void EnFishmod_Init(Actor* thisx, PlayState* play) {
             EnFishmod_SetLength(this, EnFishmod_RosterLength(this->rosterIndex));
         }
     }
+    // (once its length is final: a long fish is cut off at the screen's edge if this is too small)
+    this->actor.cullingVolumeScale = this->halfLength * 2.0f + 20.0f;
+    this->actor.cullingVolumeDownward = this->halfLength * 2.0f + 20.0f;
     // the fish manager draws every fish (if this species' rig couldn't be made, it draws itself the old way)
     this->rigReady = EnFishmod_RigPrepare(this);
     if (this->rigReady) {
@@ -1199,7 +1200,10 @@ void EnFishmod_HearLink(EnFishmod* this, PlayState* play, Vec3f* linkPos, f32 sp
     }
 }
 
-/** It got away with this bait, or broke off with it in its mouth: it leaves that bait alone for the rest of the day. */
+/**
+ * It got away with this bait, or broke off with it in its mouth: it mostly leaves that bait alone from then on, until
+ * the scene is loaded again (the roster is made anew then).
+ */
 void EnFishmod_LearnBait(EnFishmod* this, s32 bait) {
     if ((bait > 0) && (bait < 16)) {
         this->mood.shy |= 1 << bait;
@@ -1350,6 +1354,10 @@ static s32 EnFishmod_SchoolFollow(EnFishmod* this, PlayState* play) {
         Math_SmoothStepToS(&this->actor.shape.rot.y, lead->actor.shape.rot.y, 6, 0x200, 0x20);
         this->swimPhaseStep = lead->swimPhaseStep;
         this->swimMag = lead->swimMag;
+        // holding its place isn't being stuck, however long the leader rests (EnFishmod_Unstick)
+        this->stuckTimer = 0;
+        this->stuckLevel = 0;
+        this->stuckPos = this->actor.world.pos;
     } else {
         this->swimPhaseStep = 0.15f + this->speed * 0.12f;
         this->swimMag = 1300.0f;
@@ -1725,6 +1733,7 @@ static void Fish_Approach(EnFishmod* this, PlayState* play, FishAI* ai) {
                 this->nibblesLeft--;
             }
             this->interest = 0.0f;
+            this->settled = false;
             EnFishmod_FishSetState(this, FISH_STATE_INSPECT);
         } else {
             // someone else got there first: hang around a bit
@@ -1739,6 +1748,7 @@ static void Fish_Inspect(EnFishmod* this, PlayState* play, FishAI* ai) {
     const FishmodBehavior* b = ai->b;
     Vec3f below = ai->below;
     Vec3f hover = below;
+    f32 hoverDist;
 
     if (!EnFishmod_RodBobberInWater() || (rod->fish != this)) {
         EnFishmod_FishSetState(this, FISH_STATE_WANDER);
@@ -1750,7 +1760,7 @@ static void Fish_Inspect(EnFishmod* this, PlayState* play, FishAI* ai) {
     hover.z -= Math_SinS(this->runYaw) * Math_SinS(this->timer * 0x200) * 2.0f;
     // now and then it backs off a little without turning, then comes back in (vanilla's pond fish do
     // this: it reads as the fish making up its mind)
-    if (((this->timer + this->depthPref) % 90) < 22) {
+    if (((u16)(this->timer + this->depthPref) % 90) < 22) { // (unsigned: the timer wraps to negative)
         this->actor.world.pos.x -= Math_SinS(this->runYaw) * 0.3f;
         this->actor.world.pos.z -= Math_CosS(this->runYaw) * 0.3f;
         this->speed = 0.0f;
@@ -1772,8 +1782,15 @@ static void Fish_Inspect(EnFishmod* this, PlayState* play, FishAI* ai) {
         this->interest = CLAMP_MIN(this->interest, 0.0f);
     }
     // reeling the bobber away too fast is suspicious to wary fish (the bobber has moved away from the spot the fish
-    // is holding); a chaser follows a slow reel, and is put off less by a fast one
-    if ((Math_Vec3f_DistXZ(&this->actor.world.pos, &hover) > 12.0f) &&
+    // is holding); a chaser follows a slow reel, and is put off less by a fast one. A fish still coming in is that far
+    // off too: that only counts once it has reached its spot, or the bobber is reeled or yanked away meanwhile (reached:
+    // near enough that backing off, 22 frames at 0.3, doesn't take it past the limit; yanked away: further off than a
+    // fish coming in to a still bobber ever is, about 27 for the longest)
+    hoverDist = Math_Vec3f_DistXZ(&this->actor.world.pos, &hover);
+    if ((hoverDist < 5.0f) || (hoverDist > 30.0f) || (rod->reeling != 0)) {
+        this->settled = true;
+    }
+    if (this->settled && (hoverDist > 12.0f) &&
         (Fishmod_RandZeroOne(gFishmodRngNow) <
          b->wariness * 0.002f * ((rod->reeling == 1) ? (100 - b->chase) * 0.01f : (1.5f - b->chase * 0.01f)))) {
         this->cooldown = 200;
@@ -1798,6 +1815,8 @@ static void Fish_Inspect(EnFishmod* this, PlayState* play, FishAI* ai) {
             // a refusal the player can see: a sharp turn and a short dart away
             EnFishmod_FishSetState(this, FISH_STATE_FLEE);
             this->stateTimer = 22;
+            // (Fish_Flee only picks a way out at the start of a full-length flight: this one's is picked here)
+            this->runYaw = EnFishmod_OpenWaterYaw(this, play, Math_Vec3f_Yaw(&rod->bobberPos, &this->actor.world.pos));
             this->cooldown = 500 + (s16)Fishmod_RandZeroFloat(gFishmodRngNow, 300.0f);
         }
     }
@@ -2263,7 +2282,7 @@ static void EnFishmod_UpdateSwim(EnFishmod* this) {
     // Small schooling fish swim in bursts: a few quick beats of the tail, then a glide (the big fish's steady wave
     // looks wrong on a minnow). Only while swimming, not resting.
     if ((this->species->schoolMax > 0) && (this->swimMag > 900.0f)) {
-        s32 t = (this->timer + this->actor.params * 7) % 24;
+        s32 t = (u16)(this->timer + this->actor.params * 7) % 24; // (unsigned: the timer wraps to negative)
 
         if (t < 9) {
             this->swimPhase += this->swimPhaseStep * 2.2f;
@@ -2462,8 +2481,9 @@ void EnFishmod_Update(Actor* thisx, PlayState* play) {
     }
 #endif
     if (this->type == FISHMOD_TYPE_ROD) {
-        EnFishmod_RodUpdate(this, play);
+        // (cleared before, not after: the fish update after the rod, and see a splash until its next update)
         gFishmodRodState.splashed = false;
+        EnFishmod_RodUpdate(this, play);
         return;
     }
     if (this->type == FISHMOD_TYPE_COMB) {

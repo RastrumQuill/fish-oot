@@ -538,12 +538,8 @@ void CutsceneCmd_Misc(PlayState* play, CutsceneContext* csCtx, CsCmdMisc* cmd) {
             break;
 
         case CS_MISC_FREEZE_TIME:
-            if (IS_DAY) {
-                gSaveContext.save.dayTime -= gTimeSpeed;
-            } else {
-                // doubled to compensate for time moving twice as fast at night
-                gSaveContext.save.dayTime -= gTimeSpeed * 2;
-            }
+            // fishmod: takes back exactly what the clock was moved by (the 20 minute day's step, not gTimeSpeed)
+            Fishmod_TimeUndoStep();
             break;
 
         case CS_MISC_LONG_SCARECROW_SONG:

@@ -911,12 +911,50 @@ void EnTite_CheckDamage(Actor* thisx, PlayState* play) {
     }
 }
 
-void EnTite_Update(Actor* thisx, PlayState* play) {
-    EnTite* this = (EnTite*)thisx;
-    STACK_PAD(s32);
+/** A blue tektite on water: snaps its feet to the surface and spawns their ripples, each foot on its own frame of 8. */
+static void EnTite_FeetOnWater(EnTite* this, PlayState* play) {
+    Actor* thisx = &this->actor;
     CollisionPoly* floorPoly;
     WaterBox* waterBox;
     f32 waterSurfaceY;
+
+    if ((this->actor.params == TEKTITE_BLUE) && (thisx->bgCheckFlags & BGCHECKFLAG_WATER)) {
+        floorPoly = thisx->floorPoly;
+        if ((((play->gameplayFrames % 8) == 0) || (thisx->velocity.y < 0.0f)) &&
+            (BgCheck_GetWaterSurface(play, &play->colCtx, this->backRightFootPos.x, this->backRightFootPos.z,
+                                     &waterSurfaceY, &waterBox)) &&
+            (this->backRightFootPos.y <= waterSurfaceY)) {
+            this->backRightFootPos.y = waterSurfaceY;
+            EffectSsGRipple_Spawn(play, &this->backRightFootPos, 0, 220, 0);
+        }
+        if (((((play->gameplayFrames + 2) % 8) == 0) || (thisx->velocity.y < 0.0f)) &&
+            (BgCheck_GetWaterSurface(play, &play->colCtx, this->backLeftFootPos.x, this->backLeftFootPos.z,
+                                     &waterSurfaceY, &waterBox)) &&
+            (this->backLeftFootPos.y <= waterSurfaceY)) {
+            this->backLeftFootPos.y = waterSurfaceY;
+            EffectSsGRipple_Spawn(play, &this->backLeftFootPos, 0, 220, 0);
+        }
+        if (((((play->gameplayFrames + 4) % 8) == 0) || (thisx->velocity.y < 0.0f)) &&
+            (BgCheck_GetWaterSurface(play, &play->colCtx, this->frontLeftFootPos.x, this->frontLeftFootPos.z,
+                                     &waterSurfaceY, &waterBox)) &&
+            (this->frontLeftFootPos.y <= waterSurfaceY)) {
+            this->frontLeftFootPos.y = waterSurfaceY;
+            EffectSsGRipple_Spawn(play, &this->frontLeftFootPos, 0, 220, 0);
+        }
+        if (((((play->gameplayFrames + 1) % 8) == 0) || (thisx->velocity.y < 0.0f)) &&
+            (BgCheck_GetWaterSurface(play, &play->colCtx, this->frontRightFootPos.x, this->frontRightFootPos.z,
+                                     &waterSurfaceY, &waterBox)) &&
+            (this->frontRightFootPos.y <= waterSurfaceY)) {
+            this->frontRightFootPos.y = waterSurfaceY;
+            EffectSsGRipple_Spawn(play, &this->frontRightFootPos, 0, 220, 0);
+        }
+        thisx->floorPoly = floorPoly;
+    }
+}
+
+void EnTite_Update(Actor* thisx, PlayState* play) {
+    EnTite* this = (EnTite*)thisx;
+    STACK_PAD(s32);
 
     EnTite_CheckDamage(thisx, play);
     // fish-oot: an idle tektite far from Link (it only reacts within 300 units) and settled on the ground or the water
@@ -933,6 +971,10 @@ void EnTite_Update(Actor* thisx, PlayState* play) {
         if (this->vIdleTimer > 0) {
             this->vIdleTimer--;
         }
+        // (its feet's ripples are each tied to a frame: they'd be lost)
+        if (thisx->flags & ACTOR_FLAG_INSIDE_CULLING_VOLUME) {
+            EnTite_FeetOnWater(this, play);
+        }
     } else
     // Stay still if hit by immunity damage type this frame
     if (thisx->colChkInfo.damageReaction != 0xE) {
@@ -940,38 +982,7 @@ void EnTite_Update(Actor* thisx, PlayState* play) {
         Actor_MoveXZGravity(thisx);
         Actor_UpdateBgCheckInfo(play, thisx, 25.0f, 40.0f, 20.0f, this->unk_2DC);
         // If on water, snap feet to surface and spawn ripples
-        if ((this->actor.params == TEKTITE_BLUE) && (thisx->bgCheckFlags & BGCHECKFLAG_WATER)) {
-            floorPoly = thisx->floorPoly;
-            if ((((play->gameplayFrames % 8) == 0) || (thisx->velocity.y < 0.0f)) &&
-                (BgCheck_GetWaterSurface(play, &play->colCtx, this->backRightFootPos.x, this->backRightFootPos.z,
-                                         &waterSurfaceY, &waterBox)) &&
-                (this->backRightFootPos.y <= waterSurfaceY)) {
-                this->backRightFootPos.y = waterSurfaceY;
-                EffectSsGRipple_Spawn(play, &this->backRightFootPos, 0, 220, 0);
-            }
-            if (((((play->gameplayFrames + 2) % 8) == 0) || (thisx->velocity.y < 0.0f)) &&
-                (BgCheck_GetWaterSurface(play, &play->colCtx, this->backLeftFootPos.x, this->backLeftFootPos.z,
-                                         &waterSurfaceY, &waterBox)) &&
-                (this->backLeftFootPos.y <= waterSurfaceY)) {
-                this->backLeftFootPos.y = waterSurfaceY;
-                EffectSsGRipple_Spawn(play, &this->backLeftFootPos, 0, 220, 0);
-            }
-            if (((((play->gameplayFrames + 4) % 8) == 0) || (thisx->velocity.y < 0.0f)) &&
-                (BgCheck_GetWaterSurface(play, &play->colCtx, this->frontLeftFootPos.x, this->frontLeftFootPos.z,
-                                         &waterSurfaceY, &waterBox)) &&
-                (this->frontLeftFootPos.y <= waterSurfaceY)) {
-                this->frontLeftFootPos.y = waterSurfaceY;
-                EffectSsGRipple_Spawn(play, &this->frontLeftFootPos, 0, 220, 0);
-            }
-            if (((((play->gameplayFrames + 1) % 8) == 0) || (thisx->velocity.y < 0.0f)) &&
-                (BgCheck_GetWaterSurface(play, &play->colCtx, this->frontRightFootPos.x, this->frontRightFootPos.z,
-                                         &waterSurfaceY, &waterBox)) &&
-                (this->frontRightFootPos.y <= waterSurfaceY)) {
-                this->frontRightFootPos.y = waterSurfaceY;
-                EffectSsGRipple_Spawn(play, &this->frontRightFootPos, 0, 220, 0);
-            }
-            thisx->floorPoly = floorPoly;
-        }
+        EnTite_FeetOnWater(this, play);
 
         // If on ground and currently flipped over, set tektite to be fully upside-down
         if (thisx->bgCheckFlags & (BGCHECKFLAG_GROUND | BGCHECKFLAG_GROUND_TOUCH)) {

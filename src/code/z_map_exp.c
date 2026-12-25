@@ -545,8 +545,8 @@ void Minimap_Draw(PlayState* play) {
                                             8, 0, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMIRROR | G_TX_WRAP, G_TX_NOMASK,
                                             G_TX_NOMASK, G_TX_NOLOD, G_TX_NOLOD);
 
-                        gSPTextureRectangle(OVERLAY_DISP++, 270 << 2, 154 << 2, 278 << 2, 162 << 2, G_TX_RENDERTILE, 0,
-                                            0, 1 << 10, 1 << 10);
+                        gSPTextureRectangle(OVERLAY_DISP++, 270 << 2, (154 - gFishmodMinimapLift) << 2, 278 << 2,
+                                            (162 - gFishmodMinimapLift) << 2, G_TX_RENDERTILE, 0, 0, 1 << 10, 1 << 10);
                     }
 
                     Minimap_DrawCompassIcons(play); // Draw icons for the player spawn and current position

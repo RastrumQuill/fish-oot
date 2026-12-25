@@ -923,6 +923,8 @@ void EnFd_DrawEffectsFlames(EnFd* this, PlayState* play) {
         if (!materialFlag) {
             POLY_XLU_DISP = Gfx_SetupDL(POLY_XLU_DISP, SETUPDL_0);
             gSPDisplayList(POLY_XLU_DISP++, gFlareDancerDL_7928);
+            // (the flare dancer and its core draw their dust with the same display list)
+            IF_F3DEX3_ALWAYS_DONT_SKIP_TEX(POLY_XLU_DISP++);
             gDPSetEnvColor(POLY_XLU_DISP++, 255, 10, 0, (u8)((this->fadeAlpha / 255.0f) * 255));
             materialFlag = true;
         }

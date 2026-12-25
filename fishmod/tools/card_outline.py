@@ -8,7 +8,8 @@ The search is simulated annealing over polygons on the texel grid: vertices move
 while the polygon stays simple and holds every texel that must show; the score is its area plus a cost per vertex
 (more vertices are more work for the RSP and the RDP's triangle setup). Results are cached in
 src/fishmod_data/card_outlines.json (made from the ROM's textures, so not committed), keyed by the texture's
-contents, so the build only searches for textures that are new or changed.
+contents and this file's own rules, so the build only searches for textures that are new or changed, or again when the
+search itself has changed.
 
 Usage: fishmod/tools/card_outline.py [--iters N] [--restarts R] [--jobs J] [--force] [tex.png ...]
        (gen_habitat.py calls outline() during the build, with the default effort; run this with more to improve
@@ -16,6 +17,7 @@ Usage: fishmod/tools/card_outline.py [--iters N] [--restarts R] [--jobs J] [--fo
 """
 import argparse
 import hashlib
+import inspect
 import json
 import math
 import os
@@ -161,10 +163,15 @@ def _job(args):
     return key, poly, s
 
 
-def _key(path, repeat_v):
+def _key(path, repeat_v, rules=None):
+    """The cache's key: the texture (its name and contents) and the rules its polygon was made by (the search's
+    routines and numbers: an outline made by other ones is searched for again)."""
     with open(path, "rb") as f:
         digest = hashlib.sha1(f.read()).hexdigest()[:16]
-    return f"{os.path.basename(path)}:{repeat_v}:{digest}"
+    text = "".join(inspect.getsource(f) for f in rules or (required_mask, samples, inside, area, _segs_cross, simple,
+                                                           score, anneal))
+    text += repr((VERT_COST, MAX_VERTS, SUB, DEFAULT_ITERS, DEFAULT_RESTARTS))
+    return f"{os.path.basename(path)}:{repeat_v}:{digest}:{hashlib.sha1(text.encode()).hexdigest()[:8]}"
 
 
 def load_cache():
@@ -289,7 +296,7 @@ def triangle(path, step=3):
     if np.array(img.convert("RGBA"))[:, :, 3].min() >= 128:
         return None
     cache = load_cache()
-    key = "tri:" + _key(path, 1)
+    key = f"tri{step}:" + _key(path, 1, (required_mask, _hull, _tri_clamp_ok, triangle))
     if key not in cache:
         mask = required_mask(img)
         ys, xs = np.nonzero(mask)

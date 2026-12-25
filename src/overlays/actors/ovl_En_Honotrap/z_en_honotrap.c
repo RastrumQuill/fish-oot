@@ -518,8 +518,10 @@ void EnHonotrap_DrawEye(Actor* thisx, PlayState* play) {
 
     Gfx_SetupDL_25Opa(play->state.gfxCtx);
     gSPSegment(POLY_OPA_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(sSilverEyeTextures[this->eyeState]));
+    IF_F3DEX3_ALWAYS_DONT_SKIP_TEX(POLY_OPA_DISP++); // (the eye switches draw the same display list)
     MATRIX_FINALIZE_AND_LOAD(POLY_OPA_DISP++, play->state.gfxCtx, "../z_en_honotrap.c", 987);
     gSPDisplayList(POLY_OPA_DISP++, gEyeSwitch2DL);
+    IF_F3DEX3_ALWAYS_DONT_SKIP_TEX(POLY_OPA_DISP++); // (nor for one of them drawn next)
 
     CLOSE_DISPS(play->state.gfxCtx, "../z_en_honotrap.c", 991);
 }

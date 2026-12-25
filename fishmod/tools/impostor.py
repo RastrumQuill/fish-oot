@@ -35,16 +35,16 @@ def load_obj(path):
     return np.array(pos), np.array(uv) if uv else np.zeros((1, 2)), np.array(col), tris
 
 
-def render(pos, uv, col, tris, tex, yaw, texel, origin, size):
-    """Orthographic view along -z after turning the plant by yaw: RGBA image (supersampled), rows down."""
+def render(pos, uv, col, tris, tex, yaw, texel, origin, size, over=None):
+    """Orthographic view along -z after turning the plant by yaw: RGBA image (supersampled), rows down. over: the
+    (image, depth) of an earlier one, to draw this one into."""
     W, H = size[0] * SUPER, size[1] * SUPER
     c, s = math.cos(yaw), math.sin(yaw)
     x = pos[:, 0] * c + pos[:, 2] * s
     z = -pos[:, 0] * s + pos[:, 2] * c
     px = (x - origin[0]) / texel * SUPER
     py = (origin[1] - pos[:, 1]) / texel * SUPER
-    img = np.zeros((H, W, 4))
-    depth = np.full((H, W), -1e9)
+    img, depth = over if over is not None else (np.zeros((H, W, 4)), np.full((H, W), -1e9))
     th, tw = tex.shape[:2]
     for (a, ta), (b, tb), (cc, tc) in tris:
         P = np.array([[px[a], py[a]], [px[b], py[b]], [px[cc], py[cc]]])

@@ -215,6 +215,7 @@ u8 WeatherTag_CheckRestoreWeather(EnWeatherTag* this, PlayState* play, u8 skybox
                  (play->envCtx.lightConfig != 1 && !play->envCtx.changeLightEnabled))) {
                 gInterruptSongOfStorms = false;
                 gWeatherMode = WEATHER_MODE_CLEAR;
+                Fishmod_WeatherHandBack(play);
                 // fishmod: back to the day's weather, not to a clear sky (its cloudy sky and darker light)
                 if (Fishmod_WeatherRolled() != FISHMOD_WEATHER_CLEAR) {
                     changeSkyboxNextConfig = 1;
@@ -279,6 +280,11 @@ void EnWeatherTag_EnabledCloudyDeathMountain(EnWeatherTag* this, PlayState* play
 void EnWeatherTag_DisabledCloudySnow(EnWeatherTag* this, PlayState* play) {
     if (WeatherTag_CheckEnableWeatherEffect(this, play, 0, 1, 0, 2, 60, WEATHER_MODE_SNOW)) {
         play->envCtx.precipitation[PRECIP_SNOW_MAX] = 64;
+        // fishmod: the day's own rain gives way to the snow
+        if (Fishmod_WeatherRolled() == FISHMOD_WEATHER_RAIN) {
+            Environment_StopStormNatureAmbience(play);
+            play->envCtx.precipitation[PRECIP_RAIN_MAX] = 0;
+        }
         EnWeatherTag_SetupAction(this, EnWeatherTag_EnabledCloudySnow);
     }
 }
@@ -286,6 +292,11 @@ void EnWeatherTag_DisabledCloudySnow(EnWeatherTag* this, PlayState* play) {
 void EnWeatherTag_EnabledCloudySnow(EnWeatherTag* this, PlayState* play) {
     if (WeatherTag_CheckRestoreWeather(this, play, 1, 0, 2, 0, 60)) {
         play->envCtx.precipitation[PRECIP_SNOW_MAX] = 0;
+        // fishmod: and comes back after it, its sound with it
+        if (Fishmod_WeatherRolled() == FISHMOD_WEATHER_RAIN) {
+            play->envCtx.precipitation[PRECIP_RAIN_MAX] = 20;
+            Fishmod_WeatherRainSound();
+        }
         EnWeatherTag_SetupAction(this, EnWeatherTag_DisabledCloudySnow);
     }
 }
@@ -326,6 +337,7 @@ static void EnWeatherTag_SetWholeScene(EnWeatherTag* this, PlayState* play, s32 
     gLightConfigAfterUnderwater = sLight[type];
     if (type == EN_WEATHER_TAG_TYPE_SNOW_ZORAS_DOMAIN) {
         env->precipitation[PRECIP_SNOW_MAX] = env->precipitation[PRECIP_SNOW_CUR] = 64;
+        env->precipitation[PRECIP_RAIN_MAX] = env->precipitation[PRECIP_RAIN_CUR] = 0; // (no rain of the day's in it)
     } else if (type == EN_WEATHER_TAG_TYPE_RAIN_LAKE_HYLIA) {
         env->precipitation[PRECIP_RAIN_MAX] = env->precipitation[PRECIP_RAIN_CUR] = 25;
     } else if (type == EN_WEATHER_TAG_TYPE_THUNDERSTORM_KAKARIKO) {
@@ -363,9 +375,14 @@ void EnWeatherTag_DisabledCloudyRainThunderKakariko(EnWeatherTag* this, PlayStat
 
 void EnWeatherTag_EnabledCloudyRainThunderKakariko(EnWeatherTag* this, PlayState* play) {
     if (WeatherTag_CheckRestoreWeather(this, play, 1, 0, 4, 0, 100)) {
-        Environment_StopStormNatureAmbience(play);
         play->envCtx.lightningState = LIGHTNING_LAST;
-        play->envCtx.precipitation[PRECIP_RAIN_MAX] = 0;
+        // fishmod: the day's own rain keeps falling (its sound with it)
+        if (Fishmod_WeatherRolled() == FISHMOD_WEATHER_RAIN) {
+            play->envCtx.precipitation[PRECIP_RAIN_MAX] = 20;
+        } else {
+            Environment_StopStormNatureAmbience(play);
+            play->envCtx.precipitation[PRECIP_RAIN_MAX] = 0;
+        }
         EnWeatherTag_SetupAction(this, EnWeatherTag_DisabledCloudyRainThunderKakariko);
     }
 }
@@ -397,10 +414,15 @@ void EnWeatherTag_EnabledRainThunder(EnWeatherTag* this, PlayState* play) {
     Player* player = GET_PLAYER(play);
 
     if ((WEATHER_TAG_RANGE100(this->actor.params) + 10.0f) < Actor_WorldDistXZToActor(&player->actor, &this->actor)) {
-        Environment_StopStormNatureAmbience(play);
         play->envCtx.lightningState = LIGHTNING_LAST;
-        play->envCtx.precipitation[PRECIP_RAIN_MAX] = 0;
-        play->envCtx.precipitation[PRECIP_RAIN_CUR] = 10;
+        // fishmod: the day's own rain keeps falling (its sound with it)
+        if (Fishmod_WeatherRolled() == FISHMOD_WEATHER_RAIN) {
+            play->envCtx.precipitation[PRECIP_RAIN_MAX] = 20;
+        } else {
+            Environment_StopStormNatureAmbience(play);
+            play->envCtx.precipitation[PRECIP_RAIN_MAX] = 0;
+            play->envCtx.precipitation[PRECIP_RAIN_CUR] = 10;
+        }
         EnWeatherTag_SetupAction(this, EnWeatherTag_DisabledRainThunder);
     }
 }

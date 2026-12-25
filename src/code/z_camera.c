@@ -40,6 +40,9 @@ s32 Camera_UpdateWater(Camera* camera);
 #define CAMERA_CHECK_BTN(input, btn) CHECK_BTN_ALL((input)->press.button, (btn))
 #endif
 
+// fishmod: the D-pad ends a camera shot as the C buttons do
+#define CAMERA_CHECK_DPAD(input) CHECK_BTN_ANY((input)->press.button, BTN_DUP | BTN_DDOWN | BTN_DLEFT | BTN_DRIGHT)
+
 #if DEBUG_FEATURES
 s32 Camera_QRegInit(void);
 #endif
@@ -3651,6 +3654,7 @@ s32 Camera_KeepOn3(Camera* camera) {
             CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_CDOWN) ||
             CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_CUP) ||
             CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_CRIGHT) ||
+            CAMERA_CHECK_DPAD(&D_8015BD7C->state.input[0]) ||
             CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_R) ||
             CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_Z)) {
             camera->stateFlags |= CAM_STATE_CHECK_BG;
@@ -5008,6 +5012,7 @@ s32 Camera_Unique3(Camera* camera) {
                 CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_CDOWN) ||
                 CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_CUP) ||
                 CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_CRIGHT) ||
+                CAMERA_CHECK_DPAD(&D_8015BD7C->state.input[0]) ||
                 CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_R) ||
                 CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_Z)) {
                 camera->animState++;
@@ -5117,6 +5122,7 @@ s32 Camera_Unique0(Camera* camera) {
                     CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_CDOWN) ||
                     CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_CUP) ||
                     CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_CRIGHT) ||
+                    CAMERA_CHECK_DPAD(&D_8015BD7C->state.input[0]) ||
                     CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_R) ||
                     CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_Z))) {
             camera->dist = OLib_Vec3fDist(&camera->at, eye);
@@ -5144,6 +5150,7 @@ s32 Camera_Unique0(Camera* camera) {
              CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_CDOWN) ||
              CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_CUP) ||
              CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_CRIGHT) ||
+             CAMERA_CHECK_DPAD(&D_8015BD7C->state.input[0]) ||
              CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_R) ||
              CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_Z))) {
             camera->dist = OLib_Vec3fDist(&camera->at, &camera->eye);
@@ -6053,6 +6060,7 @@ s32 Camera_Demo3(Camera* camera) {
                  CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_CDOWN) ||
                  CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_CUP) ||
                  CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_CRIGHT) ||
+                 CAMERA_CHECK_DPAD(&D_8015BD7C->state.input[0]) ||
                  CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_R) ||
                  CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_Z)) &&
                 (camera->stateFlags & CAM_STATE_EXTERNAL_FINISHED)) {
@@ -7432,6 +7440,7 @@ s32 Camera_Special9(Camera* camera) {
                 CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_CDOWN) ||
                 CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_CUP) ||
                 CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_CRIGHT) ||
+                CAMERA_CHECK_DPAD(&D_8015BD7C->state.input[0]) ||
                 CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_R) ||
                 CAMERA_CHECK_BTN(&D_8015BD7C->state.input[0], BTN_Z) || (roData->interfaceField & SPECIAL9_FLAG_3)) {
 

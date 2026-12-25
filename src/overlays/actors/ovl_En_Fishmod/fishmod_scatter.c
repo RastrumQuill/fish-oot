@@ -40,7 +40,6 @@
 #include "src/fishmod_data/fishmod_props.inc.c"
 #include "src/fishmod_data/fishmod_props_kinds.h"
 #include "fishmod_lod.h"
-#include "fishmod_lod_tune.h"
 
 // Lake Hylia's bed shaded under the full lake (fishmod/tools/gen_bedshade.py, made at build time)
 typedef struct FishmodBedShade {
@@ -160,55 +159,7 @@ static s16 sBillboardYaw;                    // the single cards' turn: facing t
 #define UNDER_LOD_SCALE FISHMOD_UNDER_LOD_SCALE // (fishmod_lod_pop.h: was 0.5)
 static f32 sLodScale = 1.0f; // (as last built: UNDER_LOD_SCALE under water)
 static f32 sNearScale[FISHMOD_PROP_KIND_MAX]; // each kind's near distance over PROP_FAR_DIST (fishmod_lod_pop.h; 0: 1)
-// With the camera under water, each kind's distances as the LOD tuning measured them (fishmod_lod_tune.h: the
-// shortest that changed no view, per time of day), at the prop's scale; 0: the defaults. Above water the defaults
-// (set by eye: the tuning's views there were harsher than the game's).
 static s32 Scatter_GfxWords(u32* w);
-static f32 sTunedCut[FISHMOD_PROP_KIND_MAX];
-// (the tuned cut no further than this: past it the shapes in the haze are faint, and the budget goes on nearer
-// plants; the dissolve past the cut hides the edge)
-#define UNDER_CUT_MAX 1400.0f
-// the tall kinds (the most scanlines per prop) no further than this under water, in the thicker haze
-#define UNDER_CUT_TALL 900.0f
-static f32 sTunedImp[FISHMOD_PROP_KIND_MAX];
-static f32 sTunedHalf[FISHMOD_PROP_KIND_MAX];
-
-/** The tuned distances for now: of the two measured times either side of the clock, the further (never short). */
-static void Scatter_TunedDistances(s32 under) {
-    // the table's times: dawn 6:30, noon, dusk 18:30, midnight
-    u16 t = gSaveContext.save.dayTime;
-    s32 a;
-    s32 b;
-    s32 k;
-    s32 i;
-
-    bzero(sTunedCut, sizeof(sTunedCut));
-    bzero(sTunedImp, sizeof(sTunedImp));
-    bzero(sTunedHalf, sizeof(sTunedHalf));
-    if (!under || (ARRAY_COUNT(sLodTuned) != FISHMOD_PROP_KIND_MAX)) {
-        return; // (above water, or the table is for another set of kinds)
-    }
-    if (t < CLOCK_TIME(6, 30)) {
-        a = 3, b = 0;
-    } else if (t < CLOCK_TIME(12, 0)) {
-        a = 0, b = 1;
-    } else if (t < CLOCK_TIME(18, 30)) {
-        a = 1, b = 2;
-    } else {
-        a = 2, b = 3;
-    }
-    for (k = 0; k < FISHMOD_PROP_KIND_MAX; k++) {
-        f32* out[3] = { &sTunedCut[k], &sTunedImp[k], &sTunedHalf[k] };
-
-        for (i = 0; i < 3; i++) {
-            *out[i] = MIN(MAX(sLodTuned[k][a][1][i], sLodTuned[k][b][1][i]), UNDER_CUT_MAX);
-        }
-        if ((k == FISHMOD_PROP_KELP_FROND) || (k == FISHMOD_PROP_TALL_WEED) || (k == FISHMOD_PROP_RIBBON_WEED) ||
-            (k == FISHMOD_PROP_BIG_PONDWEED) || (k == FISHMOD_PROP_VINE_STRAND)) {
-            sTunedCut[k] = (sTunedCut[k] > 0.0f) ? MIN(sTunedCut[k], UNDER_CUT_TALL) : 0.0f;
-        }
-    }
-}
 #if FISHMOD_DEBUG
 static u32 sSetBench; // the bench flags the set was last made with
 #endif
@@ -336,14 +287,6 @@ static void Scatter_InitKinds(void) {
 
             sDistFar[0] = MAX(sDistFar[0], fade * sKinds[i].drawDist);
             sDistFar[1] = MAX(sDistFar[1], fade * sKinds[i].drawDistUnder);
-            // (and the tuned distances under water, at any time of day: the chunks are gathered that far)
-            if (ARRAY_COUNT(sLodTuned) == FISHMOD_PROP_KIND_MAX) {
-                s32 t;
-
-                for (t = 0; t < FISHMOD_LOD_TUNE_TIMES; t++) {
-                    sDistFar[1] = MAX(sDistFar[1], fade * MIN(sLodTuned[i][t][1][0], UNDER_CUT_MAX));
-                }
-            }
         }
     }
 }
@@ -380,12 +323,17 @@ static u16* sChunkStart;
 static u16* sChunkKindRow;
 static u16* sChunkKindPool;
 static s16* sChunkSurface;
+static FishmodScatterBox* sPlacedBoxes; // the water boxes at the levels the props were placed for ([boxCount])
 static FishmodProp* sProps;
-// Per chunk: the water there is lower than the props were placed for (the drained lake). Placement is all done at
-// build time; the one thing only the game knows is which water level this visit has (vanilla picks it from the save:
-// adult before the Water Temple is cleared). So it is worked out once, on the first frame drawn (the lake's own actor
-// sets the level during the scene's first update), and again only if that save flag changes.
+// Per chunk (CHUNK_*): the water there is lower than the props were placed for (the drained lake). Placement is all
+// done at build time; the one thing only the game knows is which water level this visit has (vanilla picks it from the
+// save: adult before the Water Temple is cleared). So it is worked out once, on the first frame drawn (the lake's own
+// actor sets the level during the scene's first update), and again only if that save flag changes.
 static u8* sChunkDry;
+#define CHUNK_WET 0
+#define CHUNK_DRY 1
+#define CHUNK_DRY_PART 2 // two water boxes meet in it and one has fallen: prop by prop (Scatter_PropDry)
+static u32 sBoxDry; // the water boxes that have fallen, a bit each
 static s32 sDryFor;  // the water levels (Scatter_WaterLevels) the dry table was made for
 static u8 sDryMade;  // made at all yet
 static void* sBedShadedRoom; // the room whose bed was shaded (a room loaded again is the ROM's again)
@@ -606,6 +554,8 @@ typedef struct ScatterKeep {
     s32 edgeNear;
     u32 fogKey;  // the props' water fog's settings (Scatter_PropFogSetup)
     u32 fogOpa;  // the fog where they end
+    u32 sceneFog; // the scene's fog, set back in them for the props over the water (0 with no water fog: not in them)
+    s16 sceneFogNear;
 } ScatterKeep;
 static ScatterKeep sKeep[2]; // a frame buffer's each
 static Mtx* sPropMtx;     // each prop's own matrix, kept once made ([sScatter->count]), or NULL: no room
@@ -618,6 +568,11 @@ static void* Scatter_BendAddr(u32 a, u8* seg6);
 static void Scatter_AllocBuffers(void) {
     if (sBufs == NULL) {
         sBufs = ZeldaArena_Malloc(sizeof(ScatterBuffers));
+        if (sBufs != NULL) {
+            // (nothing drawn until the first set's made: the bubbles look here for a plant)
+            sBufs->set[0].count = sBufs->set[0].entryCount = sBufs->set[0].cardCount = 0;
+            sBufs->set[1].count = sBufs->set[1].entryCount = sBufs->set[1].cardCount = 0;
+        }
     }
     sKeep[0].opaLen = sKeep[1].opaLen = 0;
     sSwayInit[0] = sSwayInit[1] = false;
@@ -644,6 +599,7 @@ void EnFishmod_ScatterLoad(PlayState* play) {
     }
     sChunkStart = (u16*)((u8*)sScatter + sScatter->chunkStartOffset);
     sChunkSurface = (s16*)((u8*)sScatter + sScatter->chunkSurfaceOffset);
+    sPlacedBoxes = (FishmodScatterBox*)(sChunkSurface + sScatter->width * sScatter->depth);
     sProps = (FishmodProp*)((u8*)sScatter + sScatter->propsOffset);
     sRockList = NULL;
     if (sScatter->rockCount != 0) {
@@ -1244,9 +1200,31 @@ static void Scatter_DryRocks(PlayState* play) {
     }
 }
 
+/** The water box the prop was placed in (its number, as the scene's), or -1. */
+static s32 Scatter_PlacedBox(FishmodProp* prop) {
+    FishmodScatterBox* box = sPlacedBoxes;
+    s32 i;
+
+    for (i = 0; i < sScatter->boxCount; i++, box++) {
+        if ((prop->x >= box->xMin) && (prop->x <= box->xMax) && (prop->z >= box->zMin) && (prop->z <= box->zMax)) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+/** The water where the prop stands has fallen from the level it was placed for. */
+static s32 Scatter_PropDry(FishmodProp* prop) {
+    s32 box = Scatter_PlacedBox(prop);
+
+    return (box >= 0) && ((sBoxDry >> box) & 1);
+}
+
 static void Scatter_UpdateDry(PlayState* play) {
     s32 levels = Scatter_WaterLevels(play);
+    WaterBox* boxes = SEGMENTED_TO_VIRTUAL(play->colCtx.colHeader->waterBoxes);
     s32 c;
+    s32 i;
 
     Scatter_ShadeBed(play);
     if (sDryMade && (levels == sDryFor)) {
@@ -1254,18 +1232,22 @@ static void Scatter_UpdateDry(PlayState* play) {
     }
     sDryMade = true;
     sDryFor = levels;
+    sBoxDry = 0;
+    for (i = 0; (i < sScatter->boxCount) && (i < play->colCtx.colHeader->numWaterBoxes); i++) {
+        if ((boxes[i].properties & WATERBOX_IS_DISABLED) || (boxes[i].ySurface < sPlacedBoxes[i].level - 20)) {
+            sBoxDry |= 1 << i;
+        }
+    }
     for (c = 0; c < sScatter->width * sScatter->depth; c++) {
-        WaterBox* box;
-        f32 surface;
+        sChunkDry[c] = CHUNK_WET;
+        if (sBoxDry != 0) {
+            s32 dry = 0;
 
-        sChunkDry[c] = false;
-        if ((sChunkSurface[c] != -0x8000) && (sChunkStart[c] != sChunkStart[c + 1])) {
-            f32 mx = sScatter->x0 + ((c % sScatter->width) + 0.5f) * sScatter->chunk;
-            f32 mz = sScatter->z0 + ((c / sScatter->width) + 0.5f) * sScatter->chunk;
-
-            if (!BgCheck_GetWaterSurface(play, &play->colCtx, mx, mz, &surface, &box) ||
-                (surface < sChunkSurface[c] - 20.0f)) {
-                sChunkDry[c] = true;
+            for (i = sChunkStart[c]; i < sChunkStart[c + 1]; i++) {
+                dry += Scatter_PropDry(&sProps[i]);
+            }
+            if (dry != 0) {
+                sChunkDry[c] = (dry == sChunkStart[c + 1] - sChunkStart[c]) ? CHUNK_DRY : CHUNK_DRY_PART;
             }
         }
     }
@@ -1341,26 +1323,19 @@ static void Scatter_PropFogSetup(void) {
 /** The prop's water fog step, the same whatever the camera (0: none, over the water or floating; else its depth step
  * + 1): worked out with the set, the frame's fog (on or off) applied as it's drawn. */
 static u32 Scatter_PropFogWant(FishmodProp* prop, FishmodPropKindInfo* info, s32 kind) {
-    s32 cx;
-    s32 cz;
-    s32 surf;
+    s32 box;
     f32 k;
     s32 depth;
 
     if (info->floating || info->xlu) {
         return 0;
     }
-    cx = (s32)((prop->x - sScatter->x0) / sScatter->chunk);
-    cz = (s32)((prop->z - sScatter->z0) / sScatter->chunk);
-    if ((cx < 0) || (cz < 0) || (cx >= sScatter->width) || (cz >= sScatter->depth)) {
-        return 0;
-    }
-    surf = sChunkSurface[cz * sScatter->width + cx];
-    if (surf == -0x8000) {
+    box = Scatter_PlacedBox(prop);
+    if (box < 0) {
         return 0;
     }
     k = SCATTER_IS_ROCK(kind) ? 1.0f : prop->scale * (1.0f / 64.0f);
-    depth = surf - (s32)(prop->y + info->extent * k * 0.5f); // (its middle)
+    depth = sPlacedBoxes[box].level - (s32)(prop->y + info->extent * k * 0.5f); // (its middle)
     if (depth < WATERFOG_DEPTH_STEP / 2) {
         return 0;
     }
@@ -1834,6 +1809,29 @@ static void Scatter_Touch(PlayState* play) {
 }
 
 /**
+ * The yaw a prop that turns to the camera is drawn with: one card that only turns as far as it must, kept within 45
+ * degrees of facing the camera (by where the camera is, not where it looks), so it never shows edge-on and doesn't
+ * spin as the view pans.
+ */
+static s16 Scatter_FaceCamYaw(FishmodProp* prop, f32 eyeX, f32 eyeZ) {
+    s16 own = (s16)(prop->yaw << 8);
+    s16 delta = (s16)(Math_Atan2S(-(prop->z - eyeZ), -(prop->x - eyeX)) - own);
+
+    if (delta > 0x4000) { // (the card is the same from either side)
+        delta -= 0x8000;
+    } else if (delta < -0x4000) {
+        delta += 0x8000;
+    }
+    if (delta > 0x2000) {
+        return own + (delta - 0x2000);
+    }
+    if (delta < -0x2000) {
+        return own + (delta + 0x2000);
+    }
+    return own;
+}
+
+/**
  * The touched props' matrices for this frame, in each prop's own frame (they're multiplied in before its turn and
  * scale): a lean (x += a y, z += b y) or a drift (a move of its own, along the water).
  */
@@ -1848,6 +1846,7 @@ static void Scatter_TouchMatrices(ScatterFrame* frame) {
         f32 sn;
         f32 a;
         f32 b;
+        s16 yaw;
 
         if (!t->used) {
             continue;
@@ -1855,8 +1854,10 @@ static void Scatter_TouchMatrices(ScatterFrame* frame) {
         prop = &sProps[t->prop];
         mtx = &frame->bend[i];
         // the world's direction in the prop's own frame (Scatter_MatrixInto turns x to (c, -sn), z to (sn, c))
-        c = Math_CosS(prop->yaw << 8);
-        sn = Math_SinS(prop->yaw << 8);
+        // (its turn as it's drawn: from the eye the set was made for, for one turned to the camera)
+        yaw = sKinds[prop->kind].faceCam ? Scatter_FaceCamYaw(prop, sSetEye.x, sSetEye.z) : (s16)(prop->yaw << 8);
+        c = Math_CosS(yaw);
+        sn = Math_SinS(yaw);
         a = t->x * c - t->z * sn;
         b = t->x * sn + t->z * c;
         MTX_SET(mtx, 0, 0, 0x10000);
@@ -2310,8 +2311,8 @@ static s32 Scatter_Tier(FishmodProp* prop, FishmodPropKindInfo* info, s32 kind, 
     f32 s = prop->scale * (1.0f / 64.0f) * sLodScale;
     f32 farDist = PROP_FAR_DIST * sLodScale * ((sNearScale[kind] > 0.0f) ? sNearScale[kind] : 1.0f);
     f32 dy = eyeY - prop->y;
-    f32 impDist = (sTunedImp[kind] > 0.0f) ? sTunedImp[kind] * prop->scale * (1.0f / 64.0f) : info->impDist * s;
-    f32 halfDist = (sTunedHalf[kind] > 0.0f) ? sTunedHalf[kind] * prop->scale * (1.0f / 64.0f) : info->halfDist * s;
+    f32 impDist = info->impDist * s;
+    f32 halfDist = info->halfDist * s;
 
     if (info->xlu) {
         return TIER_NEAR;
@@ -2380,7 +2381,7 @@ typedef struct KindScan {
     f32 farSq;     // its near drawing as far as this (squared): PROP_FAR_DIST, times the kind's own share
     u16 flags;     // KS_*
 } KindScan;
-#define KS_SKIP_DRY (1 << 0) // not drawn in a dry chunk
+#define KS_SKIP_DRY (1 << 0) // not drawn where the water has fallen
 #define KS_HAS_CARD (1 << 1) // in its chunk's bed card, when that is drawn
 #define KS_CARD (1 << 2)     // a big plant card: not drawn with the camera inside it
 #define KS_SKIP (1 << 3)     // left out (the prop sweep)
@@ -2494,7 +2495,6 @@ static void Scatter_Build(PlayState* play, Vec3f* eyeP, f32 lookX, f32 lookY, f3
     }
 #endif
     distFar = sDistFar[0] + (sDistFar[1] - sDistFar[0]) * hz + POP_REACH;
-    Scatter_TunedDistances(hz > 0.0f);
 #if FISHMOD_DEBUG
     // the rotation check (FISHMOD_LOD_ROTATE) draws a reference with a much wider cone and nothing cut by distance
     if (gFishmodLodTest.active && gFishmodLodTest.wide) {
@@ -2604,8 +2604,7 @@ static void Scatter_Build(PlayState* play, Vec3f* eyeP, f32 lookX, f32 lookY, f3
     for (kind = 0; kind < FISHMOD_PROP_KIND_MAX; kind++) {
         FishmodPropKindInfo* info = &sKinds[kind];
         KindScan* ks = &sKindScan[kind];
-        f32 maxUnder = (sTunedCut[kind] > 0.0f) ? sTunedCut[kind] : info->drawDistUnder;
-        f32 maxDist = info->drawDist + (maxUnder - info->drawDist) * hz;
+        f32 maxDist = info->drawDist + (info->drawDistUnder - info->drawDist) * hz;
 
 #if FISHMOD_DEBUG
         if (gFishmodLodTest.active && !gFishmodLodTest.asGame) {
@@ -2629,10 +2628,8 @@ static void Scatter_Build(PlayState* play, Vec3f* eyeP, f32 lookX, f32 lookY, f3
         // under-water scale are powers of two)
         ks->extentK = info->extent * (1.0f / 64.0f);
         ks->heightK = info->height * (1.0f / 64.0f);
-        ks->impK = (sTunedImp[kind] > 0.0f) ? sTunedImp[kind] * (1.0f / 64.0f)
-                                            : info->impDist * ((1.0f / 64.0f) * sLodScale);
-        ks->halfK = (sTunedHalf[kind] > 0.0f) ? sTunedHalf[kind] * (1.0f / 64.0f)
-                                              : info->halfDist * ((1.0f / 64.0f) * sLodScale);
+        ks->impK = info->impDist * ((1.0f / 64.0f) * sLodScale);
+        ks->halfK = info->halfDist * ((1.0f / 64.0f) * sLodScale);
         ks->flags = ((info->floating || info->plant) ? KS_SKIP_DRY : 0) | ((info->modelImp != NULL) ? KS_HAS_CARD : 0) |
                     (info->card ? KS_CARD : 0) | (info->xlu ? KS_XLU : 0) | (info->faceCam ? KS_FACE_CAM : 0) |
                     ((info->sway != 0) ? KS_SWAY : 0) | (SCATTER_IS_ROCK(kind) ? KS_ROCK : 0) |
@@ -2678,7 +2675,7 @@ static void Scatter_Build(PlayState* play, Vec3f* eyeP, f32 lookX, f32 lookY, f3
                 curKind = prop->kind;
                 ks = &sKindScan[curKind];
                 maxSq = ks->maxSq;
-                if ((chunkDistSq > ks->reachSq) || (dry && (ks->flags & KS_SKIP_DRY)) ||
+                if ((chunkDistSq > ks->reachSq) || ((dry == CHUNK_DRY) && (ks->flags & KS_SKIP_DRY)) ||
                     (useCard && (ks->flags & KS_HAS_CARD)) || (ks->flags & KS_SKIP)) {
                     if (row != NULL) {
                         i = row[curKind + 1];
@@ -2691,6 +2688,9 @@ static void Scatter_Build(PlayState* play, Vec3f* eyeP, f32 lookX, f32 lookY, f3
                 }
             }
             i++;
+            if (RARE(dry == CHUNK_DRY_PART) && (ks->flags & KS_SKIP_DRY) && Scatter_PropDry(prop)) {
+                continue;
+            }
             dx = prop->x - eye.x;
             dz = prop->z - eye.z;
             dSq = SQ(dx) + SQ(dz);
@@ -2862,21 +2862,7 @@ static void Scatter_Build(PlayState* play, Vec3f* eyeP, f32 lookX, f32 lookY, f3
             s16 yaw = (tier == TIER_IMP) ? sBillboardYaw : (s16)(prop->yaw << 8);
 
             if (RARE((ks->flags & KS_FACE_CAM) && (tier != TIER_IMP))) {
-                // one card that only turns as far as it must: kept within 45 degrees of facing the camera (by where
-                // the camera is, not where it looks), so it never shows edge-on and doesn't spin as the view pans
-                s16 own = yaw;
-                s16 delta = (s16)(Math_Atan2S(-(prop->z - eye.z), -(prop->x - eye.x)) - own);
-
-                if (delta > 0x4000) { // (the card is the same from either side)
-                    delta -= 0x8000;
-                } else if (delta < -0x4000) {
-                    delta += 0x8000;
-                }
-                if (delta > 0x2000) {
-                    yaw = own + (delta - 0x2000);
-                } else if (delta < -0x2000) {
-                    yaw = own + (delta + 0x2000);
-                }
+                yaw = Scatter_FaceCamYaw(prop, eye.x, eye.z);
             }
             if (!RARE((sPropMtx == NULL) || (tier == TIER_IMP) || (ks->flags & KS_FACE_CAM))) {
                 // (its own matrix, made once: it depends on the prop alone)
@@ -3224,6 +3210,13 @@ void EnFishmod_ScatterDraw(PlayState* play) {
         Fishmod_WaterFogSetup(play); // (this frame's, as the lake bed's bands had it; off outside the lake)
         Scatter_PropFogSetup();
         keepNow.fogKey = sPropFog.key;
+        keepNow.sceneFog = 0;
+        keepNow.sceneFogNear = 0;
+        if (sPropFog.key != 0) {
+            keepNow.sceneFog = ((u32)play->lightCtx.fogColor[0] << 16) | ((u32)play->lightCtx.fogColor[1] << 8) |
+                               play->lightCtx.fogColor[2];
+            keepNow.sceneFogNear = play->lightCtx.fogNear;
+        }
 #if FISHMOD_DEBUG
         keepNow.bench = (u32)gFishmodBench;
 #else
@@ -3234,7 +3227,8 @@ void EnFishmod_ScatterDraw(PlayState* play) {
                      (keep->light[0] == keepNow.light[0]) && (keep->light[1] == keepNow.light[1]) &&
                      (keep->light[2] == keepNow.light[2]) && (keep->oneCycle == keepNow.oneCycle) &&
                      (keep->numLights == keepNow.numLights) && (keep->bench == keepNow.bench) &&
-                     (keep->touchGen == keepNow.touchGen) && (keep->fogKey == keepNow.fogKey)
+                     (keep->touchGen == keepNow.touchGen) && (keep->fogKey == keepNow.fogKey) &&
+                     (keep->sceneFog == keepNow.sceneFog) && (keep->sceneFogNear == keepNow.sceneFogNear)
 #if FISHMOD_DEBUG
                      && !gFishmodLodTest.active
 #endif
@@ -3343,7 +3337,11 @@ void EnFishmod_ScatterDraw(PlayState* play) {
                     }
                     lastColor = color;
 #if ENABLE_F3DEX3
-                    if (oneCycle) {
+                    if (oneCycle && (kind == FISHMOD_PROP_LILY_PAD)) {
+                        // (vanilla's own material, under the scene's lights: those already give it the light, and the
+                        // first of them isn't the ambient one. Its tint alone, in the primitive colour it multiplies)
+                        gDPSetPrimColor(g++, 0, 0, t, t, t, 255);
+                    } else if (oneCycle) {
                         gSPLightColor(g++, LIGHT_1, (cr << 24) | (cg << 16) | (cb << 8));
                     } else
 #endif
