@@ -270,6 +270,12 @@ def gen_baits(data):
 
 
 def write(path, text):
+    """(a file that already says this is left alone: every build runs this, and the headers' time decides what
+    make compiles again)"""
+    if os.path.exists(path):
+        with open(path) as f:
+            if f.read() == text:
+                return
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:
         f.write(text)

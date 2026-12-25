@@ -53,8 +53,8 @@ things that don't need a full Blender pipeline.
 ## Checking
 
 `fishmod/tools/assets.py --check` reports problems and generated files that are out of date, without writing
-anything. Generated files are committed, so builds work without Pillow; `build.sh` skips the step (with a note) if
-Pillow isn't installed.
+anything. `build.sh` runs the tool on every build, and needs Python's Pillow, NumPy and SciPy for it and for the other
+generators (`requirements.txt`).
 
 ## Current assets
 

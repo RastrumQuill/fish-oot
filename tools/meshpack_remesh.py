@@ -20,6 +20,7 @@ times the triangles. Here the bed is cut at every depth (the bands' tops, the st
 The runs (vertex loads and triangles between two state commands) are each done on their own, their state as it was.
 """
 import collections
+import sys
 
 BED_COS = 0.15       # a face facing up at least this much (its normal's height share) is the bed
 POS_TOL = 3.0        # units: how far the surface may move anywhere (the cut bed's corners as samples)
@@ -162,8 +163,50 @@ def remesh_run(tris, lit, water_y, depths, clip_poly, origin):
         canon[pos] = nv
     bed = [tuple(canon[(v[0], v[1], v[2])] for v in p) for p in bed]
     ncut = len(bed)
-    bed = _decimate(bed, lit, water_y, depths)
+    bed = _in_range(_decimate(bed, lit, water_y, depths), origin)
     return keep + other + bed, ncut, len(bed)
+
+
+def _in_range(bed, origin):
+    """the bed's triangles with texture coordinates a vertex can hold (s16): far from the run's middle the projected
+    ones can pass that, and a triangle with only some of its corners past it would draw the texture squeezed. Each
+    separate patch (triangles joined by a vertex) that does moves by whole repeats of the texture, which draws the
+    same: by 65536 where that's enough (what the 16 bits would wrap by), else by the 4096 of the projection"""
+    parent = {}
+
+    def find(v):
+        parent.setdefault(v, v)
+        while parent[v] != v:
+            parent[v] = parent[parent[v]]
+            v = parent[v]
+        return v
+
+    for t in bed:
+        for v in t[1:]:
+            parent[find(v)] = find(t[0])
+    patches = collections.defaultdict(list)
+    for v in list(parent):
+        patches[find(v)].append(v)
+    moved = {}
+    for vs in patches.values():
+        shift = [0, 0]
+        for k in range(2):
+            lo, hi = min(_i(v[3 + k]) for v in vs), max(_i(v[3 + k]) for v in vs)
+            if lo >= -32768 and hi <= 32767:
+                continue
+            for step in (65536, 4096):
+                shift[k] = -round((lo + hi) / 2 / step) * step
+                if lo + shift[k] >= -32768 and hi + shift[k] <= 32767:
+                    break
+            else:
+                sys.exit("meshpack: a patch of the remeshed bed has texture coordinates too far apart for a vertex "
+                         "(%d to %d)" % (lo, hi))
+        if shift != [0, 0]:
+            for v in vs:
+                nv = v[:3] + (str(_i(v[3]) + shift[0]), str(_i(v[4]) + shift[1])) + v[5:]
+                origin.setdefault(nv, origin.get(v))
+                moved[v] = nv
+    return [tuple(moved.get(v, v) for v in t) for t in bed]
 
 
 def _shade(v, lit):

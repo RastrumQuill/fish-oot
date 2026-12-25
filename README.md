@@ -70,7 +70,8 @@ fishmod/build.sh --testmode                           # -> fishmod/out/fish-oot-
 Builds are made for a profile (`fishmod/data/profiles.json`): `hw` for the console and accurate emulators such as
 ares (F3DEX3, tuned to the RDP's limits), `emu` (the default) for HLE emulators such as Project64.
 
-`fishmod/build.sh` needs [Flips](https://github.com/Alcaro/Flips) on `PATH` (or `FLIPS=/path/to/flips`).
+`fishmod/build.sh` makes its patches with its own tool (`fishmod/tools/bps.py`), or with
+[Flips](https://github.com/Alcaro/Flips) if told where it is (`FLIPS=/path/to/flips`).
 To check the toolchain on an unmodified tree, `make VERSION=ntsc-1.2 REGION=US rom compress` should end with
 `oot-ntsc-1.2-compressed.z64: OK`.
 

@@ -200,7 +200,8 @@ def gen_ci8(data):
     out = ["// Palette (CI8) textures and a palette per species", ""]
     tex_rows = []
     pal_names = []
-    for sp in data["species"]:
+    # (in save-id order, as gen_species.py's species table: the game looks both up by the same number)
+    for sp in sorted(data["species"], key=lambda s: s["saveId"]):
         if sp.get("status") != "in-game":
             # not spawned anywhere yet: no textures (the draw code never sees these species)
             tex_rows.append((sp["id"], ["NULL"] * len(ROLES)))

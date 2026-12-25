@@ -539,6 +539,14 @@ else
   CC_CHECK = @:
 endif
 
+# For the rules that compile to a .tmp and link that into the object: with GCC and clang the compile itself writes the
+# header dependencies (-MD), and must name the object in them, not the .tmp nothing asks for (IDO: CC_CHECK writes them)
+ifeq ($(COMPILER),gcc)
+  DEP_TARGET = -MT $@
+else
+  DEP_TARGET :=
+endif
+
 OBJDUMP_FLAGS := -d -r -z -Mreg-names=32
 
 #### Files ####
@@ -720,8 +728,11 @@ endif
 $(BUILD_DIR)/src/boot/viconfig.o: OPTFLAGS := -O2
 endif
 
+# (IDO's only: a file's own value beats the pattern's, so with GCC they'd miss the game's options, -fno-strict-aliasing)
+ifneq ($(GCC_CODE),1)
 $(BUILD_DIR)/src/code/jpegutils.o: OPTFLAGS := -O2
 $(BUILD_DIR)/src/code/jpegdecoder.o: OPTFLAGS := -O2
+endif
 
 $(BUILD_DIR)/src/code/fault_n64.o: CFLAGS += -trapuv
 $(BUILD_DIR)/src/code/fault_gc.o: CFLAGS += -trapuv
@@ -846,6 +857,8 @@ $(BUILD_DIR)/src/libultra/io/%.o: OPTFLAGS := -O1
 $(BUILD_DIR)/src/libultra/libc/%.o: OPTFLAGS := -O3
 $(BUILD_DIR)/src/libultra/os/%.o: OPTFLAGS := -O1
 
+# (IDO's only, as jpegutils' above: with libultra on GCC or clang these files take its options, as the rest do)
+ifeq ($(and $(filter 1,$(GCC_CODE)),$(filter 1,$(GCC_LIBULTRA) $(CLANG_GAME))),)
 $(BUILD_DIR)/src/libultra/io/aisetfreq.o: OPTFLAGS := -O2
 $(BUILD_DIR)/src/libultra/io/cartrominit.o: OPTFLAGS := -O2
 $(BUILD_DIR)/src/libultra/io/contpfs.o: OPTFLAGS := -O2
@@ -871,6 +884,7 @@ $(BUILD_DIR)/src/libultra/io/sprawdma.o: OPTFLAGS := -O2
 $(BUILD_DIR)/src/libultra/io/vimgr.o: OPTFLAGS := -O2
 $(BUILD_DIR)/src/libultra/io/visetspecial.o: OPTFLAGS := -O2
 $(BUILD_DIR)/src/libultra/io/viswapcontext.o: OPTFLAGS := -O2
+endif
 
 $(BUILD_DIR)/src/libultra/gu/lookat.o: CFLAGS += -DNO_SQRTF_INTRINSIC
 $(BUILD_DIR)/src/libultra/gu/lookathil.o: CFLAGS += -DNO_SQRTF_INTRINSIC
@@ -981,6 +995,7 @@ GCC_PLAIN_CFLAGS = $(CPP_DEFINES) -DCOMPILER_GCC $(GBI_DEFINES) -G 0 -nostdinc -
 ifeq ($(GCC_AUDIO),1)
 $(BUILD_DIR)/src/audio/%.o: CC := tools/fishmod_gcc_cc.sh
 $(BUILD_DIR)/src/audio/%.o: CC_CHECK := @:
+$(BUILD_DIR)/src/audio/%.o: DEP_TARGET = -MT $@
 $(BUILD_DIR)/src/audio/%.o: PREPROCESS :=
 $(BUILD_DIR)/src/audio/%.o: CFLAGS = $(GCC_PLAIN_CFLAGS)
 $(BUILD_DIR)/src/audio/%.o: MIPS_VERSION := -mips3
@@ -1056,6 +1071,7 @@ endif
 ifeq ($(CLANG_AUDIO),1)
 $(BUILD_DIR)/src/audio/%.o: CC := tools/fishmod_clang_cc.sh
 $(BUILD_DIR)/src/audio/%.o: CC_CHECK := @:
+$(BUILD_DIR)/src/audio/%.o: DEP_TARGET = -MT $@
 $(BUILD_DIR)/src/audio/%.o: PREPROCESS :=
 $(BUILD_DIR)/src/audio/%.o: CFLAGS = $(CPP_DEFINES) -DCOMPILER_GCC $(GBI_DEFINES) -G 0 -nostdinc -MD -MP $(INC) \
   -march=vr4300 -mabi=32 -mno-abicalls -fno-PIC -fno-common -ffreestanding -funsigned-char -fbuiltin \
@@ -1077,6 +1093,7 @@ $(SEGMENTS_DIR)/%.reloc.o: POSTPROCESS_OBJ := $(PYTHON) tools/reloc_elf_pairing.
 # IDO options (-signed: the wrapper maps it) still apply
 $(BUILD_DIR)/src/audio/%.o: CC := tools/fishmod_clang_cc.sh
 $(BUILD_DIR)/src/audio/%.o: CC_CHECK := @:
+$(BUILD_DIR)/src/audio/%.o: DEP_TARGET = -MT $@
 $(BUILD_DIR)/src/audio/%.o: PREPROCESS :=
 $(BUILD_DIR)/src/audio/%.o: CFLAGS = $(CPP_DEFINES) -DCOMPILER_GCC $(GBI_DEFINES) -G 0 -nostdinc -MD -MP $(INC) \
   -march=vr4300 -mabi=32 -mno-abicalls -fno-PIC -fno-common -ffreestanding -funsigned-char -fbuiltin \
@@ -1216,13 +1233,13 @@ $(O_FILES): | asset_files
 $(BUILD_DIR)/spec: $(SPEC) $(SPEC_INCLUDES)
 	$(CPP) $(CPPFLAGS) -MD -MP -MF $@.d -MT $@ -I. $< | $(BUILD_DIR_REPLACE) > $@
 
-$(LDSCRIPT): $(BUILD_DIR)/spec
+$(LDSCRIPT): $(BUILD_DIR)/spec $(MKLDSCRIPT)
 	$(MKLDSCRIPT) $< $@ $(BUILD_DIR)/src/makerom $(SEGMENTS_DIR)
 
 # Generates a makefile containing rules for building .plf files
 # from overlay .o files for every overlay defined in the spec.
 # (and the audio driver's function order, which mkspecrules reads: fishmod/data/audio_text_order.txt)
-$(SEGMENTS_DIR)/Makefile: $(BUILD_DIR)/spec fishmod/data/audio_text_order.txt fishmod/data/audio_pin.txt fishmod/data/sched_text_slots.txt
+$(SEGMENTS_DIR)/Makefile: $(BUILD_DIR)/spec fishmod/data/audio_text_order.txt fishmod/data/audio_pin.txt fishmod/data/sched_text_slots.txt $(MKSPECRULES)
 	$(MKSPECRULES) $< $(SEGMENTS_DIR) $@
 
 # Generates relocations for each overlay after partial linking so that the final
@@ -1334,7 +1351,7 @@ $(BUILD_DIR)/src/code/z_message_z_game_over.o: $(BUILD_DIR)/src/code/z_message.o
 
 DEP_FILES += $(BUILD_DIR)/src/code/z_message.d $(BUILD_DIR)/src/code/z_game_over.d
 
-$(BUILD_DIR)/dmadata_table_spec.h $(BUILD_DIR)/compress_ranges.txt: $(BUILD_DIR)/spec
+$(BUILD_DIR)/dmadata_table_spec.h $(BUILD_DIR)/compress_ranges.txt: $(BUILD_DIR)/spec $(MKDMADATA)
 	$(MKDMADATA) $< $(BUILD_DIR)/dmadata_table_spec.h $(BUILD_DIR)/compress_ranges.txt
 
 # Dependencies for files that may include the dmadata header automatically generated from the spec file
@@ -1387,7 +1404,7 @@ $(BUILD_DIR)/src/%.o: src/%.c
 
 $(BUILD_DIR)/src/audio/game/session_init.o: src/audio/game/session_init.c $(BUILD_DIR)/assets/audio/soundfont_sizes.h $(BUILD_DIR)/assets/audio/sequence_sizes.h
 	$(CC_CHECK) $< -o $@
-	$(CC) -c $(CFLAGS) $(MIPS_VERSION) $(OPTFLAGS) -o $(@:.o=.tmp) $<
+	$(CC) -c $(CFLAGS) $(MIPS_VERSION) $(OPTFLAGS) $(DEP_TARGET) -o $(@:.o=.tmp) $<
 	$(LD) -r -T linker_scripts/data_with_rodata.ld -o $@ $(@:.o=.tmp)
 	$(PYTHON) tools/patch_data_with_rodata_mdebug.py $@
 	$(OBJDUMP_CMD)
@@ -1551,7 +1568,7 @@ $(BUILD_DIR)/src/audio/tables/sequence_table.o: CFLAGS += -I include/tables
 
 $(BUILD_DIR)/src/audio/tables/%.o: src/audio/tables/%.c
 	$(CC_CHECK) $< -o $@
-	$(CC) -c $(CFLAGS) $(MIPS_VERSION) $(OPTFLAGS) -o $(@:.o=.tmp) $<
+	$(CC) -c $(CFLAGS) $(MIPS_VERSION) $(OPTFLAGS) $(DEP_TARGET) -o $(@:.o=.tmp) $<
 	$(LD) -r -T linker_scripts/data_with_rodata.ld $(@:.o=.tmp) -o $@
 	$(PYTHON) tools/patch_data_with_rodata_mdebug.py $@
 	@$(RM) $(@:.o=.tmp)

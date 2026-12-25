@@ -142,6 +142,20 @@ if [ -z "$baserom" ]; then
     exit 1
 fi
 
+# the passes over the assets and the generators need these (make setup puts them in .venv: used if the system's python3
+# hasn't them)
+PY_NEEDS="import numpy, PIL, scipy"
+if ! python3 -c "$PY_NEEDS" 2>/dev/null; then
+    if .venv/bin/python3 -c "$PY_NEEDS" 2>/dev/null; then
+        export PATH="$ROOT/.venv/bin:$PATH"
+    else
+        echo "error: the build's tools need Python's NumPy, Pillow and SciPy. Install them for python3" >&2
+        echo "       (python3 -m pip install numpy Pillow scipy), or in the build's own environment" >&2
+        echo "       (.venv/bin/python3 -m pip install -r requirements.txt)" >&2
+        exit 1
+    fi
+fi
+
 mkdir -p "$OUT_DIR"
 
 # the profile: its C header (rewritten only when it changes), and the settings it brings
@@ -170,11 +184,16 @@ fi
 # (a clang build also rebuilds when its compiler options change: the wrapper's and the profile's contents count)
 CLANG_SUM=""; [ "$CLANG" = 1 ] && CLANG_SUM="$(md5sum < tools/fishmod_clang_cc.sh | cut -c1-8)"
 [ "$PGO" = 1 ] && CLANG_SUM="$CLANG_SUM-$(md5sum < "$PGO_PROFILE" | cut -c1-8)"
+# (the extracted assets and text themselves, by their contents: every pass's tree has a copy of both, so every pass's
+# stamp has them, and extracting again counts)
+EX_SUM="$(find "extracted/$VERSION/assets" "extracted/$VERSION/text" -type f -print0 | LC_ALL=C sort -z | xargs -0 md5sum | md5sum | cut -c1-8)"
 TEXPACK_ARGS=()
 if [ "$TEXPACK" = 1 ]; then
     TP_SRC="extracted/$VERSION"
     TP_OUT="extracted/$VERSION-texpack"
-    TP_SUM="$(md5sum < tools/texpack.py | cut -c1-8)"
+    # (what the game's code does with the textures and lists too, as the pass sees it: it leaves those the code uses by
+    # name as they were)
+    TP_SUM="$({ cat tools/texpack.py; env | grep '^TEXPACK_' | sort || true; echo "$EX_SUM"; python3 tools/texpack.py --inputs "$TP_SRC"; } | md5sum | cut -c1-8)"
     if [ "$(cat "$TP_OUT/.texpack" 2>/dev/null)" != "$TP_SUM" ]; then
         python3 tools/texpack.py "$TP_SRC" "$TP_OUT"
         echo "$TP_SUM" > "$TP_OUT/.texpack"
@@ -185,7 +204,7 @@ if [ "$COLPACK" = 1 ]; then
     CP_SRC="extracted/$VERSION"
     [ "$TEXPACK" = 1 ] && CP_SRC="$TP_OUT"
     CP_OUT="$CP_SRC-colpack"
-    CP_SUM="$({ cat tools/colpack.py; cat "$CP_SRC/.texpack" 2>/dev/null || true; } | md5sum | cut -c1-8)"
+    CP_SUM="$({ cat tools/colpack.py; echo "$EX_SUM"; cat "$CP_SRC/.texpack" 2>/dev/null || true; } | md5sum | cut -c1-8)"
     if [ "$(cat "$CP_OUT/.colpack" 2>/dev/null)" != "$CP_SUM" ]; then
         python3 tools/colpack.py "$CP_SRC" "$CP_OUT"
         echo "$CP_SUM" > "$CP_OUT/.colpack"
@@ -197,7 +216,7 @@ if [ "$SEAMS" = 1 ]; then
     [ "$TEXPACK" = 1 ] && SP_SRC="$TP_OUT"
     [ "$COLPACK" = 1 ] && SP_SRC="$CP_OUT"
     SP_OUT="$SP_SRC-seams"
-    SP_SUM="$({ cat tools/seampass.py tools/meshpack.py tools/strippass.py; echo "${SEAMPASS_NO_DECAL_GUARD:-}${SEAMPASS_NO_WELD:-}${SEAMPASS_NO_SPLIT:-}${SEAMPASS_SPLIT_ONLY:-}${SEAMPASS_MAX_EDGE:-}${SEAMPASS_SPLIT_SMALL:-}${SEAMPASS_SHADE_TOL:-}"; cat "$SP_SRC/.texpack" "$SP_SRC/.colpack" 2>/dev/null || true; } | md5sum | cut -c1-8)"
+    SP_SUM="$({ cat tools/seampass.py tools/meshpack.py tools/strippass.py; echo "$EX_SUM"; echo "${SEAMPASS_NO_DECAL_GUARD:-}${SEAMPASS_NO_WELD:-}${SEAMPASS_NO_SPLIT:-}${SEAMPASS_SPLIT_ONLY:-}${SEAMPASS_MAX_EDGE:-}${SEAMPASS_SPLIT_SMALL:-}${SEAMPASS_SHADE_TOL:-}"; cat "$SP_SRC/.texpack" "$SP_SRC/.colpack" 2>/dev/null || true; } | md5sum | cut -c1-8)"
     if [ "$(cat "$SP_OUT/.seams" 2>/dev/null)" != "$SP_SUM" ]; then
         python3 tools/seampass.py "$SP_SRC" "$SP_OUT"
         echo "$SP_SUM" > "$SP_OUT/.seams"
@@ -210,7 +229,7 @@ if [ "$MESHPACK" = 1 ]; then
     [ "$COLPACK" = 1 ] && MP_SRC="$CP_OUT"
     [ "$SEAMS" = 1 ] && MP_SRC="$SP_OUT"
     MP_OUT="$MP_SRC-meshpack"
-    MP_SUM="$({ cat tools/meshpack.py tools/meshpack_remesh.py tools/meshpack_merge.py; env | grep '^MESHPACK_' | sort || true; cat "$MP_SRC/.texpack" "$MP_SRC/.colpack" "$MP_SRC/.seams" 2>/dev/null || true; } | md5sum | cut -c1-8)"
+    MP_SUM="$({ cat tools/meshpack.py tools/meshpack_remesh.py tools/meshpack_merge.py; echo "$EX_SUM"; env | grep '^MESHPACK_' | sort || true; cat "$MP_SRC/.texpack" "$MP_SRC/.colpack" "$MP_SRC/.seams" 2>/dev/null || true; } | md5sum | cut -c1-8)"
     if [ "$(cat "$MP_OUT/.meshpack" 2>/dev/null)" != "$MP_SUM" ]; then
         python3 tools/meshpack.py "$MP_SRC" "$MP_OUT" --report
         echo "$MP_SUM" > "$MP_OUT/.meshpack"
@@ -227,15 +246,28 @@ if [ "$STRIPS" = 1 ]; then
     [ "$MESHPACK" = 1 ] && ST_SRC="$MP_OUT"
     ST_OUT="$ST_SRC-strips"
     # (the game's drawing code too: how a list is drawn, and under which render mode, decides whether its triangles may
-    # change order; any line of it changing runs the pass again)
-    ST_SUM="$({ cat tools/strippass.py tools/meshpack.py; grep -rhE '_DISP|RenderMode|OtherMode|SetupDL|DrawDList' src --include='*.c' | LC_ALL=C sort; env | grep '^STRIPPASS_' | sort || true; echo "${STRIPPASS_TURN_ALL:-}${STRIPPASS_SHADE_TOL:-}${STRIPPASS_SMALL_EDGE:-}"; cat "$ST_SRC"/.texpack "$ST_SRC"/.colpack "$ST_SRC"/.seams "$ST_SRC"/.meshpack 2>/dev/null || true; } | md5sum | cut -c1-8)"
+    # change order; any line of it changing runs the pass again. So do the lists' names, the models' scales and the two
+    # headers it reads)
+    ST_SUM="$({ cat tools/strippass.py tools/meshpack.py include/tables/scene_table.h include/ultra64/gbi.f3dex3.h; echo "$EX_SUM"; grep -rhE '_DISP|RenderMode|OtherMode|SetupDL|DrawDList|DL\b|_DL_[0-9A-F]|Actor_SetScale|ICHAIN_VEC3F_DIV1000\(scale' src --include='*.c' --exclude-dir=fishmod_data | LC_ALL=C sort; env | grep '^STRIPPASS_' | sort || true; echo "${STRIPPASS_TURN_ALL:-}${STRIPPASS_SHADE_TOL:-}${STRIPPASS_SMALL_EDGE:-}"; cat "$ST_SRC"/.texpack "$ST_SRC"/.colpack "$ST_SRC"/.seams "$ST_SRC"/.meshpack 2>/dev/null || true; } | md5sum | cut -c1-8)"
     if [ "$(cat "$ST_OUT/.strips" 2>/dev/null)" != "$ST_SUM" ]; then
         python3 tools/strippass.py "$ST_SRC" "$ST_OUT"
         echo "$ST_SUM" > "$ST_OUT/.strips"
     fi
     TEXPACK_ARGS=(EXTRACTED_DIR="$ST_OUT")
 fi
-MODE="cc=${FISHMOD_GCC:-} gccrest=${GCC_REST:-0} modopt=$MODOPT notimers=$NOTIMERS texpack=$TEXPACK${TP_SUM:+-$TP_SUM} colpack=$COLPACK${CP_SUM:+-$CP_SUM} meshpack=$MESHPACK${MP_SUM:+-$MP_SUM} seams=$SEAMS${SP_SUM:+-$SP_SUM} strips=$STRIPS${ST_SUM:+-$ST_SUM} modstrips=$FISHMOD_STRIPS debug=$DEBUG f3dex3=$F3DEX3 occ=$F3DEX3_OCC prof=${F3DEX3_PROF:-} testmode=$TESTMODE teststart=$TEST_START expak=$EXPAK underwater=$UNDERWATER profile=$PROFILE gcc=$GCC clang=$CLANG$CLANG_SUM game=$CLANG_GAME audio=$CLANG_AUDIO$([ "$CLANG_AUDIO" = 1 ] && md5sum < tools/fishmod_clang_cc.sh | cut -c1-8) gccaudio=$GCC_AUDIO gccultra=$GCC_LIBULTRA$(md5sum < tools/fishmod_gcc_cc.sh | cut -c1-8) opt=$CLANG_OPT ${CLANG_EXTRA:-}"
+# (the variables given as extra make arguments, not make's own options like -j; and the compiler options the Makefile
+# takes from the environment as well)
+MAKE_VARS=""
+for v in GCC_EXTRA_OPT GCC_AUDIO_OPT GCC_LIBULTRA_OPT GCC_LIBULTRA_KEEP GCC_REST_SKIP; do
+    if [ -n "${!v:-}" ]; then MAKE_VARS="$MAKE_VARS $v=${!v}"; fi
+done
+for a in ${MAKE_ARGS[@]+"${MAKE_ARGS[@]}"}; do
+    case "$a" in
+        -*) ;;
+        *=*) MAKE_VARS="$MAKE_VARS $a" ;;
+    esac
+done
+MODE="makefile=$(md5sum < Makefile | cut -c1-8) args=$MAKE_VARS cc=${FISHMOD_GCC:-} gccrest=${GCC_REST:-0} modopt=$MODOPT notimers=$NOTIMERS texpack=$TEXPACK${TP_SUM:+-$TP_SUM} colpack=$COLPACK${CP_SUM:+-$CP_SUM} meshpack=$MESHPACK${MP_SUM:+-$MP_SUM} seams=$SEAMS${SP_SUM:+-$SP_SUM} strips=$STRIPS${ST_SUM:+-$ST_SUM} modstrips=$FISHMOD_STRIPS debug=$DEBUG f3dex3=$F3DEX3 occ=$F3DEX3_OCC prof=${F3DEX3_PROF:-} testmode=$TESTMODE teststart=$TEST_START expak=$EXPAK underwater=$UNDERWATER profile=$PROFILE gcc=$GCC clang=$CLANG$CLANG_SUM game=$CLANG_GAME audio=$CLANG_AUDIO$([ "$CLANG_AUDIO" = 1 ] && md5sum < tools/fishmod_clang_cc.sh | cut -c1-8) gccaudio=$GCC_AUDIO gccultra=$GCC_LIBULTRA$(md5sum < tools/fishmod_gcc_cc.sh | cut -c1-8) opt=$CLANG_OPT ${CLANG_EXTRA:-}"
 if [ ! -f "$STAMP" ] || [ "$(cat "$STAMP")" != "$MODE" ]; then
     make VERSION=$VERSION clean
 fi
@@ -248,12 +280,11 @@ if [ -n "$SCRIPT" ]; then
     touch "fishmod/scripts/$SCRIPT.inc.c"
 fi
 
-# new art (fishmod/assets/assets.json) into C; the generated files are committed, so this is optional
-if python3 -c "import PIL" 2>/dev/null; then
-    python3 fishmod/tools/assets.py
-else
-    echo "note: Pillow isn't installed, so fishmod/assets isn't regenerated (the committed C is used)"
-fi
+# new art (fishmod/assets/assets.json) into C
+python3 fishmod/tools/assets.py
+
+# the species' stats, spawns and numbers, from fishmod/data/species.json (committed; written only when they change)
+python3 fishmod/tools/gen_species.py > /dev/null
 
 # art made from the game's own (generated, not committed): the species' textures, the bait bottles' icons
 python3 -W ignore::DeprecationWarning fishmod/tools/gen_textures.py > /dev/null
@@ -292,7 +323,9 @@ elif [ "$CLANG" = 1 ]; then
     echo "error: --clang goes with the GCC build (not --ido)" >&2
     exit 1
 fi
-make VERSION=$VERSION REGION=$REGION NON_MATCHING=1 ${GCC_ARGS[@]+"${GCC_ARGS[@]}"} ${TEXPACK_ARGS[@]+"${TEXPACK_ARGS[@]}"} FISHMOD_DEBUG=$DEBUG FISHMOD_EXPAK=$EXPAK FISHMOD_UNDERWATER=$UNDERWATER FISHMOD_MESHPACK=$MESHPACK FISHMOD_SCRIPT="$SCRIPT" FISHMOD_NOTIMERS=$NOTIMERS FISHMOD_MOD_OPT=$MODOPT F3DEX3=$F3DEX3 F3DEX3_OCC=$F3DEX3_OCC F3DEX3_PROF=${F3DEX3_PROF:-} FISHMOD_TESTMODE=$TESTMODE FISHMOD_TEST_START=$TEST_START \
+# the tools that read the spec, if their sources changed since they were built
+make -C tools mkspecrules mkldscript mkdmadata > /dev/null
+make VERSION=$VERSION REGION=$REGION NON_MATCHING=1 FLIPS="$FLIPS" ${GCC_ARGS[@]+"${GCC_ARGS[@]}"} ${TEXPACK_ARGS[@]+"${TEXPACK_ARGS[@]}"} FISHMOD_DEBUG=$DEBUG FISHMOD_EXPAK=$EXPAK FISHMOD_UNDERWATER=$UNDERWATER FISHMOD_MESHPACK=$MESHPACK FISHMOD_SCRIPT="$SCRIPT" FISHMOD_NOTIMERS=$NOTIMERS FISHMOD_MOD_OPT=$MODOPT F3DEX3=$F3DEX3 F3DEX3_OCC=$F3DEX3_OCC F3DEX3_PROF=${F3DEX3_PROF:-} FISHMOD_TESTMODE=$TESTMODE FISHMOD_TEST_START=$TEST_START \
     compress -j"$(nproc)" ${MAKE_ARGS[@]+"${MAKE_ARGS[@]}"}
 
 mkdir -p "build/$VERSION"
@@ -325,7 +358,9 @@ elif [ "$GCC" != "O2" ]; then
     SUFFIX="$SUFFIX-gcc$GCC"
 fi
 if [ "$CLANG" = 1 ]; then
-    SUFFIX="$SUFFIX-clang$([ "$CLANG_GAME" = 1 ] && echo game)$CLANG_OPT"
+    SUFFIX="$SUFFIX-clang"
+    if [ "$CLANG_GAME" = 1 ]; then SUFFIX="${SUFFIX}game"; fi
+    SUFFIX="$SUFFIX$CLANG_OPT"
 fi
 if [ "$NOTIMERS" = 1 ]; then
     SUFFIX="$SUFFIX-notimers"

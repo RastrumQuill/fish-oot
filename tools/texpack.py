@@ -43,8 +43,11 @@ The original tree isn't touched: the output is a copy (hard links for every file
 build then reads (EXTRACTED_DIR).
 
 Usage: tools/texpack.py SRC_TREE OUT_TREE [--only SUBDIR] [--report]
+       tools/texpack.py --inputs SRC_TREE   (a checksum of what the pass takes from the repository's code, for build.sh:
+                                            it changes when the pass would have to run again, not at every edit)
 """
 import collections
+import hashlib
 import os
 import re
 import shutil
@@ -65,6 +68,7 @@ TEXDEF = re.compile(r"u64 (\w+)\[TEX_LEN\(u64, \1_WIDTH, \1_HEIGHT, (\d+)\)\] = 
                     r"(rgba16|ia16|ia8|ia4|i8|i4)\.inc\.c\"\n\};")
 DLDEF = re.compile(r"Gfx (\w+)\[(\d+)\] = \{\n#include \"([^\"]+\.inc\.c)\"\n\};")
 WORD = re.compile(r"\b\w+\b")
+LOADED = re.compile(r"\bgsDPLoad(?:Texture|Multi)Block(?:_4b)?\(\s*(\w+)")
 PALETTE_COST = 64  # bytes: the palette load's commands (texture image, tiles, the load, the lookup mode on and off)
 BITS = {"rgba16": 16, "ia16": 16, "ia8": 8, "ia4": 4, "i8": 8, "i4": 4, "ci8": 8, "ci4": 4}
 FMT = {"rgba16": ("G_IM_FMT_RGBA", "G_IM_SIZ_16b"), "ia16": ("G_IM_FMT_IA", "G_IM_SIZ_16b"),
@@ -285,8 +289,53 @@ def unfold(t, w0, h0, ms, mt):
     return t[tt][:, s]
 
 
+def repo_uses():
+    """how many times each word is in the repository's own code and assets"""
+    uses = collections.Counter()
+    for extra in ("src", "include", "assets", "fishmod"):
+        for root, _, files in os.walk(extra):
+            for f in files:
+                if f.endswith((".c", ".h")):
+                    uses.update(WORD.findall(open(os.path.join(root, f), errors="replace").read()))
+    return uses
+
+
+def mid_entries():
+    """the names of the arrays the game's code takes the address of part-way (&list[n])"""
+    names = set()
+    for root, _, files in os.walk("src"):
+        for f in files:
+            if f.endswith(".c"):
+                for m in re.finditer(r"&\s*(\w+)\s*\[\s*(\w+)\s*\]", open(os.path.join(root, f), errors="replace").read()):
+                    if m.group(2) not in ("0", "0x0"):
+                        names.add(m.group(1))
+    return names
+
+
+def inputs_sum(src):
+    """a checksum of what the pass's choices take from the repository's code: how often it names each extracted
+    texture a display list loads, and which extracted lists it enters part-way"""
+    texs, loaded, dls = set(), set(), set()
+    for root, _, files in os.walk(os.path.join(src, "assets")):
+        for f in files:
+            if not f.endswith(".c") or f.endswith("Vtx.inc.c"):
+                continue
+            t = open(os.path.join(root, f), errors="replace").read()
+            if f.endswith(".inc.c"):
+                loaded.update(LOADED.findall(t))
+            else:
+                texs.update(m.group(1) for m in TEXDEF.finditer(t))
+                dls.update(m.group(1) for m in DLDEF.finditer(t))
+    uses = repo_uses()
+    lines = [f"{n} {uses[n]}" for n in sorted(texs & loaded) if uses[n]] + sorted(mid_entries() & dls)
+    return hashlib.md5("\n".join(lines).encode()).hexdigest()
+
+
 def main():
     args = sys.argv[1:]
+    if len(args) == 2 and args[0] == "--inputs":
+        print(inputs_sum(args[1]))
+        return
     report = "--report" in args
     only = None
     if "--only" in args:
@@ -308,11 +357,7 @@ def main():
     uses = collections.Counter()
     for t in texts.values():
         uses.update(WORD.findall(t))
-    for extra in ("src", "include", "assets", "fishmod"):  # the repository's own code and assets
-        for root, _, files in os.walk(extra):
-            for f in files:
-                if f.endswith((".c", ".h")):
-                    uses.update(WORD.findall(open(os.path.join(root, f), errors="replace").read()))
+    uses.update(repo_uses())
     texdefs = {}  # name -> (defining .c, include stem, format)
     dldefs = {}   # include path of a list body -> (list name, defining .c)
     for p, t in texts.items():
@@ -339,6 +384,14 @@ def main():
     for ld in loads:
         by_tex[ld.tex].append(ld)
 
+    # lists the game's code enters part-way (&list[n], a count of Gfx words from its start): a command put in or taken
+    # out ahead of that point would move it (Ganon's Castle's rubble was drawn from its 28th word: seven words were
+    # added before it, and the collapse drew from the middle of a load). Such a list stays as the game shipped it, and
+    # so does every texture it loads.
+    mid_entry = mid_entries()
+    kept_lists = {inc for inc in lists if dldefs[inc][0] in mid_entry}
+    kept_texs = {ld.tex for ld in loads if ld.dl in kept_lists}
+
     # --- what each texture can become ---
     # a texture can change when every use of its name is its definition, its data's #include, its extern and the
     # loads this pass reads (all in its own format), and its size is defined in its header beside the extern
@@ -346,7 +399,9 @@ def main():
     hdr = {}   # name -> header path
     for name, (cfile, stem, fmt) in texdefs.items():
         lds = by_tex.get(name)
-        if name in KEEP or not lds or not all(ld.ok and FMT[fmt] == (ld.fmt, ld.siz) for ld in lds):
+        if name in KEEP or name in kept_texs or not lds:
+            continue
+        if not all(ld.ok and FMT[fmt] == (ld.fmt, ld.siz) for ld in lds):
             continue
         if uses[name] != 3 + len(lds):
             continue
@@ -386,20 +441,9 @@ def main():
             out.append(cur)
         return out
 
-    # lists the game's code enters part-way (&list[n], a count of Gfx words from its start): a palette load put in
-    # ahead of that point would move it (Ganon's Castle's rubble, drawn from its 28th word: seven words were added
-    # before it, and the collapse drew from the middle of a load). Such a list stays as the game shipped it.
-    mid_entry = set()
-    for root, _, files in os.walk("src"):
-        for f in files:
-            if f.endswith(".c"):
-                for m in re.finditer(r"&\s*(\w+)\s*\[\s*(\w+)\s*\]", open(os.path.join(root, f), errors="replace").read()):
-                    if m.group(2) not in ("0", "0x0"):
-                        mid_entry.add(m.group(1))
-
     def list_ok(inc):
         cmds = lists[inc]
-        if os.path.basename(str(inc)).split(".")[0] in mid_entry:
+        if inc in kept_lists:
             return False
         first = next((k for k, (n, _) in enumerate(cmds) if n in LOAD), None)
         for k, (name, _) in enumerate(cmds):
@@ -663,6 +707,8 @@ def main():
     lists_changed = 0
     conv_ci = {t for t in plan if plan[t]["fmt"] in ("ci8", "ci4")}
     for inc, cmds in lists.items():
+        if inc in kept_lists:
+            continue
         conv_groups = []
         for g in groups(inc):
             texs = [Load(inc, k, *cmds[k]).tex for k in g]
