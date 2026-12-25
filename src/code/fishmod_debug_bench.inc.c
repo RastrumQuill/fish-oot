@@ -88,7 +88,7 @@ typedef struct BenchResults {
 #endif
 } BenchResults;
 
-static BenchResults sBench;
+static BenchResults sBench ALIGNED(16); // (the records that go to SRAM by DMA are aligned for it)
 #ifdef BENCH_CONDS
 static s32 sPbCond; // this lap's time of day and weather (the play bench)
 #endif
@@ -242,7 +242,7 @@ static void Bench_Breadcrumb(s32 stop, s32 mode, s32 block) {
         u8 block;
         u8 pad;
         u32 count; // breadcrumbs written so far
-    } sCrumb;
+    } sCrumb ALIGNED(16);
 
     sCrumb.magic = 0x46424352;
     sCrumb.laps = sBench.laps;
@@ -847,19 +847,10 @@ static void Fishmod_PlayBenchUpdate(PlayState* play) {
 
 /** The bench's controller: what Fishmod_PlayBenchUpdate decided last frame. */
 static s32 PlayBench_Input(Input* input) {
-    u16 buttonDiff;
-
     if (!sPbActive) {
         return false;
     }
-    input->prev = input->cur;
-    input->cur.button = sPbButton;
-    input->cur.stick_x = sPbStickX;
-    input->cur.stick_y = sPbStickY;
-    buttonDiff = input->prev.button ^ input->cur.button;
-    input->press.button = input->cur.button & buttonDiff;
-    input->rel.button = input->prev.button & buttonDiff;
-    PadUtils_UpdateRelXY(input);
+    Fishmod_InjectPad(input, sPbButton, sPbStickX, sPbStickY);
     input->press.stick_x = 0;
     input->press.stick_y = 0;
     return true;
@@ -925,7 +916,7 @@ typedef struct AreaResults {
     AreaCell cell[ARRAY_COUNT(sAreaSpots)][AREA_VARIANTS];
 } AreaResults;
 
-static AreaResults sArea;
+static AreaResults sArea ALIGNED(16);
 static u32* sAreaActorUsec; // [spot][variant][FISHMOD_ACTOR_IDS], microseconds
 static u8* sAreaActorMost;  // [spot][variant][FISHMOD_ACTOR_IDS]
 static s32 sAreaSpot;
@@ -1107,19 +1098,10 @@ static void Fishmod_AreaBenchUpdate(PlayState* play) {
 }
 
 static s32 AreaBench_Input(Input* input) {
-    u16 buttonDiff;
-
     if (!sAreaActive) {
         return false;
     }
-    input->prev = input->cur;
-    input->cur.button = sAreaButton;
-    input->cur.stick_x = sPbStickX;
-    input->cur.stick_y = sPbStickY;
-    buttonDiff = input->prev.button ^ input->cur.button;
-    input->press.button = input->cur.button & buttonDiff;
-    input->rel.button = input->prev.button & buttonDiff;
-    PadUtils_UpdateRelXY(input);
+    Fishmod_InjectPad(input, sAreaButton, sPbStickX, sPbStickY);
     input->press.stick_x = 0;
     input->press.stick_y = 0;
     return true;

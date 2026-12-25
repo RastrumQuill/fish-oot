@@ -6,6 +6,7 @@
  *  - Draws debug text lines that any code can set with Fishmod_DebugPrintf
  */
 
+#include "carthandle.h"
 #include "dma.h"
 #include "fishmod.h"
 #include "fishmod_feel.h"
@@ -242,6 +243,29 @@ static FishmodScript sScript = {
 
 #include "fishmod_debug_studio.inc.c" // the animation studio (FISHMOD_ANIM_STUDIO)
 
+/*
+ * The controller as the game reads it, for whatever plays in its place (the scripts, the angler, the benches, the input
+ * replay). The pad manager copies the real controller over the game's input every frame, its last frame's buttons too,
+ * so what was put in last frame is kept here: a button held over several frames is pressed on the first of them only,
+ * and let go once, as on a real controller. To press a button again, a script needs a frame without it in between.
+ */
+static OSContPad sPadPrev; // what the game read last frame
+static OSContPad sPadRead; // and this frame
+
+/** Puts a controller word in for this frame (press.stick is left to the caller). */
+static void Fishmod_InjectPad(Input* input, u16 button, s8 stickX, s8 stickY) {
+    u16 buttonDiff;
+
+    input->prev = sPadPrev;
+    input->cur.button = button;
+    input->cur.stick_x = stickX;
+    input->cur.stick_y = stickY;
+    buttonDiff = input->prev.button ^ input->cur.button;
+    input->press.button = input->cur.button & buttonDiff;
+    input->rel.button = input->prev.button & buttonDiff;
+    PadUtils_UpdateRelXY(input);
+    sPadRead = input->cur;
+}
 
 Vec3f gFishmodDebugFocus;
 FishmodLodTest gFishmodLodTest;
@@ -997,7 +1021,7 @@ static void Fishmod_DebugProfile(s32 record) {
         u32 frames;
         u32 usec[FISHMOD_PROF_MAX];  // microseconds over the run
         u32 calls[FISHMOD_PROF_MAX]; // timed blocks over the run
-    } sProf;
+    } sProf ALIGNED(16); // (these records go to SRAM by DMA, which needs an 8-byte aligned address)
     static OSTime sTotal[FISHMOD_PROF_MAX];
     s32 i;
 
@@ -1036,6 +1060,7 @@ static u32 sStressTag;
 #endif
 
 static void Fishmod_DebugTiming(void) {
+    static s32 sStatsFull; // a total has reached 32 bits (over an hour): the averages stay as they were then
     static u32 sSum[2 + FISHMOD_CPU_MAX + 1];
     static u32 sShown[2 + FISHMOD_CPU_MAX + 1];
     static s32 sCount;
@@ -1067,7 +1092,7 @@ static void Fishmod_DebugTiming(void) {
             u32 frames;
             u32 sum[2 + FISHMOD_CPU_MAX + 2]; // microseconds, summed over `frames`
             u32 max[2 + FISHMOD_CPU_MAX + 2]; // worst single frame
-        } sStats;
+        } sStats ALIGNED(16);
         u32 now[2 + FISHMOD_CPU_MAX + 2];
 
         now[0] = (u32)OS_CYCLES_TO_USEC(gRSPGfxTimeTotal);
@@ -1077,7 +1102,10 @@ static void Fishmod_DebugTiming(void) {
         }
         now[2 + FISHMOD_CPU_MAX] = (u32)OS_CYCLES_TO_USEC(gGraphUpdatePeriod);
         now[3 + FISHMOD_CPU_MAX] = (u32)OS_CYCLES_TO_USEC(gRSPAudioTimeTotal);
-        if (sStatsFrames++ >= FISHMOD_STATS_SKIP) {
+        for (i = 0; i < ARRAY_COUNT(now); i++) {
+            sStatsFull |= (now[i] > 0xFFFFFFFF - sStats.sum[i]);
+        }
+        if ((sStatsFrames++ >= FISHMOD_STATS_SKIP) && !sStatsFull) {
             sStats.magic = 0x464D5354;
             sStats.frames++;
             for (i = 0; i < ARRAY_COUNT(now); i++) {
@@ -1093,7 +1121,7 @@ static void Fishmod_DebugTiming(void) {
             }
         }
     }
-    Fishmod_DebugProfile(sStatsFrames > FISHMOD_STATS_SKIP);
+    Fishmod_DebugProfile((sStatsFrames > FISHMOD_STATS_SKIP) && !sStatsFull);
 #ifdef FISHMOD_BENCH_AREA
     AreaBench_Sample();
 #endif
@@ -1160,7 +1188,7 @@ typedef struct FishmodStateHashes {
 } FishmodStateHashes;
 
 static void StateHash_Update(PlayState* play) {
-    static FishmodStateHashes sHashes;
+    static FishmodStateHashes sHashes ALIGNED(16);
     static s32 sFrames;
     u32 h = 2166136261u;
     s32 cat;
@@ -1647,15 +1675,11 @@ void Fishmod_DebugPlayUpdate(PlayState* play) {
 void Fishmod_AutoplayInput(GameState* gameState, Input* inputs) {
     Input* input = &inputs[0];
     FishmodAutoplayStep* step;
-    u16 buttonDiff;
 
+    sPadPrev = sPadRead;
+    sPadRead = input->cur;
     if (sWalking) {
-        input->prev = input->cur;
-        input->cur.button = 0;
-        input->cur.stick_x = sWalkStickX;
-        input->cur.stick_y = sWalkStickY;
-        input->press.button = input->rel.button = 0;
-        PadUtils_UpdateRelXY(input);
+        Fishmod_InjectPad(input, 0, sWalkStickX, sWalkStickY);
         input->press.stick_x = input->press.stick_y = 0;
         return;
     }
@@ -1679,6 +1703,7 @@ void Fishmod_AutoplayInput(GameState* gameState, Input* inputs) {
         input->cur.stick_x = input->cur.stick_y = 0;
         input->rel.stick_x = input->rel.stick_y = 0;
         input->press.stick_x = input->press.stick_y = 0;
+        sPadRead = input->cur;
         return;
     }
 #endif
@@ -1706,11 +1731,8 @@ void Fishmod_AutoplayInput(GameState* gameState, Input* inputs) {
             sScriptStepIndex++;
             return;
         }
-        input->prev = input->cur;
-        input->cur.button = ((sScriptStepFrame++ % step->frames) == 0) ? step->button : 0;
-        buttonDiff = input->prev.button ^ input->cur.button;
-        input->press.button = input->cur.button & buttonDiff;
-        input->rel.button = input->prev.button & buttonDiff;
+        Fishmod_InjectPad(input, ((sScriptStepFrame++ % step->frames) == 0) ? step->button : 0, input->cur.stick_x,
+                          input->cur.stick_y);
         return;
     }
     if (sScript.flags & FISHMOD_SCRIPT_F_NORMAL_BOOT) {
@@ -1733,14 +1755,7 @@ void Fishmod_AutoplayInput(GameState* gameState, Input* inputs) {
                                                            : -1);
     }
 
-    input->prev = input->cur;
-    input->cur.button = step->button;
-    input->cur.stick_x = step->stickX;
-    input->cur.stick_y = step->stickY;
-    buttonDiff = input->prev.button ^ input->cur.button;
-    input->press.button = input->cur.button & buttonDiff;
-    input->rel.button = input->prev.button & buttonDiff;
-    PadUtils_UpdateRelXY(input);
+    Fishmod_InjectPad(input, step->button, step->stickX, step->stickY);
     input->press.stick_x = input->cur.stick_x - input->prev.stick_x;
     input->press.stick_y = input->cur.stick_y - input->prev.stick_y;
 
@@ -1815,7 +1830,7 @@ static void CodeGuard_Update(void) {
         u32 was;      // its checksum at the start
         u32 now;
         u32 words[CODEGUARD_BLOCK / 4];
-    } sRec;
+    } sRec ALIGNED(16);
     u32 start = (u32)_codeSegmentStart; // (its text comes first)
     s32 n;
 
@@ -1861,7 +1876,7 @@ static void CodeGuard_Update(void) {
             {
                 // and over USB (the morning runner's debug log): the block as it is now, so what wrote it can be told
                 // from its contents (samples, pixels, display list commands...)
-                static char sLine[40 + CODEGUARD_BLOCK * 9 / 4];
+                static char sLine[64 + CODEGUARD_BLOCK * 9 / 4];
                 char* o = sLine;
                 s32 k;
 
@@ -1889,7 +1904,7 @@ static void Watchdog_Entry(void* arg) {
         u32 sr;
         u32 bench[6]; // play bench: lap, leg, block, state, frame, play frames
         u32 stack[48];
-    } sRec;
+    } sRec ALIGNED(16);
     u32 last = 0;
     s32 still = 0;
     s32 done = false;
@@ -2054,7 +2069,7 @@ void Fishmod_DebugFault(OSThread* thread, const char* exp1, const char* exp2) {
         s16 drawId;    // the actor last given to Actor_Draw (-1: none): its id, params and where it was
         s16 drawParams;
         s32 drawPos[3];
-    } sRec;
+    } sRec ALIGNED(16);
     s32 i = 0;
 
     sRec.magic = 0x46464C54;
@@ -2201,7 +2216,7 @@ void Fishmod_DebugDrawText(GameState* gameState, Gfx** gfxP) {
  * running out has no check outside debug builds.
  */
 void Fishmod_DebugColNodes(s32 sceneId, s32 used, s32 max) {
-    static u32 sRec[4];
+    static u32 sRec[4] ALIGNED(16);
 
     sRec[0] = 0x464D434F;
     sRec[1] = sceneId;

@@ -52,7 +52,7 @@ typedef struct PlogLog {
     PlogMoment worst[PLOG_WORST];
 } PlogLog;
 
-static PlogLog sPlog;
+static PlogLog sPlog ALIGNED(16); // (goes to SRAM by DMA)
 static u32 sPlogSum[11]; // period, upd, draw, rsp, rdp, fishUpd, fishDraw, scatter, props (us/count) + max period
 static s32 sPlogFrames;
 static s32 sPlogSkip;

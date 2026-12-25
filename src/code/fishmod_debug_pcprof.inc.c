@@ -768,8 +768,12 @@ static void PcProf_Calibrate(void) {
 
 static void PcProf_Update(void) {
     static OSTime sLastSave;
+    static s32 sPcFailed; // no memory for the tables: not tried again
     OSTime now = osGetTime();
 
+    if (sPcFailed) {
+        return;
+    }
     if (sPcTable == NULL) {
         s32 hash = PCPROF_HASH;
 #ifdef FISHMOD_NO_SAMPLE_STORE
@@ -796,7 +800,20 @@ static void PcProf_Update(void) {
         sPcTable = SYSTEM_ARENA_MALLOC(hash * sizeof(N64ProfEntry), "../fishmod_debug.c", __LINE__);
         sPcOut = SYSTEM_ARENA_MALLOC(outSize, "../fishmod_debug.c", __LINE__);
         if ((sPcTable == NULL) || (sPcOut == NULL)) {
+            if (sPcTable != NULL) {
+                SYSTEM_ARENA_FREE(sPcTable, "../fishmod_debug.c", __LINE__);
+            }
+            if (sPcOut != NULL) {
+                SYSTEM_ARENA_FREE(sPcOut, "../fishmod_debug.c", __LINE__);
+            }
+            if (sPcSpare != NULL) {
+                SYSTEM_ARENA_FREE(sPcSpare, "../fishmod_debug.c", __LINE__);
+            }
             sPcTable = NULL;
+            sPcOut = NULL;
+            sPcSpare = NULL;
+            sPcUsb = 0;
+            sPcFailed = true;
             Fishmod_DebugPrintf(5, "PCPROF: no memory");
             return;
         }
@@ -917,13 +934,33 @@ static void PcProf_Update(void) {
 #endif
             gFishmodTimerHook = NULL;
             sPcStopped = true;
+#ifndef FISHMOD_NO_PROFILE_SEND // (nothing would send the table, and the run's end below waits for it to go)
             sPcSending = n64prof_swap(sPcSpare);
             sPcSpare = NULL;
             sPcSendPos = 0;
+#endif
         }
         if (sPcStopped) {
+            s32 logLeft = false;
+
             user[3] = 1;
-            if (sPcSending == NULL) {
+#ifdef FISHMOD_FRAMELOG
+            if ((sPcSending == NULL) && (sFl[0] != NULL)) {
+                static s32 sLogEnded;
+
+                // the frame log's last records: the packet still filling goes too, once the one before it has
+                if (!sLogEnded && (sFlReady < 0)) {
+                    sLogEnded = true;
+                    if (sFl[sFlCur]->count != 0) {
+                        sFlReady = sFlCur;
+                        sFlCur ^= 1;
+                        sFl[sFlCur]->count = 0;
+                    }
+                }
+                logLeft = !sDoneSaid && (sFlReady >= 0); // (sent below)
+            }
+#endif
+            if ((sPcSending == NULL) && !logLeft) {
                 static s32 sSinceDone;
 
                 Fishmod_DebugPrintf(5, "pcprof usb: DONE, %u packets: stop sc64deployer", sPcPackets);
@@ -948,14 +985,20 @@ static void PcProf_Update(void) {
                         // the run's checks, for the PC to compare between builds of one route (fishmod/pc/hwsuite.py):
                         // the props' sets (a running hash of every set made and how many), the frames played, and a
                         // replay's counts (all zero: in step with its recording)
+                        // (loglost: frames the frame log had no room for, the USB behind)
                         char line[200];
+#ifdef FISHMOD_FRAMELOG
+                        u32 logLost = sFlLost;
+#else
+                        u32 logLost = 0;
+#endif
 
                         sprintf(line,
                                 "FISHMOD-CHECK frames %u sets %u sethash %08X replay %u/%u early %u late %u forced %u "
-                                "snaps %u rng %u\n",
+                                "snaps %u rng %u loglost %u\n",
                                 sPlayFrames, gFishmodScatterHash[1], gFishmodScatterHash[0], gFishmodReplay.frames,
                                 gFishmodReplay.syncs, gFishmodReplay.early, gFishmodReplay.late, gFishmodReplay.forced,
-                                gFishmodReplay.snaps, gFishmodReplay.rng);
+                                gFishmodReplay.snaps, gFishmodReplay.rng, logLost);
                         Sc64_UsbText(line);
                     }
                     Sc64_UsbText("FISHMOD-DONE\n");
@@ -963,8 +1006,9 @@ static void PcProf_Update(void) {
                 return;
             }
         }
+#ifndef FISHMOD_NO_PROFILE_SEND // (never sent: one table is left counting)
         // swap tables every few seconds, or sooner if the one counting fills up
-        if ((sPcSending == NULL) &&
+        if ((sPcSending == NULL) && !sPcStopped &&
             ((n64prof_used() >= PCPROF_USB_SWAP_FILL) ||
              (OS_CYCLES_TO_USEC(now - sLastSave) > PCPROF_USB_SWAP_SECONDS * 1000000ULL))) {
             sPcSending = n64prof_swap(sPcSpare);
@@ -972,6 +1016,7 @@ static void PcProf_Update(void) {
             sPcSendPos = 0;
             sLastSave = now;
         }
+#endif
 #ifdef FISHMOD_INPUTREC
         if (InputRec_Pump()) { // the recorded inputs before anything (one packet a frame in all)
             return;

@@ -1,10 +1,10 @@
-// Lake Hylia loaded, loaded again, left and come back to, for memory kept from one scene to the next (the relit
-// terrain's buffers: fishmod.c, Fishmod_RelitForget). fishmod/tools/exact_check.py's logs run here too.
+// Lake Hylia loaded, left, come back to and then loaded again from itself (the tour ends there), for memory kept from
+// one scene to the next (the relit terrain's buffers: fishmod.c, Fishmod_RelitForget).
 // Build: fishmod/build.sh --script lakereload --hw --texpack --colpack --meshpack --gcc-all
 #define FISHMOD_AUDLOG 1
 #define FISHMOD_AUDWORLD 1
 #define FISHMOD_AUDWORLD_FRAMES 200
-#define FISHMOD_AUDWORLD_ENTRANCES ENTR_LAKE_HYLIA_0, ENTR_LAKE_HYLIA_0, ENTR_HYRULE_FIELD_0, ENTR_LAKE_HYLIA_0
+#define FISHMOD_AUDWORLD_ENTRANCES ENTR_LAKE_HYLIA_0, ENTR_HYRULE_FIELD_0, ENTR_LAKE_HYLIA_0, ENTR_LAKE_HYLIA_0
 #define FISHMOD_SCRIPT_ENTRANCE ENTR_HYRULE_FIELD_0
 #define FISHMOD_SCRIPT_ADULT 0
 static Vec3f sScriptStartPos = { 0.0f, 0.0f, 0.0f };

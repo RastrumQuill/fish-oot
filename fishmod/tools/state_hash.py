@@ -2,6 +2,8 @@
 """Compares the state fingerprints two script runs wrote to SRAM (fishmod_debug.c, StateHash_Update): every 200
 frames, a hash of every actor's id, params, position and rotation. Runs of the same script are deterministic in ares
 (fixed seed, scripted input), so a refactor that shouldn't change behaviour must give the same hashes.
+Compare runs of builds from after 25 Dec only with each other: since then a scripted button held over several frames
+is pressed on its first frame alone (Fishmod_InjectPad), so older runs of a script that holds one play differently.
 
 Usage: state_hash.py <a.ram> [<b.ram> ...]    (one file: print its hashes; more: compare each with the first)
 Exit status 1 if any differs.

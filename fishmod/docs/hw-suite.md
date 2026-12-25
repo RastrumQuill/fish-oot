@@ -100,3 +100,5 @@ fishmod/tools/bps.py --create --bps baseroms/ntsc-1.2/baserom.z64 <ROM> releases
 ```
 
 Then run each in ares with `ARES_SC64_DIR=<folder>` and put its `FISHMOD-CHECK` values in `expected.json`.
+Builds from after 25 Dec play the bench's route and the replay with held buttons pressed once, not on every frame: they
+need new values here, and aren't comparable with the builds before.

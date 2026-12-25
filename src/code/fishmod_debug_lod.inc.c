@@ -43,7 +43,7 @@ typedef struct LodResults {
     /* 0x16A */ u16 log[64][3]; // the first tests: kind, distance, pixels changed (for checking the method)
 } LodResults;
 
-static LodResults sLod;
+static LodResults sLod ALIGNED(16); // (the records that go to SRAM by DMA are aligned for it)
 static u16* sLodRef;   // the reference frame
 static u8* sLodNoise;  // pixels that change by themselves, a bit each
 static u16 sLodDrawn[FISHMOD_LOD_KINDS]; // props of each kind in the reference
@@ -226,7 +226,7 @@ typedef enum SweepState {
     SW_DONE
 } SweepState;
 
-static SweepResults sSweep;
+static SweepResults sSweep ALIGNED(16);
 static s32 sSweepState = SW_ARRIVE;
 static s32 sSweepView = FISHMOD_LOD_PART; // (the slot: the view, and with the tuning the time of day)
 static s32 sSweepRetry;
@@ -235,7 +235,7 @@ static u64 sSweepStack[64];
 static s32 sSweepTop;
 static u64 sSweepMask; // being tested in a split
 static u64 sSweepCulprits;
-static u64 sSweepWhole; // every kind cut, if that changed the frame
+static u64 sSweepWhole; // every kind cut, unless that left the frame as it was
 static s32 sSweepSettle;
 static s32 sSweepGrabFails;
 
@@ -432,10 +432,11 @@ static void Fishmod_LodUpdate(PlayState* play) {
                 static s32 sShown;
 
                 if (!sShown) {
-                    u32 v = sSweepView;
+                    static u32 v[4] ALIGNED(16);
 
+                    v[0] = sSweepView;
                     sShown = true;
-                    SsSram_ReadWrite(FISHMOD_SRAM_ADDR(FISHMOD_SRAM_LOD_DIAG), &v, 4, OS_WRITE);
+                    SsSram_ReadWrite(FISHMOD_SRAM_ADDR(FISHMOD_SRAM_LOD_DIAG), v, 4, OS_WRITE);
                     SsSram_ReadWrite(FISHMOD_SRAM_ADDR(FISHMOD_SRAM_LOD_DIAG) + 0x10, sLodNoise,
                                      SCREEN_WIDTH * SCREEN_HEIGHT / 8, OS_WRITE);
                     // and row 200 of the reference and of this frame
@@ -481,6 +482,7 @@ static void Fishmod_LodUpdate(PlayState* play) {
             sSweepStack[sSweepTop++] = mask;
             sSweepCulprits = 0;
             sSweepMask = mask;
+            sSweepWhole = mask;
             Sweep_Test(mask);
             sSweepState = SW_SPLIT_CHECK;
             break;
@@ -490,8 +492,8 @@ static void Fishmod_LodUpdate(PlayState* play) {
             s32 changed = Lod_Compare(false);
 
             sSweepTop--; // the mask just tested was on top
-            if (sSweepTop == 0) {
-                sSweepWhole = (changed > LOD_PIXELS) ? sSweepMask : 0;
+            if ((sSweepMask == sSweepWhole) && (changed <= LOD_PIXELS)) {
+                sSweepWhole = 0; // (the splits tested after the whole are parts of it: they don't decide this)
             }
             if (changed > LOD_PIXELS) {
                 if (sSweepFirstTest) {
@@ -656,7 +658,7 @@ typedef struct RotResults {
     u16 all[ROT_STOPS][ROT_YAWS];
 } RotResults;
 
-static RotResults sRot;
+static RotResults sRot ALIGNED(16);
 static s32 sRotState; // 0 arriving; then per direction: 1 the game's frame, 2 the wide cone, 3 everything
 static s32 sRotYaw;
 
@@ -873,7 +875,7 @@ static void Fishmod_LodUpdate(PlayState* play) {
                 s32 slot = (changed > 3000) ? 2 : (changed > LOD_PIXELS) ? 0 : -1;
 
                 if ((slot >= 0) && !(sDumped & (1 << slot))) {
-                    static u8 sMask[SCREEN_WIDTH * SCREEN_HEIGHT / 8];
+                    static u8 sMask[SCREEN_WIDTH * SCREEN_HEIGHT / 8] ALIGNED(16);
                     u16* fb = sLodCur;
                     s32 i;
 

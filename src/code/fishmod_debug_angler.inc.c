@@ -226,14 +226,7 @@
 #ifdef FISHMOD_ANGLER_BAITKEEP
     angler_input:
 #endif
-        input->prev = input->cur;
-        input->cur.button = button;
-        input->cur.stick_x = 0;
-        input->cur.stick_y = stickY;
-        buttonDiff = input->prev.button ^ input->cur.button;
-        input->press.button = input->cur.button & buttonDiff;
-        input->rel.button = input->prev.button & buttonDiff;
-        PadUtils_UpdateRelXY(input);
+        Fishmod_InjectPad(input, button, 0, stickY);
         input->press.stick_x = 0;
         input->press.stick_y = 0;
         return;

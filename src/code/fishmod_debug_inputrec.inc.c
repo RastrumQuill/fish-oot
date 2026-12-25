@@ -25,7 +25,9 @@
  *   FFFE00tt, a count, that many words   a block: tt 1 a game state starts (its number in the game's table, the
  *              count of states so far, the random numbers' state, then the save context's words that changed since
  *              the last one, in runs: offset << 16 | words, the words); tt 2 once a second in play (the frame in this
- *              state, the random numbers, Link's position, yaw << 16 | scene << 8 | room); tt 0xFF the end
+ *              state, the random numbers, Link's position, yaw << 16 | scene << 8 | room); tt 3 before a frame's word
+ *              when its presses can't be told from the words (a button tapped, or let go and pressed again, between two
+ *              game frames): the buttons pressed << 16 | let go; tt 0xFF the end
  */
 #if defined(FISHMOD_INPUTREC) || defined(FISHMOD_INPUTPLAY)
 
@@ -40,6 +42,7 @@
 #define IR_REPEAT 0xFFFF0000
 #define IR_SEG 1
 #define IR_SYNC 2
+#define IR_EDGE 3
 #define IR_END 0xFF
 #define IR_SYNC_FRAMES 20
 #define IR_SAVE_WORDS ((sizeof(SaveContext) + 3) / 4)
@@ -231,6 +234,7 @@ void Fishmod_InputRecState(GameState* gameState, GameStateFunc init) {
 
 void Fishmod_InputRecInput(GameState* gameState, Input* inputs) {
     u32 word;
+    u16 buttonDiff;
 
     if (sIrOff || (sIrRing == NULL)) {
         return;
@@ -251,6 +255,15 @@ void Fishmod_InputRecInput(GameState* gameState, Input* inputs) {
             InputRec_Put(((u32)(u16)player->actor.shape.rot.y << 16) | ((play->sceneId & 0xFF) << 8) |
                          (play->roomCtx.curRoom.num & 0xFF));
         }
+    }
+    // (the pad manager polls more often than the game reads: a quick tap is in press and rel only)
+    buttonDiff = sPadPrev.button ^ inputs[0].cur.button;
+    if ((inputs[0].press.button != (inputs[0].cur.button & buttonDiff)) ||
+        (inputs[0].rel.button != (sPadPrev.button & buttonDiff))) {
+        InputRec_Flush();
+        InputRec_Put(IR_TAG | IR_EDGE);
+        InputRec_Put(1);
+        InputRec_Put(((u32)inputs[0].press.button << 16) | inputs[0].rel.button);
     }
     word = InputRec_Word(&inputs[0]);
     if ((word == sIrLast) && (sIrRepeat < 0xFFFF)) {
@@ -512,7 +525,7 @@ static void InputPlay_Sync(GameState* gameState) {
 void Fishmod_InputRecInput(GameState* gameState, Input* inputs) {
     Input* input = &inputs[0];
     u32 word = 0;
-    u16 buttonDiff;
+    u32 edge = 0;
 
     if (sIrOff || (sIrBuf == NULL)) {
         return;
@@ -558,6 +571,11 @@ void Fishmod_InputRecInput(GameState* gameState, Input* inputs) {
                     InputPlay_Sync(gameState);
                     continue;
                 }
+                if ((w & 0xFF) == IR_EDGE) {
+                    sIrPos += 2;
+                    edge = InputPlay_Next();
+                    continue;
+                }
                 if ((w & 0xFF) == IR_END) {
                     sIrEnded = true;
                     gFishmodReplay.ended = 1; // (a runner watching this word stops the emulator here)
@@ -591,14 +609,9 @@ void Fishmod_InputRecInput(GameState* gameState, Input* inputs) {
             break;
         }
     }
-    input->prev = input->cur;
-    input->cur.button = word >> 16;
-    input->cur.stick_x = (s8)(word >> 8);
-    input->cur.stick_y = (s8)word;
-    buttonDiff = input->prev.button ^ input->cur.button;
-    input->press.button = input->cur.button & buttonDiff;
-    input->rel.button = input->prev.button & buttonDiff;
-    PadUtils_UpdateRelXY(input);
+    Fishmod_InjectPad(input, word >> 16, (s8)(word >> 8), (s8)word);
+    input->press.button |= edge >> 16;
+    input->rel.button |= edge & 0xFFFF;
     input->press.stick_x = input->cur.stick_x - input->prev.stick_x;
     input->press.stick_y = input->cur.stick_y - input->prev.stick_y;
     sIrSegFrame++;

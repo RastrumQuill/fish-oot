@@ -176,6 +176,11 @@ clang option takes (`PGO_PROFILE=...`).
 opening cutscene and its text, then out of Link's house. Run it in ares with `ARES_SC64_DIR=folder`, join, attach to
 an `inputplay` build, run that, and read the counts.
 
+A recording is still good for builds from after 25 Dec, but its replay isn't the same run as in an older build: a held
+button used to be replayed as pressed again on every frame, and never as let go. Compare replays (their counts, hashes
+and frame times) only between builds on the same side of that change. Taps shorter than a game frame are only in
+recordings made since then.
+
 ## The recording's format
 
 `'FINP'`, version 1, the save memory's size, the stream's length in words, the save context's size in words, three

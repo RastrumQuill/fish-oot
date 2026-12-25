@@ -412,6 +412,18 @@ static void Ac_Walk(AcWalk* w, Gfx* start, Gfx* end) {
             case G_TRISNAKE: {
                 u32 h = Ac_Mix(Ac_Mix(Ac_RdpHash(w), w0), w1);
 
+                // a snake of more than 5 triangles goes on in the 8 bytes after it, and so on: vertex indices with no
+                // command byte, up to the one marked as the last (G_SNAKE_LAST, in a byte that holds index * 2)
+                if (!((w0 & (G_SNAKE_LAST * 2)) | (w1 & (G_SNAKE_LAST * 2 * 0x01010101u)))) {
+                    do {
+                        if ((c = (const u32*)Ac_Ptr(w, pc, 8)) == NULL) {
+                            return;
+                        }
+                        h = Ac_Mix(Ac_Mix(h, c[0]), c[1]);
+                        pc += 8;
+                        w->cmds++;
+                    } while (!((c[0] | c[1]) & (G_SNAKE_LAST * 2 * 0x01010101u)) && (w->cmds < 200000));
+                }
                 for (i = 0; i < 64; i++) {
                     h = Ac_Mix(h, w->slot[i]);
                 }
@@ -849,7 +861,11 @@ void Fishmod_AnimCheckDrawEnd(PlayState* play, Actor* actor) {
 
     sAcOpaEnd = gFishmodAnimCheck.opaEnd = play->state.gfxCtx->polyOpa.p;
     sAcXluEnd = gFishmodAnimCheck.xluEnd = play->state.gfxCtx->polyXlu.p;
-    if ((sAcCase < 0) || (gFishmodAnimLog == NULL) || (gFishmodAnimLogCount >= sAcMax)) {
+    if ((sAcCase < 0) || (gFishmodAnimLog == NULL)) {
+        return;
+    }
+    if ((sAcAngle == 0) && (gFishmodAnimLogCount >= sAcMax)) {
+        sAcRec = -1; // (the log full: none of this case's angles; the last case logged still gets all of its own)
         return;
     }
 #ifdef FISHMOD_ANIMCHECK_PIX

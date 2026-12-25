@@ -25,7 +25,7 @@ static void Vrtime_Update(void) {
         static struct {
             VrtimeHeader header;
             VrtimeResult results[VRTIME_MAX_TESTS];
-        } sOut;
+        } sOut ALIGNED(16); // (goes to SRAM by DMA)
         void* raw = SYSTEM_ARENA_MALLOC(0x10000 + 16, "../fishmod_debug.c", __LINE__);
 
         sDone = true;

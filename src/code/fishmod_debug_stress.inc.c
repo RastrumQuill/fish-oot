@@ -59,7 +59,7 @@ static struct {
     u8 steps;  // the most steps any pass reached
     u8 version;
     StressStep step[STRESS_STEPS];
-} sStress;
+} sStress ALIGNED(16); // (goes to SRAM by DMA)
 
 static s32 sStressStep;
 static s32 sStressFrame;

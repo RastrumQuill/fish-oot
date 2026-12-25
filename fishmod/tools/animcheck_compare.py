@@ -5,6 +5,8 @@ triangle with its vertices and the state it's drawn with: level 2). Prints the f
 animation, which frame, which hash) and a count per phase, or that every case is identical.
 
 Usage: fishmod/tools/animcheck_compare.py A.bin B.bin [--all] [--pix]   (--pix: logs with the pictures, collog.sh --anim-pix)
+Both logs must come from the same version of the check: since 25 Dec the draw streams' hashes take in the whole of a long
+triangle snake, so an older log differs wherever one is drawn.
 Exit status 0 only when both logs hold the same cases and every one matches.
 """
 import collections
