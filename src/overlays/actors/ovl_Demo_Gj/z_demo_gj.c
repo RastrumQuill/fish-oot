@@ -28,6 +28,9 @@
 #include "save.h"
 
 #include "assets/objects/object_gj/object_gj.h"
+// fish-oot: the rubble by its own name. The game named it by its place in this object, right only while object_geff is
+// laid out as shipped (the asset passes make it smaller)
+#include "assets/objects/object_geff/object_geff.h"
 
 #define FLAGS (ACTOR_FLAG_UPDATE_CULLING_DISABLED | ACTOR_FLAG_DRAW_CULLING_DISABLED)
 
@@ -215,7 +218,7 @@ void DemoGj_Explode(DemoGj* this, PlayState* play, Vec3f* initialPos, Vec3f* dir
 
         EffectSsKakera_Spawn(play, &explosionPos, &velocity, initialPos, -200, phi_s0, 10, 10, 0,
                              Rand_ZeroOne() * 20.0f + 20.0f, 20, 300, (s32)(Rand_ZeroOne() * 30.0f) + 30, -1,
-                             OBJECT_GEFF, &gGanonsCastleRubbleAroundArenaDL[28]);
+                             OBJECT_GEFF, gGanonRubbleDL);
 
         theta += 0x2AAA;
     }

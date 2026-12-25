@@ -706,20 +706,20 @@ static void Rod_UpdateFight(EnFishmod* this, PlayState* play, Player* player, In
     if (stickMag > 40.0f) {
         Camera* cam = GET_ACTIVE_CAM(play);
 
-        stickYaw = Math_Atan2S(input->rel.stick_y, -input->rel.stick_x) + Camera_GetInputDirYaw(cam) - 0x4000;
+        stickYaw = Math_Atan2S(input->rel.stick_y, -input->rel.stick_x) + Camera_GetInputDirYaw(cam);
         opposing = ABS((s16)(stickYaw - fish->runYaw - 0x8000)) < 0x3000;
     }
     // the indicators: the stick's angle that makes the test above come out right in the middle, and the cues
     {
         s32 running = (fish->stateTimer > 0);
 
-        sPullAngle = (s16)(fish->runYaw + 0x8000 + 0x4000 - Camera_GetInputDirYaw(GET_ACTIVE_CAM(play)));
+        sPullAngle = (s16)(fish->runYaw + 0x8000 - Camera_GetInputDirYaw(GET_ACTIVE_CAM(play)));
         if (running && !sRunning && !fish->jumping) {
             // it's off on a run: the command, as Sega Bass Fishing calls it (which way to hold the rod against it:
             // the stick's way that the arrow shows)
             static const char* sCommand[] = { "! Pull right !", "! Pull left !", "! Push forward !", "! Pull back !" };
-            f32 sx = -Math_CosS(sPullAngle);
-            f32 sy = Math_SinS(sPullAngle);
+            f32 sx = -Math_SinS(sPullAngle);
+            f32 sy = Math_CosS(sPullAngle);
 
             Sfx_PlaySfxCentered(NA_SE_SY_ATTENTION_ON);
             EnFishmod_RodMessage(2, sCommand[(fabsf(sx) > fabsf(sy)) ? ((sx > 0.0f) ? 0 : 1) : ((sy > 0.0f) ? 2 : 3)],

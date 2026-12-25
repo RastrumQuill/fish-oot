@@ -217,6 +217,8 @@ static void Fishmod_ViewSane(f32* f) {
     }
 }
 
+static void Fishmod_RelitForget(void);
+
 void Fishmod_OnSceneLoad(PlayState* play) {
 #ifdef FISHMOD_TEST_VIEW_GARBAGE // (the fix's own test: the two words the crash was seen with)
     *(u32*)&play->view.at.y = 0x04410002;
@@ -226,6 +228,7 @@ void Fishmod_OnSceneLoad(PlayState* play) {
     Fishmod_ViewSane(&play->view.at.y);
     Fishmod_ViewSane(&play->view.at.z);
 #endif
+    Fishmod_RelitForget();
     gFishmodRod = NULL;
     Fishmod_ResetRodInfo();
     Fishmod_WeatherLeaveScene();
@@ -466,6 +469,17 @@ s32 Fishmod_UseItem(PlayState* play, s32 item, s32 button) {
         next = ITEM_BOTTLE_EMPTY;
     } else {
         return false;
+    }
+    if (FISHMOD_IS_BAIT_ITEM(item) && (INV_SLOT(SLOT_FISHING_ROD) != ITEM_FISHING_POLE)) {
+        // larvae and no rod to use them with: out they go, all of them, so the bottle is of use again (a hive can be
+        // broken and its larvae bottled by anyone; without this the bottle was lost for the rest of the save)
+        if ((button >= 1) && (button < FISHMOD_BUTTON_MAX)) {
+            Inventory_UpdateBottleItem(play, ITEM_BOTTLE_EMPTY, button);
+        } else {
+            Inventory_ReplaceItem(play, item, ITEM_BOTTLE_EMPTY);
+        }
+        Sfx_PlaySfxCentered(NA_SE_PL_PUT_OUT_ITEM);
+        return true;
     }
     // only onto a bare hook, with the rod held and not cast (a lure on the line comes off for the bobber: a lure
     // takes no bait; the sinker's hook does)
@@ -1833,6 +1847,22 @@ static void Fishmod_RelitFree(void) {
     sRelitSrc = NULL;
     sRelitFront = -1;
     sRelitKeyLen = -1;
+}
+
+/**
+ * A new scene: the buffers were in the Zelda arena, which went with the last one (Play_Destroy), so they're forgotten,
+ * not freed. Kept, they were written to in the next scene's heap (the lake loaded again lands at the same address, so
+ * nothing looked changed), or given to the next scene's arena to free.
+ */
+static void Fishmod_RelitForget(void) {
+    s32 i;
+
+    for (i = 0; i < FISHMOD_RELIT_BUFS; i++) {
+        sRelitBuf[i] = NULL;
+    }
+    sRelitDepth = NULL;
+    sRelitNormal = NULL;
+    Fishmod_RelitFree(); // (nothing left to free: the rest of its state)
 }
 
 static void Fishmod_RelitCompute(Vtx* out, Lights* lights) {

@@ -168,6 +168,27 @@ class Load:
         return name, ", ".join(f[k] for k in ARGS[name])
 
 
+def lut_faults(inc, shipped, made):
+    """The draws of a rewritten list whose texture lookup mode is wrong: off for an indexed texture that had it on or
+    was made indexed here, or not the shipped list's for one that isn't indexed. Draw by draw: a rewrite keeps them."""
+    def draws(cmds):
+        out, mode, ci = [], "G_TT_NONE", None
+        for k, (name, a) in enumerate(cmds):
+            if name == "gsDPSetTextureLUT":
+                mode = a.strip()
+            elif name in LOAD:
+                ci = Load(inc, k, name, a).fmt == "G_IM_FMT_CI"
+            elif name in CALLS or name in ("gsDPLoadBlock", "gsDPLoadTile", "gsDPSetTile"):
+                ci = None  # (not known here)
+            elif DRAW.match(name) and not name.startswith("gsDPLoad"):
+                out.append((mode, ci))
+        return out
+    a, b = draws(shipped), draws(made)
+    assert len(a) == len(b), inc
+    return [i for i, ((ma, ca), (mb, cb)) in enumerate(zip(a, b))
+            if cb is not None and (mb != ma if cb == ca else cb != (mb != "G_TT_NONE"))]
+
+
 def num(x):
     x = x.strip()
     if x in ("G_TX_NOMASK", "G_TX_NOLOD"):
@@ -659,8 +680,9 @@ def main():
             starts = [g for g in all_groups if g[0] == k]
             if starts:
                 nxt = starts[0][0]
-            if DRAW.match(name):
-                nxt = None
+            if DRAW.match(name) and not name.startswith("gsDPLoadTLUT"):
+                nxt = None  # (a palette load draws nothing: it's part of the next material's setup, as is the
+                            # lookup mode set before it. Taken for a draw, that mode went to the last material)
             owner[k] = nxt
         last = None
         for k in range(len(cmds)):
@@ -675,6 +697,7 @@ def main():
         new = []
         drawn = True
         ours = False  # a converted material set RGBA16 here and it isn't put back yet
+        shipped_lut = "G_TT_NONE"  # the lookup mode the list as shipped has here
 
         def emit(name, a):
             nonlocal drawn
@@ -688,11 +711,13 @@ def main():
             nonlocal ours
             if drawn:
                 emit("gsDPPipeSync", "")
-            emit("gsDPSetTextureLUT", "G_TT_NONE")
+            emit("gsDPSetTextureLUT", shipped_lut)
             ours = False
 
         for k, (name, a) in enumerate(cmds):
             g0 = owner[k]
+            if name == "gsDPSetTextureLUT":
+                shipped_lut = a.strip()
             if name == "gsSPEndDisplayList" and ours:
                 restore()
             if k == g0:  # a material's first load
@@ -756,6 +781,9 @@ def main():
             final.append((name, a))
         if final == [tuple(c) for c in cmds]:
             continue
+        bad = lut_faults(inc, cmds, final)
+        if bad:
+            sys.exit(f"texpack: {inc}: the texture lookup mode is wrong at draws {bad[:8]} of the rewritten list")
         lists_changed += 1
         body = "".join(f"    {n}({a}),\n" for n, a in final)
         replace_file(os.path.join(out, inc), body)

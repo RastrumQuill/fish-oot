@@ -4321,10 +4321,15 @@ void Message_Update(PlayState* play) {
                 }
                 break;
             case MSGMODE_TEXT_DISPLAYING:
-                // fish-oot: holding B fills the box too, not only a press (moving on still takes a press)
                 if (msgCtx->textBoxType != TEXTBOX_TYPE_NONE_BOTTOM && YREG(31) == 0 &&
-                    CHECK_BTN_ALL(input->cur.button, BTN_B) && !msgCtx->textUnskippable) {
+                    CHECK_BTN_ALL(input->press.button, BTN_B) && !msgCtx->textUnskippable) {
                     sTextboxSkipped = true;
+                    msgCtx->textDrawPos = msgCtx->decodedTextLen;
+                } else if (msgCtx->textBoxType != TEXTBOX_TYPE_NONE_BOTTOM && YREG(31) == 0 &&
+                           CHECK_BTN_ALL(input->cur.button, BTN_B) && !msgCtx->textUnskippable &&
+                           msgCtx->textDrawPos < msgCtx->decodedTextLen) {
+                    // fish-oot: holding B fills this box too. Only this one (sTextboxSkipped runs through every page
+                    // that's left), and only while there's something to fill (the box's end comes one past its text)
                     msgCtx->textDrawPos = msgCtx->decodedTextLen;
                 }
                 break;
