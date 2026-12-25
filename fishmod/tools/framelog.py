@@ -109,8 +109,8 @@ def main():
     secs = sum(r[2] for r in recs) / 1e6
     print(f"# Frame log: {len(recs)} frames ({secs / 3600:.2f} h, {len(recs) / secs:.1f} fps), "
           f"{len(slow)} over 52 ms ({100 * len(slow) / len(recs):.0f}%); {gaps} gaps in the frame count\n")
-    # what reached the screen first (run-ahead's third frame buffer hides a frame period's wobble round 50 ms: a frame
-    # over 52 ms is often no hitch at all): the frames after which a picture stayed 4 refreshes or more
+    # what reached the screen first (a frame period can wobble round 50 ms without a picture being late: a frame over
+    # 52 ms is often no hitch at all): the frames after which a picture stayed 4 refreshes or more
     # (a record counts the pictures shown since the last one: a late picture shows up in the record after the frame
     # that made it late, so each hitch is put down to the frame before)
     by_frame = {r[0]: r for r in recs}
@@ -126,7 +126,7 @@ def main():
         print(f"**On screen: {len(hitch)} of {len(shown)} frames ({100 * len(hitch) / len(shown):.0f}%) left a picture "
               f"up 4 refreshes or more (a visible hitch).** In the frames that made them late: "
               + ", ".join(f"{k} {100 * v / max(len(hitch), 1):.0f}%" for k, v in kinds.most_common()) + "\n")
-        print("(The 'slow frames' below are by frame period, over 52 ms: with run-ahead, not all of them are hitches.)\n")
+        print("(The 'slow frames' below are by frame period, over 52 ms: not all of them are hitches.)\n")
     # press to picture (version bit 17): from the controller read a frame used to the refresh its picture went up at
     lat = [r for r in recs if len(r) > 60 and (r[60] & 0xFF)]
     if lat:
@@ -215,7 +215,7 @@ def main():
             cname = CONDS[cond] if cond < len(CONDS) else str(cond)
             print(f"| {lap + 1} | {cname} | {leg + 1} | {len(rs)} | {len(rs) / t:.1f} | {100 * n_slow / len(rs):.0f}% |")
     # the screen's pacing (records of 58 words): how long each picture stayed (3 refreshes at 20 fps; 4 or more a visible
-    # hitch), for judging consistency (run-ahead's aim) rather than speed
+    # hitch), for judging consistency rather than speed
     paced = [r for r in recs if len(r) > 58 and (r[57] >> 16)]
     if paced:
         held = collections.Counter(min(r[57] & 0xFFFF, 6) for r in paced)

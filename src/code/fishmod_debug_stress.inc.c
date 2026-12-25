@@ -69,7 +69,7 @@ static u32 sPassPeriod;
 static u32 sPassFrames;
 static u32 sPassSlow;
 // the screen's running totals (sched.c) when this step's measuring began: what reached the screen decides a step
-// (run-ahead's third frame buffer hides a frame period's wobble round 50 ms; the screen shows only real hitches)
+// (a frame period can wobble round 50 ms without a picture being late; the screen shows only real hitches)
 static u32 sShownAt[3];
 extern u32 gFishmodShown[6];
 

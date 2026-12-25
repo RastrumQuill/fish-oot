@@ -274,8 +274,8 @@ frame is RDP-bound.
 - Overlays (fish, Guay) load at runtime addresses we don't choose, so this is for the code segment and audio.
 
 ### Already done here, not repeated
-Data packing of hot audio fields, the sample store in Expansion Pak RAM, frame buffers in separate banks, the
-run-ahead triple buffer, word memset, polynomial trig, GCC/clang/PGO builds.
+Data packing of hot audio fields, the sample store in Expansion Pak RAM, frame buffers in separate banks,
+word memset, polynomial trig, GCC/clang/PGO builds.
 
 ## The CPU: actor and fish update
 
@@ -403,7 +403,7 @@ so RDP items come first. Local RDP prices used below come from rdpbench2
 | CPU: threads, priorities, interrupts | `padmgr.c`, `sched.c`, `thread.h` | **yes, small**: S15 (controller polling), S7 (audio wakes). The priorities are fine |
 | CPU: caches / TLB / data layout | Kaze's cache-instruction video (title only), `sched.c` | **small**: S20. The TLB isn't used. Kaze's "more RAM than you think" (the RDRAM 9th bit) is about memory, not speed |
 | CPU: compiler / linker | Kaze render work (*secondary*), Makefile flags | **yes**: S16 (jump-table threshold), S19 (`-G` small data), S21 (divide checks), S23 (LTO) |
-| Frame pacing | Perfect Dark decomp (variable timestep), Nintendo tuning guide (triple buffering), commercial games | **no new**: run-ahead with a triple buffer is done, the think budget is done and the plant budget is planned. A variable timestep is not usable (S-X5) |
+| Frame pacing | Perfect Dark decomp (variable timestep), Nintendo tuning guide (triple buffering), commercial games | **no new**: run-ahead with a triple buffer was tried and removed (it never took effect), the think budget is done and the plant budget is planned. A variable timestep is not usable (S-X5) |
 | Commercial games / postmortems | searches for WDC, F-Zero X, Rogue Squadron, Conker, Banjo-Tooie, Perfect Dark, Jet Force Gemini, Ep. 1 Racer | **little**: see "Commercial games" below. No technical postmortem with numbers was found for any of them |
 
 **Sources that couldn't be reached from here:**

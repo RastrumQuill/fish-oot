@@ -42,9 +42,9 @@ Gathered from the roadmap (fishmod/docs/roadmap.md, its quality-of-life lists), 
     reach (jump distances, ledges, what the game's puzzles expect stay as they are).
   - *The delay from a press to the picture*: the frame log measures it (the TV's own delay not included): about
     120 ms on average now (the frames28 set: mean 118-127 ms), about six refreshes at 20 fps. Shorter by reading the
-    controller later in the frame (as late as the update can still use it), by fewer hitches (a late frame holds the
-    last picture a refresh longer), and run-ahead's buffering (made for consistency, not speed) looked at again for a
-    frame it could give back.
+    controller later in the frame (as late as the update can still use it) and by fewer hitches (a late frame holds
+    the last picture a refresh longer). (Run-ahead's third frame buffer never took effect, so it cost no delay; it's
+    gone.)
 
 ## Ideas from play
 

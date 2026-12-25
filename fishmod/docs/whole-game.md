@@ -17,7 +17,7 @@ not started; **on hold** = waiting on a decision.
 | Matrix work: affine skip, fast float-to-fixed | all scenes | host tests, graphics logs |
 | Audio driver: per-note/channel fields packed, slots claimed without a read, sample store in RAM | all scenes | audio check (every sample) |
 | Sky: one-cycle drawing, no colour fill under it, Z clear by the RSP | all scenes | screenshots (frames11) |
-| Run-ahead: a third frame buffer, the display-list pool | all scenes | console runs |
+| Run-ahead: a third frame buffer | removed: it never took effect (the scheduler starts no frame while a finished one waits), and the audio's sample store has its 150 KB | |
 | Display lists: the cache lines claimed instead of read | all scenes | graphics logs |
 
 ## Build passes over the assets (they run over every scene; what each does)

@@ -168,8 +168,8 @@ def main():
             slow = sum(1 for r in rs if r[2] > 52000)
             cpu = mean(rs, 3) + mean(rs, 4)
             rdp = mean(rs, 7)
-            # what reached the screen (words 56-57: pictures and the longest held, refreshes): with run-ahead's third
-            # frame buffer, a frame period over 52 ms is often only wobble the screen never shows
+            # what reached the screen (words 56-57: pictures and the longest held, refreshes): a frame period
+            # over 52 ms is often only wobble the screen never shows
             pictures = sum(r[56] >> 16 for r in rs)
             refreshes = sum(r[57] for r in rs)
             late = sum(1 for r in rs if (r[56] & 0xFFFF) >= 4)
