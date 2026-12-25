@@ -1321,6 +1321,11 @@ void Fishmod_DebugPlayUpdate(PlayState* play) {
         gFishmodStateLog = gFishmodGfxLog + gFishmodGfxLogMax * 9;
         // (a frame to stop at, in the ROM's header: exact_check.py stop)
         gFishmodExactLeg = &gFishmodSweepLeg;
+        {
+            extern s32 gFishmodDmaSync;
+
+            gFishmodDmaSync = true; // (loads don't depend on the time they take: z_std_dma.c)
+        }
         osEPiReadIo(gCartHandle, 0x34, &gFishmodExactStop);
     }
     if ((gFishmodStateLog != NULL) && (gFishmodStateLogCount < FISHMOD_STATELOG)) {

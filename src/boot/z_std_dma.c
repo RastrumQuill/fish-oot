@@ -540,6 +540,12 @@ void DmaMgr_ThreadEntry(UNUSED void* arg) {
     PRINTF(T("ＤＭＡマネージャスレッド実行終了\n", "DMA manager thread execution end\n"));
 }
 
+#if FISHMOD_DEBUG
+// fishmod: the exactness check (the exact_scenes script): a request is done when the call returns, so that rooms, objects
+// and skies come in on the same frame however fast the build is
+s32 gFishmodDmaSync = 0;
+#endif
+
 /**
  * Submit an asynchronous DMA request. Unlike other DMA requests, this will not block the current thread. Data arrival
  * is not immediate however, ensure that the request has completed by awaiting a message sent to `queue` when the DMA
@@ -595,6 +601,23 @@ s32 DmaMgr_RequestAsync(DmaRequest* req, void* ram, uintptr_t vrom, size_t size,
         LOG_NUM("(sizeof(dmaEntryMsgBufs) / sizeof(dmaEntryMsgBufs[0]))", ARRAY_COUNT(sDmaMgrMsgBuf), "../z_std_dma.c",
                 952);
         PRINTF_RST();
+    }
+#endif
+
+#if FISHMOD_DEBUG
+    if (gFishmodDmaSync) {
+        OSMesgQueue done;
+        OSMesg doneMsg;
+
+        osCreateMesgQueue(&done, &doneMsg, 1);
+        req->notifyQueue = &done;
+        osSendMesg(&sDmaMgrMsgQueue, (OSMesg)req, OS_MESG_BLOCK);
+        osRecvMesg(&done, NULL, OS_MESG_BLOCK);
+        req->notifyQueue = queue;
+        if (queue != NULL) {
+            osSendMesg(queue, msg, OS_MESG_NOBLOCK);
+        }
+        return 0;
     }
 #endif
 

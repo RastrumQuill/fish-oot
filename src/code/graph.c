@@ -475,17 +475,17 @@ void Graph_Update(GraphicsContext* gfxCtx, GameState* gameState) {
             u32* w;
             u32* end;
 
-            // the commands (F3DEX3's pipe sync, 0xE7, writes only its first word: the second is left out). Addresses
-            // in RAM (0x80xxxxxx) count as 0: a change in the code moves where overlays and the heap's blocks lie, so
-            // two builds that draw alike can point at different places; what's allocated here (matrices, lights,
-            // vertices) is hashed below by its content instead. Commands that carry an address may also hold it
-            // physical (0x00xxxxxx: segments, images): likewise.
+            // the commands (F3DEX3's syncs and end of list write only their first word: the second is left out).
+            // Addresses in RAM (0x80xxxxxx) count as 0: a change in the code moves where overlays and the heap's
+            // blocks lie, so two builds that draw alike can point at different places; what's allocated here
+            // (matrices, lights, vertices) is hashed below by its content instead. Commands that carry an address may
+            // also hold it physical (0x00xxxxxx: segments, images): likewise.
             for (w = (u32*)a->start, end = (u32*)a->p; w < end; w += 2) {
                 u32 op = w[0] >> 24;
                 u32 w1 = w[1];
 
                 hc = (hc ^ w[0]) * 16777619u;
-                if (op == 0xE7) {
+                if (((op >= 0xE6) && (op <= 0xE9)) || (op == 0xDF)) {
                     continue;
                 }
                 if ((w1 >> 23) == (0x80000000u >> 23)) {
