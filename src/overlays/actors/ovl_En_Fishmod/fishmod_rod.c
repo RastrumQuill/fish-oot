@@ -1467,6 +1467,9 @@ void EnFishmod_RodUpdate(EnFishmod* this, PlayState* play) {
     Input* input = &play->state.input[0];
     s32 holding = (player->heldItemAction == PLAYER_IA_FISHING_POLE);
 
+    if (((play->gameplayFrames & 31) == 0) && Fishmod_SceneHasFish(play)) {
+        EnFishmod_ManagerEnsure(play); // (there already, unless there was no memory for it as the scene began)
+    }
     if (gFishmodRodInfo.notice != NULL) {
         // something outside the rod has news (e.g. bait from a beehive)
         EnFishmod_RodMessage(1, gFishmodRodInfo.notice, NULL);

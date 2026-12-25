@@ -98,6 +98,8 @@ void EnFishmod_WaterGridRelease(PlayState* play) {
     }
 }
 
+static u8 sAnyRoom; // the scene has fish: its water is there whichever room Link is in (EnFishmod_BoxActive)
+
 void EnFishmod_WaterGridInit(PlayState* play) {
     WaterBox* boxes = SEGMENTED_TO_VIRTUAL(play->colCtx.colHeader->waterBoxes);
     s32 numBoxes = play->colCtx.colHeader->numWaterBoxes;
@@ -110,6 +112,7 @@ void EnFishmod_WaterGridInit(PlayState* play) {
     }
 
     EnFishmod_WaterGridDestroy(play);
+    sAnyRoom = Fishmod_SceneHasFish(play);
     for (i = 0; i < EXACT_CACHE_SIZE; i++) {
         sExactCache[i].x = EXACT_NONE;
     }
@@ -280,11 +283,15 @@ static s32 EnFishmod_GridCorner(PlayState* play, FishmodWaterGrid* grid, s32 ix,
 }
 
 
-/** Whether a water box holds water now, as the engine's search has it: not another room's, not switched off. */
+/**
+ * Whether a water box holds water now, as the engine's search has it: not another room's, not switched off. Where fish
+ * live, any room's counts: the scene's fish are chosen once, as Link comes in, wherever that is (out of the Deku Tree
+ * he's in Kokiri Forest's second room, the stream in its first).
+ */
 static s32 EnFishmod_BoxActive(PlayState* play, WaterBox* box) {
     s32 room = WATERBOX_ROOM(box->properties);
 
-    return ((room == play->roomCtx.curRoom.num) || (room == WATERBOX_ROOM_ALL)) &&
+    return (sAnyRoom || (room == play->roomCtx.curRoom.num) || (room == WATERBOX_ROOM_ALL)) &&
            !(box->properties & WATERBOX_IS_DISABLED);
 }
 

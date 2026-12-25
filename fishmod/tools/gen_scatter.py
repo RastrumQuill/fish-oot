@@ -797,8 +797,10 @@ CHUNK = 384
 
 def write_c(scene, instances, gone=()):
     """The scene's props for the game: src/fishmod_data/fishmod_sc_<scene folder>.c (generated at build time from
-    the extracted scene, not committed). gone: thin_beds.py's list, left out only once the random numbers below are
-    drawn: which clumps of the patch kinds are kept is then as in the placement the list was made from."""
+    the extracted scene, not committed). gone: the plants thin_beds.py's list leaves out. They draw no random
+    number below, so taking a plant of a patch kind off or onto the list changes which clumps after it are kept: the
+    layout as it is was looked at and kept with this list (fishmod/docs/test5-remaining.md: beds much thinner are too
+    bare). After making the list again, look at the beds, and check them with section_budget.py --seed 11."""
     gh = load_tool("gen_habitat")
     kinds = pk.GAME
     folder = SCENES[scene]
