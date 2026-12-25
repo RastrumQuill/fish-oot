@@ -456,6 +456,7 @@ void Graph_Update(GraphicsContext* gfxCtx, GameState* gameState) {
     {
         extern u32* gFishmodGfxLog;
         extern u32 gFishmodGfxLogCount;
+        extern u32 gFishmodGfxLogMax;
         extern u32 gFishmodGfxDumpAt;
         extern u8* gFishmodGfxDump;
         TwoHeadGfxArena* arenas[4];
@@ -503,7 +504,7 @@ void Graph_Update(GraphicsContext* gfxCtx, GameState* gameState) {
             part[2 * k + 1] = ha;
             h = ((h ^ hc) * 16777619u ^ ha) * 16777619u;
         }
-        if ((gFishmodGfxLog != NULL) && (gFishmodGfxLogCount < 4000)) {
+        if ((gFishmodGfxLog != NULL) && (gFishmodGfxLogCount < gFishmodGfxLogMax)) {
             u32* rec = &gFishmodGfxLog[gFishmodGfxLogCount * 9];
 
             rec[0] = h;
@@ -514,6 +515,22 @@ void Graph_Update(GraphicsContext* gfxCtx, GameState* gameState) {
                 bcopy(&gGfxPools[gfxCtx->gfxPoolIdx & 1], gFishmodGfxDump, sizeof(GfxPool));
             }
             gFishmodGfxLogCount++;
+            {
+                // (the exactness check can stop the game here, at a frame that differs, to look at both builds' lists)
+                extern u32 gFishmodExactStop;
+                extern volatile u32* gFishmodExactLeg;
+
+                extern TwoHeadGfxArena* gFishmodExactArenas[4];
+
+                if (gFishmodGfxLogCount == gFishmodExactStop) {
+                    for (k = 0; k < 4; k++) {
+                        gFishmodExactArenas[k] = arenas[k];
+                    }
+                    *gFishmodExactLeg = 0xFFFE; // (what the runner waits for)
+                    while (true) {
+                    }
+                }
+            }
         }
     }
 #endif

@@ -90,6 +90,13 @@ void SysCfb_Init(s32 n64dd) {
         // the space between them goes to the audio driver: copies of the samples being played (audio/internal/load.c)
         gFishmodSampleStoreStart = 0x80700000;
         gFishmodSampleStoreEnd = sSysCfbFbPtr[2];
+#if FISHMOD_DEBUG
+        {
+            extern const u32 gFishmodExactLogSize;
+
+            gFishmodSampleStoreStart += gFishmodExactLogSize; // (0 but in the exactness check's builds)
+        }
+#endif
 #endif
     }
 #endif

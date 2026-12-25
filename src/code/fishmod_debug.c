@@ -936,8 +936,24 @@ u32 gFishmodLatency[4]; // sched.c, since the frame log's last record: press-to-
 u32 gFishmodShown[6]; // sched.c: pictures put on screen, the most refreshes one stayed, refreshes in all (since the
                       // frame log's last record); then the same as running totals: pictures, late ones (held 4+), refreshes
 u32 gFishmodRspCountersSet; // sched.c: which set they are (F3DEX3_ALL: 0 plain, 1-3 profiling A-C)
+// the memory between the frame buffers that the exact_scenes script's logs take (sys_cfb.c)
+#ifdef FISHMOD_STATELOG
+const u32 gFishmodExactLogSize = (COLLOG_FRAMES * 8 + FISHMOD_STATELOG * (9 + 4)) * sizeof(u32);
+#else
+const u32 gFishmodExactLogSize = 0;
+#endif
 u32* gFishmodGfxLog; // graph.c: each frame's graphics hashes, nine words (the collog script's builds)
 u32 gFishmodGfxLogCount;
+#ifdef FISHMOD_STATELOG
+u32 gFishmodGfxLogMax = FISHMOD_STATELOG;
+#else
+u32 gFishmodGfxLogMax = 4000;
+#endif
+u32* gFishmodStateLog; // the state log (FISHMOD_STATELOG): four words a frame: hash, actors, the scene's leg, the frame
+u32 gFishmodStateLogCount;
+u32 gFishmodExactStop; // graph.c: the frame the exactness check stops the game at (0: none)
+volatile u32* gFishmodExactLeg;
+TwoHeadGfxArena* gFishmodExactArenas[4]; // that frame's display lists
 u32 gFishmodGfxDumpAt = 5; // graph.c: the frame whose whole graphics pool is kept in gFishmodGfxDump
 u8* gFishmodGfxDump;
 u32 gFishmodScatterCmdTime[2];    // the prop draw's per-frame commands: time (OSTime, low word) and frames
@@ -1249,16 +1265,69 @@ void Fishmod_DebugPlayUpdate(PlayState* play) {
         void Fishmod_ColLogFrame(u32 frame);
 
         if (gFishmodColLog == NULL) {
+#ifdef FISHMOD_STATELOG
+            // (this script's logs don't fit the heap together: these three go to the Expansion Pak's memory between the
+            // frame buffers, and the audio driver's sample store gets what they leave: sys_cfb.c)
+            gFishmodColLog = (u32*)0x80700000;
+#else
             gFishmodColLog = SYSTEM_ARENA_MALLOC(COLLOG_FRAMES * 8 * sizeof(u32), "../fishmod_debug.c", __LINE__);
+#endif
             gFishmodColLogMax = (gFishmodColLog != NULL) ? COLLOG_FRAMES : 0;
         }
         if (gFishmodGfxLog == NULL) {
             extern u32* gFishmodGfxLog;
 
-            gFishmodGfxLog = SYSTEM_ARENA_MALLOC(4000 * 9 * sizeof(u32), "../fishmod_debug.c", __LINE__);
+#ifdef FISHMOD_STATELOG
+            gFishmodGfxLog = gFishmodColLog + COLLOG_FRAMES * 8;
+#else
+            gFishmodGfxLog = SYSTEM_ARENA_MALLOC(gFishmodGfxLogMax * 9 * sizeof(u32), "../fishmod_debug.c", __LINE__);
             gFishmodGfxDump = SYSTEM_ARENA_MALLOC(sizeof(GfxPool), "../fishmod_debug.c", __LINE__);
+#endif
         }
         Fishmod_ColLogFrame(sPlayFrames);
+    }
+#endif
+#ifdef FISHMOD_STATELOG
+    // the state log (the exact_scenes script): each frame's actors as a hash, for comparing two builds
+    if (gFishmodStateLog == NULL) {
+        gFishmodStateLog = gFishmodGfxLog + gFishmodGfxLogMax * 9;
+        // (a frame to stop at, in the ROM's header: exact_check.py stop)
+        gFishmodExactLeg = &gFishmodSweepLeg;
+        osEPiReadIo(gCartHandle, 0x34, &gFishmodExactStop);
+    }
+    if ((gFishmodStateLog != NULL) && (gFishmodStateLogCount < FISHMOD_STATELOG)) {
+        u32* rec = &gFishmodStateLog[gFishmodStateLogCount++ * 4];
+        u32 h = 2166136261u;
+        u32 n = 0;
+        s32 cat;
+
+        for (cat = 0; cat < ACTORCAT_MAX; cat++) {
+            Actor* actor;
+
+            for (actor = play->actorCtx.actorLists[cat].head; actor != NULL; actor = actor->next, n++) {
+                u8* from[5];
+                s32 len[5];
+                s32 k;
+                s32 i;
+
+                // (no pointers: they move with the code's size)
+#define STATELOG_SPAN(n, a, b) from[n] = (u8*)&actor->a, len[n] = (u8*)&actor->b - (u8*)&actor->a
+                STATELOG_SPAN(0, id, prev);
+                STATELOG_SPAN(1, home, wallPoly);
+                STATELOG_SPAN(2, wallBgId, colChkInfo);
+                STATELOG_SPAN(3, shape.rot, shape.yOffset);
+                STATELOG_SPAN(4, projectedPos, parent);
+                for (k = 0; k < 5; k++) {
+                    for (i = 0; i < len[k]; i++) {
+                        h = (h ^ from[k][i]) * 16777619u;
+                    }
+                }
+            }
+        }
+        rec[0] = h;
+        rec[1] = n;
+        rec[2] = (u32)gFishmodSweepLeg;
+        rec[3] = sPlayFrames;
     }
 #endif
     if ((sScript.flags & FISHMOD_SCRIPT_F_WALK) && (player != NULL) && sPlacedPlayer && (sPlayFrames > 60)) {
