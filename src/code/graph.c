@@ -150,8 +150,8 @@ void Graph_InitTHGA(GraphicsContext* gfxCtx) {
 
 #if FISHMOD_DEBUG
     {
-        // fishmod: with the graphics log on (collog builds), the pool emptied first: parts of an allocation that nothing
-        // writes (a light block's unused lights) would otherwise hold whatever an earlier frame left there
+        // fishmod: with the graphics log on (collog builds), the pool emptied first: parts of an allocation that
+        // nothing writes (a light block's unused lights) would otherwise hold whatever an earlier frame left there
         extern u32* gFishmodGfxLog;
 
         if (gFishmodGfxLog != NULL) {
@@ -451,8 +451,9 @@ void Graph_Update(GraphicsContext* gfxCtx, GameState* gameState) {
 #if FISHMOD_DEBUG
     // fishmod: the graphics log (beside the collision log): a hash of everything this frame hands the RSP (each
     // display list's commands and everything allocated for them: matrices, lights, vertices), to prove a change draws
-    // exactly the same (fishmod/tools/collog.sh with a fifth argument). Nine words a frame: the whole, then each arena's
-    // commands and allocations (work, opa, xlu, overlay). One frame's whole pool can be kept too (gFishmodGfxDumpAt).
+    // exactly the same (fishmod/tools/collog.sh with a fifth argument). Nine words a frame: the whole, then each
+    // arena's commands and allocations (work, opa, xlu, overlay). One frame's whole pool can be kept too
+    // (gFishmodGfxDumpAt).
     {
         extern u32* gFishmodGfxLog;
         extern u32 gFishmodGfxLogCount;
@@ -490,8 +491,10 @@ void Graph_Update(GraphicsContext* gfxCtx, GameState* gameState) {
                 }
                 if ((w1 >> 23) == (0x80000000u >> 23)) {
                     w1 = 0;
-                } else if ((w1 < 0x00800000) && ((op == 0x01) || (op == 0xDA) || (op == 0xDB) || (op == 0xDC) ||
-                                                 (op == 0xDE) || (op == 0xFD) || (op == 0xFE) || (op == 0xFF))) {
+                } else if ((w1 < 0x00800000) &&
+                           ((op == 0x01) || (op == 0xDD) || ((op == 0xE1) && ((w[2] >> 24) == 0xDD)) || (op == 0xDA) ||
+                            (op == 0xDB) || (op == 0xDC) || (op == 0xDE) || (op == 0xFD) || (op == 0xFE) ||
+                            (op == 0xFF))) {
                     w1 = 0;
                 }
                 hc = (hc ^ w1) * 16777619u;
@@ -527,8 +530,7 @@ void Graph_Update(GraphicsContext* gfxCtx, GameState* gameState) {
                         gFishmodExactArenas[k] = arenas[k];
                     }
                     *gFishmodExactLeg = 0xFFFE; // (what the runner waits for)
-                    while (true) {
-                    }
+                    while (true) {}
                 }
             }
         }

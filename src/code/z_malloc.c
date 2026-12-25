@@ -34,6 +34,17 @@ void* ZeldaArena_Malloc(u32 size) {
 
     // TODO re-evaluate "secure" as a translation (in this file and others using "確保")
     ZELDA_ARENA_CHECK_POINTER(ptr, size, "zelda_malloc", T("確保", "Secure"));
+#if FISHMOD_DEBUG
+    {
+        // fishmod: cleared for the exactness check (fishmod_debug.c): the game draws some models before their first
+        // pose is worked out, from what the memory held before
+        extern s32 gFishmodDmaSync;
+
+        if (gFishmodDmaSync && (ptr != NULL)) {
+            bzero(ptr, size);
+        }
+    }
+#endif
     return ptr;
 }
 

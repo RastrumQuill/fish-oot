@@ -1225,6 +1225,7 @@ void EnElf_SpawnSparkles(EnElf* this, PlayState* play, s32 sparkleLife) {
     envColor.r = this->outerColor.r;
     envColor.g = this->outerColor.g;
     envColor.b = this->outerColor.b;
+    envColor.a = 0; // (not drawn, but it was never set)
 
     EffectSsKiraKira_SpawnDispersed(play, &sparklePos, &sparkleVelocity, &sparkleAccel, &primColor, &envColor, 1000,
                                     sparkleLife);
