@@ -1,0 +1,14 @@
+diff --git a/src/code/z_bgcheck.c b/src/code/z_bgcheck.c
+--- a/src/code/z_bgcheck.c
++++ b/src/code/z_bgcheck.c
+@@ -1827,6 +1827,10 @@
+ 
+ s32 BgCheck_SphVsStaticWall(StaticLookup* lookup, CollisionContext* colCtx, u16 xpFlags, f32* outX, f32* outZ,
+                             Vec3f* pos, f32 radius, CollisionPoly** outPoly) {
++    // collision-opt: a cell with no walls: the search's answer (false, nothing written), without the cache below
++    if (lookup->wall.head == SS_NULL) {
++        return false;
++    }
+ #ifdef FISHMOD_WALLCLEAR
+     WallClear* c = &sWallClear[((u32)lookup >> 2) & (WALL_CLEAR_SIZE - 1)];
+ 

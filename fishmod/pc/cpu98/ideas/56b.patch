@@ -1,0 +1,148 @@
+--- a/src/boot/yaz0.c
++++ b/src/boot/yaz0.c
+@@ -1,59 +1,74 @@
+ #include "yaz0.h"
+ 
+ #include "alignment.h"
+-#include "stack_pad.h"
++#include "carthandle.h"
+ #include "ultra64.h"
+-#include "dma.h"
+ 
+ #pragma increment_block_number "gc-eu:0 gc-eu-mq:0 gc-jp:0 gc-jp-ce:0 gc-jp-mq:0 gc-us:0 gc-us-mq:0 ntsc-1.2:128" \
+                                "pal-1.1:128"
+ 
+-ALIGNED(16) u8 sYaz0DataBuffer[0x400];
+-u8* sYaz0DataBufferEnd;
++#define YAZ0_BLOCK_SIZE 0x400
++// Kept free before each block for what is left of the one before it, less than a chunk. Whole cache lines, as the
++// block itself: it's written while the block is still being read from the ROM
++#define YAZ0_CARRY_SIZE 0x20
++// The most a chunk takes: its header and eight copies of 3 bytes
++#define YAZ0_MAX_CHUNK_IN (1 + 8 * 3)
++
++// Two blocks of compressed data: one is read from the ROM while the other is decompressed (aligned by hand: IDO has no
++// ALIGNED)
++u8 sYaz0DataBuffer[0x10 + 2 * (YAZ0_CARRY_SIZE + YAZ0_BLOCK_SIZE)];
++u8* sYaz0Blocks[2];
++s32 sYaz0ReadIdx;    // The block being read
++size_t sYaz0ReadSize; // How much of it, 0 when all the file is read
+ uintptr_t sYaz0CurRomStart;
+ size_t sYaz0CurSize;
+-u8* sYaz0MaxPtr;
++u8* sYaz0DataEnd; // End of the data in the block being decompressed
++u8* sYaz0MaxPtr;  // Past this it may not hold a whole chunk, and there's more to read
++OSMesgQueue sYaz0ReadQueue;
++OSMesg sYaz0ReadMesg;
++OSIoMesg sYaz0ReadIoMesg;
++
++/**
++ * Asks for the next block from the ROM, without waiting for it
++ */
++void Yaz0_StartRead(s32 idx) {
++    size_t size = (sYaz0CurSize < YAZ0_BLOCK_SIZE) ? sYaz0CurSize : YAZ0_BLOCK_SIZE;
++
++    sYaz0ReadIdx = idx;
++    sYaz0ReadSize = size;
++    if (size == 0) {
++        return;
++    }
++
++    osInvalDCache(sYaz0Blocks[idx], YAZ0_BLOCK_SIZE);
++    sYaz0ReadIoMesg.hdr.pri = OS_MESG_PRI_NORMAL;
++    sYaz0ReadIoMesg.hdr.retQueue = &sYaz0ReadQueue;
++    sYaz0ReadIoMesg.devAddr = sYaz0CurRomStart;
++    sYaz0ReadIoMesg.dramAddr = sYaz0Blocks[idx];
++    sYaz0ReadIoMesg.size = size;
++    osEPiStartDma(gCartHandle, &sYaz0ReadIoMesg, OS_READ);
+ 
+-void* Yaz0_FirstDMA(void) {
+-    STACK_PADS(s32, 2);
+-    size_t dmaSize;
+-    size_t bufferSize;
+-
+-    sYaz0MaxPtr = sYaz0DataBufferEnd - 0x19;
+-
+-    bufferSize = sYaz0DataBufferEnd - sYaz0DataBuffer;
+-    dmaSize = (bufferSize > sYaz0CurSize) ? sYaz0CurSize : bufferSize;
+-
+-    DmaMgr_DmaRomToRam(sYaz0CurRomStart, sYaz0DataBuffer, dmaSize);
+-    sYaz0CurRomStart += dmaSize;
+-    sYaz0CurSize -= dmaSize;
+-    return sYaz0DataBuffer;
++    sYaz0CurRomStart += size;
++    sYaz0CurSize -= size;
+ }
+ 
+-void* Yaz0_NextDMA(u8* curSrcPos) {
+-    u8* dst;
+-    size_t restSize;
+-    size_t dmaSize;
+-
+-    restSize = sYaz0DataBufferEnd - curSrcPos;
+-    dst = (restSize & 7) ? (sYaz0DataBuffer - (restSize & 7)) + 8 : sYaz0DataBuffer;
+-
+-    bcopy(curSrcPos, dst, restSize);
+-    dmaSize = (sYaz0DataBufferEnd - dst) - restSize;
+-    if (sYaz0CurSize < dmaSize) {
+-        dmaSize = sYaz0CurSize;
+-    }
++/**
++ * Waits for the block being read, puts the rest of the current one before it and starts reading the next.
++ *
++ * @return where decompression goes on
++ */
++u8* Yaz0_NextBlock(u8* src) {
++    u8* block = sYaz0Blocks[sYaz0ReadIdx];
++    size_t restSize = sYaz0DataEnd - src;
++
++    osRecvMesg(&sYaz0ReadQueue, NULL, OS_MESG_BLOCK);
++    bcopy(src, block - restSize, restSize);
++    sYaz0DataEnd = block + sYaz0ReadSize;
+ 
+-    if (dmaSize != 0) {
+-        DmaMgr_DmaRomToRam(sYaz0CurRomStart, dst + restSize, dmaSize);
+-        sYaz0CurRomStart += dmaSize;
+-        sYaz0CurSize -= dmaSize;
+-        if (sYaz0CurSize == 0) {
+-            sYaz0MaxPtr = dst + restSize + dmaSize;
+-        }
+-    }
++    Yaz0_StartRead(sYaz0ReadIdx ^ 1);
++    sYaz0MaxPtr = (sYaz0ReadSize != 0) ? sYaz0DataEnd - YAZ0_MAX_CHUNK_IN : (u8*)0xFFFFFFFF;
+ 
+-    return dst;
++    return block - restSize;
+ }
+ 
+ typedef struct Yaz0Header {
+@@ -90,8 +105,8 @@
+     src += sizeof(Yaz0Header);
+ 
+     do {
+-        if ((sYaz0MaxPtr < src) && (sYaz0CurSize != 0)) {
+-            src = Yaz0_NextDMA(src);
++        if (src > sYaz0MaxPtr) {
++            src = Yaz0_NextBlock(src);
+         }
+ 
+         chunkHeader = *src++;
+@@ -178,6 +193,16 @@
+ void Yaz0_Decompress(uintptr_t romStart, u8* dst, size_t size) {
+     sYaz0CurRomStart = romStart;
+     sYaz0CurSize = size;
+-    sYaz0DataBufferEnd = sYaz0DataBuffer + sizeof(sYaz0DataBuffer);
+-    Yaz0_DecompressImpl(Yaz0_FirstDMA(), dst);
++    sYaz0Blocks[0] = (u8*)ALIGN16((uintptr_t)sYaz0DataBuffer) + YAZ0_CARRY_SIZE;
++    sYaz0Blocks[1] = sYaz0Blocks[0] + YAZ0_BLOCK_SIZE + YAZ0_CARRY_SIZE;
++    osCreateMesgQueue(&sYaz0ReadQueue, &sYaz0ReadMesg, 1);
++
++    Yaz0_StartRead(0);
++    sYaz0DataEnd = sYaz0Blocks[1];
++    Yaz0_DecompressImpl(Yaz0_NextBlock(sYaz0DataEnd), dst);
++
++    if (sYaz0ReadSize != 0) {
++        // The end of the file was in the block before the last (its padding goes on)
++        osRecvMesg(&sYaz0ReadQueue, NULL, OS_MESG_BLOCK);
++    }
+ }

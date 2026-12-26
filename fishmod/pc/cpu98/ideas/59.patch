@@ -1,0 +1,23 @@
+--- a/src/overlays/actors/ovl_Bg_Dy_Yoseizo/z_bg_dy_yoseizo.c
++++ b/src/overlays/actors/ovl_Bg_Dy_Yoseizo/z_bg_dy_yoseizo.c
+@@ -960,6 +960,7 @@
+     BgDyYoseizoEffect* effect;
+     f32 targetPitch;
+     f32 targetYaw;
++    s32 sfxRequested = false;
+ 
+     effect = this->effects;
+     player = GET_PLAYER(play);
+@@ -974,7 +975,11 @@
+                 effect->vel.y += effect->accel.y;
+                 effect->vel.z += effect->accel.z;
+             } else {
+-                Actor_PlaySfx(&this->actor, NA_SE_EV_HEALING - SFX_FLAG);
++                // Once a frame: the same request again would only find the sound that the first one started or kept
++                if (!sfxRequested) {
++                    sfxRequested = true;
++                    Actor_PlaySfx(&this->actor, NA_SE_EV_HEALING - SFX_FLAG);
++                }
+                 offset = player->actor.world.pos;
+                 offset.y = player->actor.world.pos.y - 150.0f;
+                 offset.z = player->actor.world.pos.z - 50.0f;

@@ -1,0 +1,42 @@
+--- a/src/code/z_construct.c
++++ b/src/code/z_construct.c
+@@ -254,6 +254,11 @@
+     // Only Japanese text reads these glyphs, for the player's name (Message_Decode)
+     if (gSaveContext.language == LANGUAGE_JPN) {
+         Font_LoadOrderedFont(font);
++    } else {
++        // Font_LoadChar takes the other text's glyphs from here
++        DMA_REQUEST_SYNC(font->fontBuf, (uintptr_t)_nes_font_staticSegmentRomStart,
++                         (uintptr_t)_nes_font_staticSegmentRomEnd - (uintptr_t)_nes_font_staticSegmentRomStart,
++                         "../z_construct.c", UNK_LINE);
+     }
+ #else
+     Font_LoadOrderedFont(font);
+--- a/src/code/z_kanfont.c
++++ b/src/code/z_kanfont.c
+@@ -10,6 +10,7 @@
+ #include "dma.h"
+ #include "font.h"
+ #include "message.h"
++#include "save.h"
+ 
+ /**
+  * Loads a texture from kanji for the requested `character` into the character texture buffer
+@@ -32,6 +33,17 @@
+ void Font_LoadChar(Font* font, u8 character, u16 codePointIndex) {
+     s32 offset = character * FONT_CHAR_TEX_SIZE;
+ 
++#if OOT_NTSC && !PLATFORM_IQUE
++    // Message_Init loaded all of nes_font_static to the font buffer, unless it holds the Japanese text's glyphs
++    if (gSaveContext.language != LANGUAGE_JPN &&
++        offset < (s32)((uintptr_t)_nes_font_staticSegmentRomEnd - (uintptr_t)_nes_font_staticSegmentRomStart)) {
++        bcopy(&font->fontBuf[offset], &font->charTexBuf[codePointIndex], FONT_CHAR_TEX_SIZE);
++        // As the RDP reads it from memory
++        osWritebackDCache(&font->charTexBuf[codePointIndex], FONT_CHAR_TEX_SIZE);
++        return;
++    }
++#endif
++
+     DMA_REQUEST_SYNC(&font->charTexBuf[codePointIndex], (uintptr_t)_nes_font_staticSegmentRomStart + offset,
+                      FONT_CHAR_TEX_SIZE, "../z_kanfont.c", 93);
+ }

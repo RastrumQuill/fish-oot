@@ -1,0 +1,57 @@
+--- a/src/code/z_kankyo.c
++++ b/src/code/z_kankyo.c
+@@ -1808,7 +1808,7 @@
+     f32 x280;
+     f32 z280;
+     UNUSED Vec3f zeroVec = { 0.0f, 0.0f, 0.0f };
+-    Vec3f windDirection = { 0.0f, 0.0f, 0.0f };
++    MtxF rainMtxF;
+     Player* player = GET_PLAYER(play);
+ 
+ #if OOT_VERSION < PAL_1_0
+@@ -1841,6 +1841,16 @@
+             gDPPipeSync(POLY_XLU_DISP++);
+             gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 150, 255, 255, 30);
+             POLY_XLU_DISP = Gfx_SetupDL(POLY_XLU_DISP, SETUPDL_20);
++
++            // The wind is the same for all the drops, and with it their turn about y: only the place of each and its
++            // tilt are random.
++            vec.x = play->envCtx.windDirection.x;
++            vec.y = play->envCtx.windDirection.y + 500.0f;
++            vec.z = play->envCtx.windDirection.z;
++            length = sqrtf(SQXZ(vec));
++            rotY = Math_Atan2F(vec.z, vec.x);
++            Matrix_RotateY(-rotY, MTXMODE_NEW);
++            Matrix_Get(&rainMtxF);
+         }
+ 
+         // draw rain drops
+@@ -1849,22 +1859,14 @@
+             temp1 = Rand_ZeroOne();
+             temp3 = Rand_ZeroOne();
+ 
+-            Matrix_Translate((temp2 - 0.7f) * 100.0f + x50, (temp1 - 0.7f) * 100.0f + y50,
+-                             (temp3 - 0.7f) * 100.0f + z50, MTXMODE_NEW);
+-
+-            windDirection.x = play->envCtx.windDirection.x;
+-            windDirection.y = play->envCtx.windDirection.y;
+-            windDirection.z = play->envCtx.windDirection.z;
+-
+-            vec.x = windDirection.x;
+-            vec.y = windDirection.y + 500.0f + Rand_ZeroOne() * 200.0f;
+-            vec.z = windDirection.z;
+-            length = sqrtf(SQXZ(vec));
++            // (a translation times a rotation is the rotation with the translation in its last column)
++            rainMtxF.xw = (temp2 - 0.7f) * 100.0f + x50;
++            rainMtxF.yw = (temp1 - 0.7f) * 100.0f + y50;
++            rainMtxF.zw = (temp3 - 0.7f) * 100.0f + z50;
++            Matrix_Put(&rainMtxF);
+ 
+             gSPMatrix(POLY_XLU_DISP++, &D_01000000, G_MTX_NOPUSH | G_MTX_MUL | G_MTX_MODELVIEW);
+-            rotX = Math_Atan2F(length, -vec.y);
+-            rotY = Math_Atan2F(vec.z, vec.x);
+-            Matrix_RotateY(-rotY, MTXMODE_APPLY);
++            rotX = Math_Atan2F(length, -(vec.y + Rand_ZeroOne() * 200.0f));
+             Matrix_RotateX(M_PI / 2 - rotX, MTXMODE_APPLY);
+             Matrix_Scale(0.4f, 1.2f, 0.4f, MTXMODE_APPLY);
+             MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_kankyo.c", 2887);

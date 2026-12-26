@@ -1,0 +1,49 @@
+diff --git a/src/overlays/actors/ovl_En_Fishmod/fishmod_manager.c b/src/overlays/actors/ovl_En_Fishmod/fishmod_manager.c
+--- a/src/overlays/actors/ovl_En_Fishmod/fishmod_manager.c
++++ b/src/overlays/actors/ovl_En_Fishmod/fishmod_manager.c
+@@ -64,6 +64,7 @@
+ 
+ static FishmodRosterFish sRoster[FISHMOD_ROSTER_MAX];
+ static s32 sRosterCount;
++static Vec2f sRosterHomes[FISHMOD_ROSTER_MAX]; // each record's home across the ground (x, z), packed for Roster_Crowd
+ static s32 sRosterDay; // the day the roster was made for (morning can come while Link is still there)
+ static u32 sRosterClock; // manager updates so far: unspawned fish travel by it
+ static EnFishmod* sManager;
+@@ -158,14 +159,15 @@
+     }
+ }
+ 
+-/** How many of the roster's homes so far are within HOME_CROWD_DIST of a point (across the ground). */
++/** How many of the roster's homes so far are within HOME_CROWD_DIST of a point (across the ground), up to
++ * HOME_CROWD_MAX: past it the caller has its answer. */
+ static s32 Roster_Crowd(Vec3f* pos) {
+     s32 n = 0;
+     s32 i;
+ 
+-    for (i = 0; i < sRosterCount; i++) {
+-        f32 dx = sRoster[i].home.x - pos->x;
+-        f32 dz = sRoster[i].home.z - pos->z;
++    for (i = 0; (i < sRosterCount) && (n < HOME_CROWD_MAX); i++) {
++        f32 dx = sRosterHomes[i].x - pos->x;
++        f32 dz = sRosterHomes[i].y - pos->z;
+ 
+         if (SQ(dx) + SQ(dz) < SQ(HOME_CROWD_DIST)) {
+             n++;
+@@ -309,6 +311,8 @@
+             rec->mood.fear = 0;
+             rec->mood.shy = 0;
+             rec->leader = sRosterCount;
++            sRosterHomes[sRosterCount].x = rec->home.x;
++            sRosterHomes[sRosterCount].y = rec->home.z;
+             sRosterCount++;
+             // schooling fish: the rest of its school around it, about its size (they count toward the total)
+             if (species->schoolMax > 0) {
+@@ -331,6 +335,8 @@
+                     mate->look = (u8)Fishmod_RandZeroFloat(gFishmodRngNow, 256.0f);
+                     mate->mood.hunger = 40 + ((sRosterCount * 97 + play->sceneId * 31) % 170);
+                     mate->leader = leader;
++                    sRosterHomes[sRosterCount].x = mate->home.x;
++                    sRosterHomes[sRosterCount].y = mate->home.z;
+                     sRosterCount++;
+                     n++;
+                 }

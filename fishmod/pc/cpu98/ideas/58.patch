@@ -1,0 +1,57 @@
+--- a/src/libultra/os/sendmesg.c
++++ b/src/libultra/os/sendmesg.c
+@@ -14,7 +14,11 @@
+         }
+     }
+ 
+-    index = (mq->first + mq->validCount) % mq->msgCount;
++    // (first < msgCount and validCount < msgCount: one subtraction is the modulo)
++    index = mq->first + mq->validCount;
++    if (index >= mq->msgCount) {
++        index -= mq->msgCount;
++    }
+     mq->msg[index] = msg;
+     mq->validCount++;
+ 
+--- a/src/libultra/os/recvmesg.c
++++ b/src/libultra/os/recvmesg.c
+@@ -17,7 +17,7 @@
+         *msg = mq->msg[mq->first];
+     }
+ 
+-    mq->first = (mq->first + 1) % mq->msgCount;
++    mq->first = (mq->first + 1 < mq->msgCount) ? mq->first + 1 : 0;
+     mq->validCount--;
+ 
+     if (mq->fullqueue->next != NULL) {
+--- a/src/libultra/os/jammesg.c
++++ b/src/libultra/os/jammesg.c
+@@ -13,7 +13,7 @@
+         }
+     }
+ 
+-    mq->first = (mq->first + mq->msgCount - 1) % mq->msgCount;
++    mq->first = ((mq->first != 0) ? mq->first : mq->msgCount) - 1;
+     mq->msg[mq->first] = msg;
+     mq->validCount++;
+     if (mq->mtqueue->next != NULL) {
+--- a/src/libultra/os/exceptasm.s
++++ b/src/libultra/os/exceptasm.s
+@@ -709,12 +709,14 @@
+     lw      t4, MQ_MSGCOUNT(t1)
+     bge     t3, t4, send_done
+ 
+-    /* Add validcount to first and modulo with msgcount */
++    /* Add validcount to first and modulo with msgcount: both are less than it, so subtracting it once is enough */
+     lw      t5, MQ_FIRST(t1)
+     addu    t5, t5, t3
+-    rem     t5, t5, t4
++    blt     t5, t4, 1f
++    subu    t5, t5, t4
++1:
+     lw      t4, MQ_MSG(t1)
+-    mul     t5, t5, 4
++    sll     t5, t5, 2
+     addu    t4, t4, t5
+     /* Post the message to the message queue */
+     lw      t5, 4(t2)

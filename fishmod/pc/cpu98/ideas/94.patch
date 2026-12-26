@@ -1,0 +1,79 @@
+--- a/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c
++++ b/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c
+@@ -625,13 +625,13 @@
+     f32 dy;
+     f32 dz;
+     f32 maxDist;
+-    f32 temp;
+     f32 baseX;
+     f32 baseY;
+     f32 baseZ;
+     UNUSED Vec3f vec1 = { 0.0f, 0.0f, 0.0f };
+     UNUSED Vec3f vec2 = { 0.0f, 0.0f, 0.0f };
+     s16 i;
++    void* dustTex;
+     STACK_PADS(s32, 2);
+ 
+     if (!(play->cameraPtrs[CAM_ID_MAIN]->stateFlags & CAM_STATE_CAMERA_IN_WATER)) {
+@@ -646,20 +646,26 @@
+             }
+         }
+ 
++        if (play->envCtx.precipitation[PRECIP_SNOW_CUR] > 0) {
++            // the point in front of the camera is the same for all the flakes
++            dx = play->view.at.x - play->view.eye.x;
++            dy = play->view.at.y - play->view.eye.y;
++            dz = play->view.at.z - play->view.eye.z;
++            dist = sqrtf(SQ(dx) + SQ(dy) + SQ(dz));
++
++            baseX = play->view.eye.x + dx / dist * 80.0f;
++            baseY = play->view.eye.y + dy / dist * 80.0f;
++            baseZ = play->view.eye.z + dz / dist * 80.0f;
++        }
++        dustTex = SEGMENTED_TO_VIRTUAL(gDust5Tex);
++
+         for (i = 0; i < play->envCtx.precipitation[PRECIP_SNOW_CUR]; i++) {
+             switch (this->effects[i].state) {
+                 case 0:
+                     // spawn in front of the camera
+-                    dx = play->view.at.x - play->view.eye.x;
+-                    dy = play->view.at.y - play->view.eye.y;
+-                    dz = play->view.at.z - play->view.eye.z;
+-                    dist = sqrtf(SQ(dx) + SQ(dy) + SQ(dz));
+-
+-                    // fake
+-                    temp = dz / dist;
+-                    this->effects[i].base.x = play->view.eye.x + dx / dist * 80.0f;
+-                    this->effects[i].base.y = play->view.eye.y + dy / dist * 80.0f;
+-                    this->effects[i].base.z = play->view.eye.z + temp * 80.0f;
++                    this->effects[i].base.x = baseX;
++                    this->effects[i].base.y = baseY;
++                    this->effects[i].base.z = baseZ;
+ 
+                     this->effects[i].pos.x = (Rand_ZeroOne() - 0.5f) * 160.0f;
+                     this->effects[i].pos.y = 80.0f;
+@@ -674,15 +680,6 @@
+                     break;
+ 
+                 case 1:
+-                    dx = play->view.at.x - play->view.eye.x;
+-                    dy = play->view.at.y - play->view.eye.y;
+-                    dz = play->view.at.z - play->view.eye.z;
+-                    dist = sqrtf(SQ(dx) + SQ(dy) + SQ(dz));
+-
+-                    baseX = play->view.eye.x + dx / dist * 80.0f;
+-                    baseY = play->view.eye.y + dy / dist * 80.0f;
+-                    baseZ = play->view.eye.z + dz / dist * 80.0f;
+-
+                     this->effects[i].dirPhase.x += 0.049999997f * Rand_ZeroOne();
+                     this->effects[i].dirPhase.z += 0.049999997f * Rand_ZeroOne();
+                     this->effects[i].pos.x += sinf(this->effects[i].dirPhase.x * 0.01f);
+@@ -742,7 +739,7 @@
+ 
+             MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, play->state.gfxCtx, "../z_object_kankyo.c", 1107);
+ 
+-            gSPSegment(POLY_XLU_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(gDust5Tex));
++            gSPSegment(POLY_XLU_DISP++, 0x08, dustTex);
+ 
+             Gfx_SetupDL_61Xlu(play->state.gfxCtx);
+             gSPMatrix(POLY_XLU_DISP++, &D_01000000, G_MTX_NOPUSH | G_MTX_MUL | G_MTX_MODELVIEW);

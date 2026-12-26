@@ -1,0 +1,198 @@
+--- a/src/overlays/actors/ovl_Boss_Va/z_boss_va.c
++++ b/src/overlays/actors/ovl_Boss_Va/z_boss_va.c
+@@ -403,6 +403,9 @@
+ static s16 sSubCamId = SUB_CAM_ID_DONE;
+ 
+ static BossVaEffect sEffects[BOSS_VA_EFFECT_COUNT];
++// fish-oot: every effect before this one is in use, so the search for the first free one starts here (raised by each
++// spawn, lowered by BossVa_FreeEffect)
++static s16 sFirstFreeEffect;
+ static u8 sBodyState;
+ static u8 sFightPhase;
+ static s8 sCsState;
+@@ -715,6 +718,7 @@
+                 }
+ 
+                 Lib_MemSet((u8*)sEffects, BOSS_VA_EFFECT_COUNT * sizeof(BossVaEffect), 0);
++                sFirstFreeEffect = 0;
+                 if (sCsState < BOSSVA_BATTLE) {
+                     BossVa_SetupIntro(this);
+                 } else {
+@@ -3301,6 +3305,13 @@
+ 
+ UNUSED static s32 sUnkValue = 0x009B0000; // Possibly a color
+ 
++static inline void BossVa_FreeEffect(BossVaEffect* effect, s16 i) {
++    effect->type = VA_NONE;
++    if (i < sFirstFreeEffect) {
++        sFirstFreeEffect = i;
++    }
++}
++
+ void BossVa_UpdateEffects(PlayState* play) {
+     BossVaEffect* effect = sEffects;
+     Player* player = GET_PLAYER(play);
+@@ -3367,7 +3378,7 @@
+                 if (effect->primColor[3] < 0) {
+                     effect->primColor[3] = 0;
+                     effect->timer = 0;
+-                    effect->type = VA_NONE;
++                    BossVa_FreeEffect(effect, i);
+                 }
+             }
+         }
+@@ -3379,7 +3390,7 @@
+                 if (effect->primColor[3] < 0) {
+                     effect->primColor[3] = 0;
+                     effect->timer = 0;
+-                    effect->type = VA_NONE;
++                    BossVa_FreeEffect(effect, i);
+                 }
+             }
+         }
+@@ -3399,7 +3410,7 @@
+                 if (effect->primColor[3] < 0) {
+                     effect->primColor[3] = 0;
+                     effect->timer = 0;
+-                    effect->type = VA_NONE;
++                    BossVa_FreeEffect(effect, i);
+                 }
+             }
+         }
+@@ -3410,7 +3421,7 @@
+             if (effect->primColor[3] <= 0) {
+                 effect->primColor[3] = 0;
+                 effect->timer = 0;
+-                effect->type = VA_NONE;
++                BossVa_FreeEffect(effect, i);
+             }
+         }
+ 
+@@ -3435,7 +3446,7 @@
+                     effect->accel = effect->velocity = sZeroVec;
+                 }
+                 if (!effect->timer) {
+-                    effect->type = VA_NONE;
++                    BossVa_FreeEffect(effect, i);
+                 }
+             } else {
+                 if (effect->timer < 20) {
+@@ -3447,7 +3458,7 @@
+             }
+ 
+             if (!effect->timer) {
+-                effect->type = VA_NONE;
++                BossVa_FreeEffect(effect, i);
+             }
+         }
+ 
+@@ -3470,12 +3481,12 @@
+                 }
+ 
+                 if (!effect->timer) {
+-                    effect->type = VA_NONE;
++                    BossVa_FreeEffect(effect, i);
+                 }
+ 
+             } else if (effect->mode == GORE_FADING) {
+                 if (effect->timer == 0) {
+-                    effect->type = VA_NONE;
++                    BossVa_FreeEffect(effect, i);
+                     if (1) {}
+                 }
+ 
+@@ -3504,7 +3515,7 @@
+                 case TUMOR_UNUSED:
+                     if (effect->timer == 0) {
+                         yaw = Math_Vec3f_Yaw(&refActor->actor.world.pos, &effect->pos);
+-                        effect->type = VA_NONE;
++                        BossVa_FreeEffect(effect, i);
+                         BossVa_BloodSplatter(play, effect, yaw, effect->scale * 4500.0f, 1);
+                         BossVa_Gore(play, effect, yaw, effect->scale * 1.2f);
+                     }
+@@ -3512,7 +3523,7 @@
+                 case TUMOR_BODY:
+                 case TUMOR_ARM:
+                     if (refActor->burst) {
+-                        effect->type = VA_NONE;
++                        BossVa_FreeEffect(effect, i);
+                         yaw = Math_Vec3f_Yaw(&refActor->actor.world.pos, &effect->pos);
+                         BossVa_BloodSplatter(play, effect, yaw, effect->scale * 4500.0f, 1);
+                         BossVa_Gore(play, effect, yaw, effect->scale * 1.2f);
+@@ -3740,8 +3751,9 @@
+     Vec3f tempVec;
+     s16 i;
+ 
+-    for (i = 0; i < BOSS_VA_EFFECT_COUNT; i++, effect++) {
++    for (i = sFirstFreeEffect, effect += i; i < BOSS_VA_EFFECT_COUNT; i++, effect++) {
+         if (effect->type == VA_NONE) {
++            sFirstFreeEffect = i + 1;
+             effect->type = VA_LARGE_SPARK;
+             effect->parent = this;
+             effect->pos = pos;
+@@ -3798,8 +3810,9 @@
+     Vec3f pos = { 0.0f, -1000.0f, 0.0f };
+     s16 i;
+ 
+-    for (i = 0; i < BOSS_VA_EFFECT_COUNT; i++, effect++) {
++    for (i = sFirstFreeEffect, effect += i; i < BOSS_VA_EFFECT_COUNT; i++, effect++) {
+         if (effect->type == VA_NONE) {
++            sFirstFreeEffect = i + 1;
+             effect->type = VA_SPARK_BALL;
+             effect->parent = this;
+ 
+@@ -3830,8 +3843,9 @@
+     Vec3f velocity = { 0.0f, 0.0f, 0.0f };
+     f32 xzVel;
+ 
+-    for (i = 0; i < BOSS_VA_EFFECT_COUNT; i++, effect++) {
++    for (i = sFirstFreeEffect, effect += i; i < BOSS_VA_EFFECT_COUNT; i++, effect++) {
+         if (effect->type == VA_NONE) {
++            sFirstFreeEffect = i + 1;
+             effect->type = VA_BLOOD;
+             effect->pos = *pos;
+             effect->mode = BLOOD_DROPLET;
+@@ -3860,8 +3874,9 @@
+     Vec3f accel = { 0.0f, 0.0f, 0.0f };
+     Vec3f velocity;
+ 
+-    for (i = 0; i < BOSS_VA_EFFECT_COUNT; i++, effect++) {
++    for (i = sFirstFreeEffect, effect += i; i < BOSS_VA_EFFECT_COUNT; i++, effect++) {
+         if (effect->type == VA_NONE) {
++            sFirstFreeEffect = i + 1;
+             effect->type = VA_BLOOD;
+             effect->pos = *pos;
+ 
+@@ -3893,8 +3908,9 @@
+     Vec3f pos = { 0.0f, -1000.0f, 0.0f };
+     s16 i;
+ 
+-    for (i = 0; i < BOSS_VA_EFFECT_COUNT; i++, effect++) {
++    for (i = sFirstFreeEffect, effect += i; i < BOSS_VA_EFFECT_COUNT; i++, effect++) {
+         if (effect->type == VA_NONE) {
++            sFirstFreeEffect = i + 1;
+             effect->type = VA_TUMOR;
+             effect->parent = this;
+             effect->pos = pos;
+@@ -3927,8 +3943,9 @@
+     Vec3f accel = { 0.0f, 0.0f, 0.0f };
+     Vec3f velocity;
+ 
+-    for (i = 0; i < BOSS_VA_EFFECT_COUNT; i++, effect++) {
++    for (i = sFirstFreeEffect, effect += i; i < BOSS_VA_EFFECT_COUNT; i++, effect++) {
+         if (effect->type == VA_NONE) {
++            sFirstFreeEffect = i + 1;
+             effect->type = VA_GORE;
+             effect->pos = *pos;
+             effect->scaleMod = 0.0f;
+@@ -3969,8 +3986,9 @@
+     UNUSED Vec3f unused = { 0.0f, -1000.0f, 0.0f };
+     s16 i;
+ 
+-    for (i = 0; i < BOSS_VA_EFFECT_COUNT; i++, effect++) {
++    for (i = sFirstFreeEffect, effect += i; i < BOSS_VA_EFFECT_COUNT; i++, effect++) {
+         if (effect->type == VA_NONE) {
++            sFirstFreeEffect = i + 1;
+             effect->type = VA_ZAP_CHARGE;
+             effect->parent = this;
+             effect->pos = *pos;

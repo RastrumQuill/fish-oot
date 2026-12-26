@@ -1,0 +1,68 @@
+--- a/src/code/z_eff_shield_particle.c
++++ b/src/code/z_eff_shield_particle.c
+@@ -5,6 +5,7 @@
+ #include "printf.h"
+ #include "terminal.h"
+ #include "translation.h"
++#include "z_lib.h"
+ #include "effect.h"
+ #include "light.h"
+ #include "play_state.h"
+@@ -192,9 +193,12 @@
+ 
+         for (elem = &this->elements[0]; elem < &this->elements[this->numElements]; elem++) {
+             Mtx* mtx;
+-            MtxF sp104;
+             MtxF spC4;
+-            MtxF sp84;
++            f32 sinYaw;
++            f32 cosYaw;
++            f32 sinPitch;
++            f32 cosPitch;
++            f32 scaleX;
+             f32 temp1 = (s16)((elem->endX + elem->startX) * 0.5f);
+             f32 temp2 = elem->endX - elem->startX;
+             f32 temp3 = (s16)((temp2 * (1.0f / 64.0f)) / 0.02f);
+@@ -203,15 +207,33 @@
+                 temp3 = 1.0f;
+             }
+ 
+-            SkinMatrix_SetTranslate(&spC4, this->position.x, this->position.y, this->position.z);
+-            SkinMatrix_SetRotateZYX(&sp104, 0, elem->yaw, 0);
+-            SkinMatrix_MtxFMtxFMult(&spC4, &sp104, &sp84);
+-            SkinMatrix_SetRotateZYX(&sp104, 0, 0, elem->pitch);
+-            SkinMatrix_MtxFMtxFMult(&sp84, &sp104, &spC4);
+-            SkinMatrix_SetTranslate(&sp104, temp1, 0.0f, 0.0f);
+-            SkinMatrix_MtxFMtxFMult(&spC4, &sp104, &sp84);
+-            SkinMatrix_SetScale(&sp104, temp3 * 0.02f, 0.02f, 0.02f);
+-            SkinMatrix_MtxFMtxFMult(&sp84, &sp104, &spC4);
++            // translation(position) * rotation(yaw about y) * rotation(pitch about z) * translation(temp1 along x) *
++            // scale, written as the products come out (the rest of their terms are times 0 or 1)
++            sinYaw = Math_SinS(elem->yaw);
++            cosYaw = Math_CosS(elem->yaw);
++            sinPitch = Math_SinS(elem->pitch);
++            cosPitch = Math_CosS(elem->pitch);
++            scaleX = temp3 * 0.02f;
++
++            spC4.xx = cosYaw * cosPitch;
++            spC4.yx = sinPitch;
++            spC4.zx = -sinYaw * cosPitch;
++            spC4.wx = 0.0f;
++            spC4.xy = (-cosYaw * sinPitch) * 0.02f;
++            spC4.yy = cosPitch * 0.02f;
++            spC4.zy = (sinYaw * sinPitch) * 0.02f;
++            spC4.wy = 0.0f;
++            spC4.xz = sinYaw * 0.02f;
++            spC4.yz = 0.0f;
++            spC4.zz = cosYaw * 0.02f;
++            spC4.wz = 0.0f;
++            spC4.xw = (spC4.xx * temp1) + this->position.x;
++            spC4.yw = (spC4.yx * temp1) + this->position.y;
++            spC4.zw = (spC4.zx * temp1) + this->position.z;
++            spC4.ww = 1.0f;
++            spC4.xx *= scaleX;
++            spC4.yx *= scaleX;
++            spC4.zx *= scaleX;
+ 
+             mtx = SkinMatrix_MtxFToNewMtx(gfxCtx, &spC4);
+             if (mtx == NULL) {

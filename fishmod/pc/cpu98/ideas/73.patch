@@ -1,0 +1,77 @@
+--- a/src/overlays/actors/ovl_Boss_Mo/z_boss_mo.c
++++ b/src/overlays/actors/ovl_Boss_Mo/z_boss_mo.c
+@@ -252,11 +252,15 @@
+     }
+ }
+ 
+-void BossMo_SpawnDroplet(s16 type, BossMoEffect* effect, Vec3f* pos, Vec3f* vel, f32 scale) {
+-    s16 i;
++/**
++ * fish-oot: BossMo_SpawnDroplet for a burst of them. The search starts at slot `i`, and the slot after the one filled
++ * is returned (290 once there is none), for the next droplet of the burst to start at: nothing frees a slot during a
++ * burst, so all the slots before it are still taken, and the first free one is the same.
++ */
++s16 BossMo_SpawnDropletFrom(s16 i, s16 type, BossMoEffect* effect, Vec3f* pos, Vec3f* vel, f32 scale) {
+     Vec3f gravity = { 0.0f, -1.0f, 0.0f };
+ 
+-    for (i = 0; i < 290; i++, effect++) {
++    for (effect += i; i < 290; i++, effect++) {
+         if (effect->type == MO_FX_NONE) {
+             effect->type = type;
+             effect->pos = *pos;
+@@ -268,9 +272,14 @@
+             effect->scale = scale;
+             effect->fwork[MO_FX_SPREAD_RATE] = 1.0f;
+             effect->stopTimer = 0;
+-            break;
++            return i + 1;
+         }
+     }
++    return i;
++}
++
++void BossMo_SpawnDroplet(s16 type, BossMoEffect* effect, Vec3f* pos, Vec3f* vel, f32 scale) {
++    BossMo_SpawnDropletFrom(0, type, effect, pos, vel, scale);
+ }
+ 
+ void BossMo_SpawnStillDroplet(BossMoEffect* effect, Vec3f* pos, f32 scale) {
+@@ -1109,6 +1118,8 @@
+                 this->actor.world.pos.y += this->actor.velocity.y;
+                 this->actor.velocity.y -= 1.0f;
+                 if (this->actor.world.pos.y < -250.0f) {
++                    s16 slot = 0;
++
+                     this->actor.world.pos.y = -250.0f;
+                     this->actor.velocity.y = 0.0;
+                     this->drawActor = false;
+@@ -1133,8 +1144,8 @@
+                             spD4.y = -280.0f;
+                         }
+                         spD4.z += spE0.z * 3.0f;
+-                        BossMo_SpawnDroplet(MO_FX_DROPLET, (BossMoEffect*)play->specialEffects, &spD4, &spE0,
+-                                            ((300 - indS1) * .0015f) + 0.13f);
++                        slot = BossMo_SpawnDropletFrom(slot, MO_FX_DROPLET, (BossMoEffect*)play->specialEffects, &spD4,
++                                                       &spE0, ((300 - indS1) * .0015f) + 0.13f);
+                     }
+                     Actor_SpawnAsChild(&play->actorCtx, &this->actor, play, ACTOR_DOOR_WARP1, this->actor.world.pos.x,
+                                        -280.0f, this->actor.world.pos.z, 0, 0, 0, WARP_DUNGEON_ADULT);
+@@ -1587,6 +1598,8 @@
+                 Actor_PlaySfx(&this->actor, NA_SE_EN_MOFER_DEAD - SFX_FLAG);
+             }
+             if (this->timers[0] == 20) {
++                s16 slot = 0;
++
+                 for (i = 0; i < 300; i++) {
+                     velocity.x = Rand_CenteredFloat(10.0f);
+                     velocity.y = Rand_CenteredFloat(10.0f);
+@@ -1595,8 +1608,8 @@
+                     pos.x += 2.0f * velocity.x;
+                     pos.y += 2.0f * velocity.y;
+                     pos.z += 2.0f * velocity.z;
+-                    BossMo_SpawnDroplet(MO_FX_DROPLET, (BossMoEffect*)play->specialEffects, &pos, &velocity,
+-                                        Rand_ZeroFloat(0.08f) + 0.13f);
++                    slot = BossMo_SpawnDropletFrom(slot, MO_FX_DROPLET, (BossMoEffect*)play->specialEffects, &pos,
++                                                   &velocity, Rand_ZeroFloat(0.08f) + 0.13f);
+                 }
+                 this->drawActor = false;
+                 this->actor.flags &= ~ACTOR_FLAG_ATTENTION_ENABLED;

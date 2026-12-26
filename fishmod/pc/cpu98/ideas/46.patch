@@ -1,0 +1,54 @@
+--- a/src/code/z_message.c
++++ b/src/code/z_message.c
+@@ -2810,6 +2810,16 @@
+     msgCtx->textboxColorAlphaCurrent = msgCtx->textboxColorAlphaTarget;
+ }
+ 
++/**
++ * Blanks the first 48 character textures: the glyph of MESSAGE_WIDE_CHAR_SPACE in the kanji segment is all zeros
++ */
++static void Message_ClearCharTextures(Font* font) {
++#if OOT_NTSC
++    bzero(font->charTexBuf, 48 * FONT_CHAR_TEX_SIZE);
++    osWritebackDCache(font->charTexBuf, 48 * FONT_CHAR_TEX_SIZE);
++#endif
++}
++
+ void Message_StartOcarinaImpl(PlayState* play, u16 ocarinaActionId) {
+     static u16 sOcarinaSongFlagsMap[] = {
+         (1 << OCARINA_SONG_MINUET),
+@@ -2828,10 +2838,8 @@
+     };
+     MessageContext* msgCtx = &play->msgCtx;
+     Font* font = &msgCtx->font;
+-    s16 j;
+     s16 i;
+     s16 noStopDoAction;
+-    s32 k;
+ 
+     PRINTF_COLOR_GREEN();
+ 
+@@ -2936,10 +2944,7 @@
+         gSaveContext.hudVisibilityMode = HUD_VISIBILITY_NO_CHANGE;
+         Interface_ChangeHudVisibilityMode(HUD_VISIBILITY_NOTHING);
+     }
+-    for (k = 0, j = 0; j < 48; j++) {
+-        Font_LoadCharWide(font, MESSAGE_WIDE_CHAR_SPACE, k);
+-        k += FONT_CHAR_TEX_SIZE;
+-    }
++    Message_ClearCharTextures(font);
+ }
+ 
+ void Message_StartOcarina(PlayState* play, u16 ocarinaActionId) {
+@@ -3124,10 +3129,7 @@
+                 break;
+             case MSGMODE_TEXT_CONTINUING:
+                 if (msgCtx->stateTimer == 1) {
+-                    for (j = 0, i = 0; i < 48; i++) {
+-                        Font_LoadCharWide(font, MESSAGE_WIDE_CHAR_SPACE, j);
+-                        j += FONT_CHAR_TEX_SIZE;
+-                    }
++                    Message_ClearCharTextures(font);
+                     DRAW_TEXT(play, &gfx, sTextIsCredits);
+                 }
+                 break;

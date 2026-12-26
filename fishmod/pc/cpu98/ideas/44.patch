@@ -1,0 +1,57 @@
+--- a/src/code/z_kaleido_manager.c
++++ b/src/code/z_kaleido_manager.c
+@@ -20,9 +20,26 @@
+ KaleidoMgrOverlay* gKaleidoMgrCurOvl = NULL;
+ u8 gBossMarkState = 0;
+ 
++// Replaces the loaded overlay, if there is one
+ void KaleidoManager_LoadOvl(KaleidoMgrOverlay* ovl) {
++    KaleidoMgrOverlay* prevOvl = gKaleidoMgrCurOvl;
++
+     LOG_UTILS_CHECK_NULL_POINTER("KaleidoArea_allocp", sKaleidoAreaPtr, "../z_kaleido_manager.c", 99);
+ 
++    if (prevOvl != NULL) {
++        uintptr_t size = (uintptr_t)ovl->vramEnd - (uintptr_t)ovl->vramStart;
++        uintptr_t prevSize = (uintptr_t)prevOvl->vramEnd - (uintptr_t)prevOvl->vramStart;
++
++        // Both are at sKaleidoAreaPtr, and the load writes all of the new one, its bss too: only what the old one has
++        // past that is left to clear
++        if (prevSize > size) {
++            bzero((void*)((uintptr_t)sKaleidoAreaPtr + size), prevSize - size);
++        }
++        prevOvl->offset = 0;
++        prevOvl->loadedRamAddr = NULL;
++        gKaleidoMgrCurOvl = NULL;
++    }
++
+     ovl->loadedRamAddr = sKaleidoAreaPtr;
+     Overlay_Load(ovl->file.vromStart, ovl->file.vromEnd, ovl->vramStart, ovl->vramEnd, ovl->loadedRamAddr);
+ 
+--- a/src/code/z_kaleido_scope_call.c
++++ b/src/code/z_kaleido_scope_call.c
+@@ -27,8 +27,6 @@
+             PRINTF_COLOR_GREEN();
+             PRINTF(T("カレイド領域 強制排除\n", "Kaleido area forced exclusion\n"));
+             PRINTF_RST();
+-
+-            KaleidoManager_ClearOvl(gKaleidoMgrCurOvl);
+         }
+ 
+         PRINTF_COLOR_GREEN();
+@@ -99,8 +97,6 @@
+                     PRINTF_COLOR_GREEN();
+                     PRINTF(T("カレイド領域 プレイヤー 強制排除\n", "Kaleido area Player Forced Elimination\n"));
+                     PRINTF_RST();
+-
+-                    KaleidoManager_ClearOvl(gKaleidoMgrCurOvl);
+                 }
+ 
+                 PRINTF_COLOR_GREEN();
+@@ -118,7 +114,6 @@
+                     PRINTF(T("カレイド領域 カレイドスコープ排出\n", "Kaleido area Kaleidoscope Emission\n"));
+                     PRINTF_RST();
+ 
+-                    KaleidoManager_ClearOvl(kaleidoScopeOvl);
+                     KaleidoScopeCall_LoadPlayer();
+                 }
+             }

@@ -1,0 +1,335 @@
+--- a/src/code/jpegdecoder.c
++++ b/src/code/jpegdecoder.c
+@@ -1,15 +1,26 @@
+ #include "jpeg.h"
+ #include "stack_pad.h"
+ 
+-s32 JpegDecoder_ProcessMcu(JpegHuffmanTable* hTable0, JpegHuffmanTable* hTable1, u16* mcu, s16* unk);
+-s32 JpegDecoder_ParseNextSymbol(JpegHuffmanTable* hTable, s16* outCoeff, s8* outZeroCount);
+-u16 JpegDecoder_ReadBits(u8 len);
+-
+-u8* sJpegBitStreamPtr;
+-u32 sJpegBitStreamByteIdx;
+-u8 sJpegBitStreamBitIdx;
+-u8 sJpegBitStreamDontSkip;
+-u32 sJpegBitStreamCurWord;
++#define JPEG_LOOKUP_BITS 8
++
++/**
++ * Bit reader state, kept in registers while a block is decoded
++ */
++typedef struct JpegBitReader {
++    u8* ptr;
++    u32 byteIdx;
++    u32 curWord;
++    s32 bitIdx;
++    s32 dontSkip;
++} JpegBitReader;
++
++// The codes of up to 8 bits of each Huffman table, by the next 8 bits: (code length - 1) << 8 | symbol, or 0xFFFF for
++// longer ones
++static u16 sJpegLookups[4][1 << JPEG_LOOKUP_BITS];
++
++static void JpegDecoder_MakeLookup(JpegHuffmanTable* hTable, u16* lookup);
++static s32 JpegDecoder_ProcessMcu(JpegBitReader* readerP, JpegHuffmanTable** hTables, u16 (*lookups)[256], u16* mcu,
++                                  s16* unk);
+ 
+ s32 JpegDecoder_Decode(JpegDecoder* decoder, u16* mcuBuff, s32 count, u8 isFollowing, JpegDecoderState* state) {
+     STACK_PAD(s16);
+@@ -20,13 +31,11 @@
+     s32 inc;
+     u16 unkCount;
+ 
+-    JpegHuffmanTable* hTable0;
+-    JpegHuffmanTable* hTable1;
+-    JpegHuffmanTable* hTable2;
+-    JpegHuffmanTable* hTable3;
++    JpegBitReader reader;
++    JpegHuffmanTable** hTables = decoder->hTablePtrs;
+ 
+     inc = 0;
+-    sJpegBitStreamPtr = decoder->imageData;
++    reader.ptr = decoder->imageData;
+     if (decoder->mode == 0) {
+         unkCount = 2;
+     } else {
+@@ -36,24 +45,22 @@
+         }
+     }
+ 
+-    hTable0 = decoder->hTablePtrs[0];
+-    hTable1 = decoder->hTablePtrs[1];
+-    hTable2 = decoder->hTablePtrs[2];
+-    hTable3 = decoder->hTablePtrs[3];
+-
+     if (!isFollowing) {
+-        sJpegBitStreamByteIdx = 0;
+-        sJpegBitStreamBitIdx = 32;
+-        sJpegBitStreamCurWord = 0;
+-        sJpegBitStreamDontSkip = 0;
++        for (idx = 0; idx < 4; idx++) {
++            JpegDecoder_MakeLookup(hTables[idx], sJpegLookups[idx]);
++        }
++        reader.byteIdx = 0;
++        reader.bitIdx = 32;
++        reader.curWord = 0;
++        reader.dontSkip = 0;
+         unk0 = 0;
+         unk1 = 0;
+         unk2 = 0;
+     } else {
+-        sJpegBitStreamByteIdx = state->byteIdx;
+-        sJpegBitStreamBitIdx = state->bitIdx;
+-        sJpegBitStreamCurWord = state->curWord;
+-        sJpegBitStreamDontSkip = state->dontSkip;
++        reader.byteIdx = state->byteIdx;
++        reader.bitIdx = state->bitIdx;
++        reader.curWord = state->curWord;
++        reader.dontSkip = state->dontSkip;
+         unk0 = state->unk_0C;
+         unk1 = state->unk_0E;
+         unk2 = state->unk_10;
+@@ -61,18 +68,18 @@
+ 
+     while (count != 0) {
+         for (idx = 0; idx < unkCount; idx++) {
+-            if (JpegDecoder_ProcessMcu(hTable0, hTable1, mcuBuff, &unk0)) {
++            if (JpegDecoder_ProcessMcu(&reader, &hTables[0], &sJpegLookups[0], mcuBuff, &unk0)) {
+                 return 2;
+             }
+             mcuBuff += 8 * 8;
+         }
+ 
+-        if (JpegDecoder_ProcessMcu(hTable2, hTable3, mcuBuff, &unk1)) {
++        if (JpegDecoder_ProcessMcu(&reader, &hTables[2], &sJpegLookups[2], mcuBuff, &unk1)) {
+             return 2;
+         }
+         mcuBuff += 8 * 8;
+ 
+-        if (JpegDecoder_ProcessMcu(hTable2, hTable3, mcuBuff, &unk2)) {
++        if (JpegDecoder_ProcessMcu(&reader, &hTables[2], &sJpegLookups[2], mcuBuff, &unk2)) {
+             return 2;
+         }
+ 
+@@ -81,115 +88,146 @@
+         mcuBuff += inc;
+     }
+ 
+-    state->byteIdx = sJpegBitStreamByteIdx;
+-    state->bitIdx = sJpegBitStreamBitIdx;
+-    state->curWord = sJpegBitStreamCurWord;
+-    state->dontSkip = sJpegBitStreamDontSkip;
++    state->byteIdx = reader.byteIdx;
++    state->bitIdx = reader.bitIdx;
++    state->curWord = reader.curWord;
++    state->dontSkip = reader.dontSkip;
+     state->unk_0C = unk0;
+     state->unk_0E = unk1;
+     state->unk_10 = unk2;
+     return 0;
+ }
+ 
+-s32 JpegDecoder_ProcessMcu(JpegHuffmanTable* hTable0, JpegHuffmanTable* hTable1, u16* mcu, s16* unk) {
+-    s8 i = 0;
+-    s8 zeroCount;
+-    s16 coeff;
++/**
++ * Fills in `lookup` with what the search in `JpegDecoder_ParseNextSymbol` finds for each value of the next 8 bits: a
++ * length's codes start where the shorter ones' end
++ */
++static void JpegDecoder_MakeLookup(JpegHuffmanTable* hTable, u16* lookup) {
++    s32 codeIdx;
++    u32 bits = 0;
+ 
+-    if (JpegDecoder_ParseNextSymbol(hTable0, &coeff, &zeroCount)) {
+-        return 1;
+-    }
++    for (codeIdx = 0; codeIdx < JPEG_LOOKUP_BITS; codeIdx++) {
++        s32 shift = JPEG_LOOKUP_BITS - 1 - codeIdx;
+ 
+-    *unk += coeff;
+-    mcu[i++] = *unk;
+-    while (i < 8 * 8) {
+-        if (JpegDecoder_ParseNextSymbol(hTable1, &coeff, &zeroCount) != 0) {
+-            return 1;
++        if (hTable->codesB[codeIdx] == 0xFFFF) {
++            continue;
+         }
+ 
+-        if (coeff == 0) {
+-            if (zeroCount == 0xF) {
+-                while (zeroCount-- >= 0) {
+-                    mcu[i++] = 0;
+-                }
+-            } else {
+-                while (i < 8 * 8) {
+-                    mcu[i++] = 0;
+-                }
+-                break;
+-            }
+-        } else {
+-            while (0 < zeroCount--) {
+-                mcu[i++] = 0;
+-            }
+-            mcu[i++] = coeff;
++        while ((bits < (1 << JPEG_LOOKUP_BITS)) && ((bits >> shift) <= hTable->codesB[codeIdx])) {
++            lookup[bits] = (codeIdx << 8) |
++                           hTable->symbols[hTable->codeOffs[codeIdx] + (bits >> shift) - hTable->codesA[codeIdx]];
++            bits++;
+         }
+     }
+ 
+-    return 0;
++    while (bits < (1 << JPEG_LOOKUP_BITS)) {
++        lookup[bits++] = 0xFFFF;
++    }
+ }
+ 
+-s32 JpegDecoder_ParseNextSymbol(JpegHuffmanTable* hTable, s16* outCoeff, s8* outZeroCount) {
+-    u8 codeIdx;
+-    u8 sym;
+-    u16 codeOff = 0;
+-    u16 buff = JpegDecoder_ReadBits(16);
++/**
++ * Makes sure that `curWord` holds at least the next 25 bits
++ */
++static inline __attribute__((always_inline)) void JpegDecoder_Refill(JpegBitReader* reader) {
++    while (reader->bitIdx >= 8) {
++        u32 data = reader->ptr[reader->byteIdx++];
++
++        if (reader->dontSkip && (data == 0)) {
++            data = reader->ptr[reader->byteIdx++];
++        }
+ 
+-    for (codeIdx = 0; codeIdx < 16; codeIdx++) {
+-        if (hTable->codesB[codeIdx] == 0xFFFF) {
+-            continue;
++        reader->dontSkip = (data == 0xFF);
++        reader->curWord = (reader->curWord << 8) | data;
++        reader->bitIdx -= 8;
++    }
++}
++
++static inline __attribute__((always_inline)) s32 JpegDecoder_ParseNextSymbol(JpegBitReader* reader, JpegHuffmanTable* hTable, u16* lookup,
++                                              s32* outCoeff, s32* outZeroCount) {
++    s32 codeIdx;
++    s32 coeff;
++    u32 sym;
++    u32 codeOff;
++    u32 buff;
++
++    JpegDecoder_Refill(reader);
++    buff = (reader->curWord << reader->bitIdx) >> 16;
++    sym = lookup[buff >> (16 - JPEG_LOOKUP_BITS)];
++
++    if (sym != 0xFFFF) {
++        codeIdx = sym >> 8;
++        sym &= 0xFF;
++    } else {
++        for (codeIdx = JPEG_LOOKUP_BITS; codeIdx < 16; codeIdx++) {
++            if (hTable->codesB[codeIdx] == 0xFFFF) {
++                continue;
++            }
++
++            codeOff = buff >> (15 - codeIdx);
++            if (codeOff <= hTable->codesB[codeIdx]) {
++                break;
++            }
+         }
+ 
+-        codeOff = buff >> (15 - codeIdx);
+-        if (codeOff <= hTable->codesB[codeIdx]) {
+-            break;
++        if (codeIdx >= 16) {
++            return 1;
+         }
+-    }
+ 
+-    if (codeIdx >= 16) {
+-        return 1;
++        sym = hTable->symbols[hTable->codeOffs[codeIdx] + codeOff - hTable->codesA[codeIdx]];
+     }
+ 
+-    sym = hTable->symbols[hTable->codeOffs[codeIdx] + codeOff - hTable->codesA[codeIdx]];
+     *outZeroCount = sym >> 4;
+     sym &= 0xF;
+ 
+-    sJpegBitStreamBitIdx += codeIdx - 15;
+-    *outCoeff = 0;
++    reader->bitIdx += codeIdx + 1;
++    coeff = 0;
+     if (sym) {
+-        *outCoeff = JpegDecoder_ReadBits(sym);
+-        if (*outCoeff < (1 << (sym - 1))) {
+-            *outCoeff += (-1U << sym) + 1;
++        JpegDecoder_Refill(reader);
++        coeff = (reader->curWord << reader->bitIdx) >> (32 - sym);
++        reader->bitIdx += sym;
++        if (coeff < (1 << (sym - 1))) {
++            coeff += (-1U << sym) + 1;
+         }
+     }
++    *outCoeff = coeff;
+ 
+     return 0;
+ }
+ 
+-u16 JpegDecoder_ReadBits(u8 len) {
+-    u8 byteCount;
+-    u8 data;
+-    s32 ret = 0;
+-    u32 temp;
+-
+-    for (byteCount = sJpegBitStreamBitIdx >> 3; byteCount > 0; byteCount--) {
+-        data = sJpegBitStreamPtr[sJpegBitStreamByteIdx++];
+-        if (sJpegBitStreamDontSkip) {
+-            if (data == 0) {
+-                data = sJpegBitStreamPtr[sJpegBitStreamByteIdx++];
+-            }
+-        }
++static s32 JpegDecoder_ProcessMcu(JpegBitReader* readerP, JpegHuffmanTable** hTables, u16 (*lookups)[256], u16* mcu,
++                                  s16* unk) {
++    JpegBitReader reader = *readerP;
++    JpegHuffmanTable* hTable = hTables[1];
++    u16* lookup = lookups[1];
++    s32 i = 0;
++    s32 zeroCount;
++    s32 coeff;
++
++    if (JpegDecoder_ParseNextSymbol(&reader, hTables[0], lookups[0], &coeff, &zeroCount)) {
++        return 1;
++    }
+ 
+-        sJpegBitStreamDontSkip = (data == 0xFF) ? 1 : 0;
++    // The zeros of the zigzag order, all at once: the runs below only step over them
++    bzero(mcu, 8 * 8 * sizeof(u16));
+ 
+-        sJpegBitStreamCurWord <<= 8;
+-        sJpegBitStreamCurWord |= data;
+-        sJpegBitStreamBitIdx -= 8;
++    *unk += coeff;
++    mcu[i++] = *unk;
++    while (i < 8 * 8) {
++        if (JpegDecoder_ParseNextSymbol(&reader, hTable, lookup, &coeff, &zeroCount) != 0) {
++            return 1;
++        }
++
++        if (coeff == 0) {
++            if (zeroCount != 0xF) {
++                break;
++            }
++            i += 16;
++        } else {
++            i += zeroCount;
++            mcu[i++] = coeff;
++        }
+     }
+ 
+-    ret = sJpegBitStreamCurWord << sJpegBitStreamBitIdx;
+-    temp = ret;
+-    ret = temp >> -len;
+-    sJpegBitStreamBitIdx += len;
+-    return ret;
++    *readerP = reader;
++    return 0;
+ }

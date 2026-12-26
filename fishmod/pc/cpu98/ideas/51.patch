@@ -1,0 +1,24 @@
+--- a/src/code/z_skelanime.c
++++ b/src/code/z_skelanime.c
+@@ -1623,12 +1623,15 @@
+         s32 frame = skelAnime->curFrame;
+         f32 partialFrame = skelAnime->curFrame - frame;
+ 
+-        if (++frame >= (s32)skelAnime->animLength) {
+-            frame = 0;
+-        }
+-        SkelAnime_GetFrameData(skelAnime->animation, frame, skelAnime->limbCount, nextjointTable);
+-        SkelAnime_InterpFrameTable(skelAnime->limbCount, skelAnime->jointTable, skelAnime->jointTable, nextjointTable,
+-                                   partialFrame);
++        // fish-oot: on a whole frame the next one's weight is 0, which leaves jointTable as it is
++        if (partialFrame != 0.0f) {
++            if (++frame >= (s32)skelAnime->animLength) {
++                frame = 0;
++            }
++            SkelAnime_GetFrameData(skelAnime->animation, frame, skelAnime->limbCount, nextjointTable);
++            SkelAnime_InterpFrameTable(skelAnime->limbCount, skelAnime->jointTable, skelAnime->jointTable,
++                                       nextjointTable, partialFrame);
++        }
+     }
+     if (skelAnime->morphWeight != 0) {
+         f32 updateRate = R_UPDATE_RATE * (1.0f / 3.0f);

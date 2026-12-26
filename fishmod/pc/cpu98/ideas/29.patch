@@ -1,0 +1,195 @@
+diff --git a/src/code/z_bgcheck.c b/src/code/z_bgcheck.c
+--- a/src/code/z_bgcheck.c
++++ b/src/code/z_bgcheck.c
+@@ -77,6 +77,9 @@
+ } DynaReach;
+ static DynaReach sDynaReach[BG_ACTOR_MAX];
+ static s32 sDynaReachValid;
++
++// collision-opt: the platforms' poly lists are the ones a frame in which none had moved made (DynaPoly_UpdateContext)
++static s32 sDynaListsStill;
+ 
+ // (the same boxes a unit wider, as 16-bit integers, for a point cut to an integer: the floor search's question to them
+ // all at once, DynaPoly_PointInAnyReach)
+@@ -4346,6 +4349,7 @@
+     s32 i;
+ 
+     sDynaReachValid = false;
++    sDynaListsStill = false;
+ 
+     for (i = 0; i < BG_ACTOR_MAX; i++) {
+         BgActor_Initialize(play, &dyna->bgActors[i]);
+@@ -4487,17 +4491,27 @@
+ }
+ 
+ /**
++ * collision-opt: a platform's transform for this frame, from its actor (what DynaPoly_AddBgActorToLookup started with)
++ */
++static void DynaPoly_SetBgActorCurTransform(BgActor* bgActor) {
++    Actor* actor = bgActor->actor;
++    Vec3f pos = actor->world.pos;
++
++    pos.y += actor->shape.yOffset * actor->scale.y;
++
++    ScaleRotPos_SetValue(&bgActor->curTransform, &actor->scale, &actor->shape.rot, &pos);
++}
++
++/**
+  * original name: DynaPolyInfo_expandSRT
+  */
+ void DynaPoly_AddBgActorToLookup(UNUSED PlayState* play, DynaCollisionContext* dyna, s32 bgId, s32* vtxStartIndex,
+                                  s32* polyStartIndex) {
+     MtxF mtx;
+-    Actor* actor;
+     STACK_PAD(s32);
+     f32 radiusSq;
+     f32 numVtxInverse;
+     s32 i;
+-    Vec3f pos;
+     Sphere16* sphere;
+     Vec3s* dVtxList;
+     STACK_PAD(s32);
+@@ -4512,13 +4526,8 @@
+ 
+     pbgdata = dyna->bgActors[bgId].colHeader;
+     sphere = &dyna->bgActors[bgId].boundingSphere;
+-    actor = dyna->bgActors[bgId].actor;
+     dyna->bgActors[bgId].dynaLookup.polyStartIndex = *polyStartIndex;
+     dyna->bgActors[bgId].vtxStartIndex = *vtxStartIndex;
+-    pos = actor->world.pos;
+-    pos.y += actor->shape.yOffset * actor->scale.y;
+-
+-    ScaleRotPos_SetValue(&dyna->bgActors[bgId].curTransform, &actor->scale, &actor->shape.rot, &pos);
+ 
+     if (dyna->bgActorFlags[bgId] & BGACTOR_COLLISION_DISABLED) {
+         return;
+@@ -4703,48 +4712,28 @@
+ }
+ 
+ /**
+- * Original name: "DynaPolyInfo_setup"
+- */
+-void DynaPoly_UpdateContext(PlayState* play, DynaCollisionContext* dyna) {
+-    DynaPolyActor* actor;
++ * collision-opt: empty the platforms' poly lists, to be made again
++ */
++static void DynaPoly_ResetLists(DynaCollisionContext* dyna) {
++    s32 i;
++
++    DynaSSNodeList_ResetCount(&dyna->polyNodes);
++    sDynaReachValid = false;
++    sDynaListsStill = false;
++
++    for (i = 0; i < BG_ACTOR_MAX; i++) {
++        DynaLookup_ResetLists(&dyna->bgActors[i].dynaLookup);
++    }
++}
++
++/**
++ * collision-opt: the platforms' poly lists (and the polys of those that moved) and the slots' reach, from their transforms
++ */
++static void DynaPoly_MakeLists(PlayState* play, DynaCollisionContext* dyna) {
+     s32 vtxStartIndex;
+     s32 polyStartIndex;
+     s32 i;
+ 
+-    DynaSSNodeList_ResetCount(&dyna->polyNodes);
+-    sDynaReachValid = false;
+-
+-    for (i = 0; i < BG_ACTOR_MAX; i++) {
+-        DynaLookup_ResetLists(&dyna->bgActors[i].dynaLookup);
+-    }
+-
+-    for (i = 0; i < sDynaHighWater; i++) {
+-        if (dyna->bgActorFlags[i] & BGACTOR_1) {
+-            // Initialize BgActor
+-            PRINTF_COLOR_GREEN();
+-            PRINTF(T("DynaPolyInfo_setup():削除 index=%d\n", "DynaPolyInfo_setup(): Delete index=%d\n"), i);
+-            PRINTF_RST();
+-
+-            dyna->bgActorFlags[i] = 0;
+-            BgActor_Initialize(play, &dyna->bgActors[i]);
+-            dyna->bitFlag |= DYNAPOLY_INVALIDATE_LOOKUP;
+-        }
+-        if (dyna->bgActors[i].actor != NULL && dyna->bgActors[i].actor->update == NULL) {
+-            // Delete BgActor
+-            PRINTF_COLOR_GREEN();
+-            PRINTF(T("DynaPolyInfo_setup():削除 index=%d\n", "DynaPolyInfo_setup(): Delete index=%d\n"), i);
+-            PRINTF_RST();
+-            actor = DynaPoly_GetActor(&play->colCtx, i);
+-            if (actor == NULL) {
+-                return;
+-            }
+-            actor->bgId = BGACTOR_NEG_ONE;
+-            dyna->bgActorFlags[i] = 0;
+-
+-            BgActor_Initialize(play, &dyna->bgActors[i]);
+-            dyna->bitFlag |= DYNAPOLY_INVALIDATE_LOOKUP;
+-        }
+-    }
+     vtxStartIndex = 0;
+     polyStartIndex = 0;
+     for (i = 0; i < sDynaHighWater; i++) {
+@@ -4769,6 +4758,62 @@
+         sDynaReach16[i].maxZ = CLAMP(sph->center.z + (r + 1), -0x8000, 0x7FFF);
+     }
+     sDynaReachValid = true;
++}
++
++/**
++ * Original name: "DynaPolyInfo_setup"
++ */
++void DynaPoly_UpdateContext(PlayState* play, DynaCollisionContext* dyna) {
++    DynaPolyActor* actor;
++    s32 still;
++    s32 i;
++
++    for (i = 0; i < sDynaHighWater; i++) {
++        if (dyna->bgActorFlags[i] & BGACTOR_1) {
++            // Initialize BgActor
++            PRINTF_COLOR_GREEN();
++            PRINTF(T("DynaPolyInfo_setup():削除 index=%d\n", "DynaPolyInfo_setup(): Delete index=%d\n"), i);
++            PRINTF_RST();
++
++            dyna->bgActorFlags[i] = 0;
++            BgActor_Initialize(play, &dyna->bgActors[i]);
++            dyna->bitFlag |= DYNAPOLY_INVALIDATE_LOOKUP;
++        }
++        if (dyna->bgActors[i].actor != NULL && dyna->bgActors[i].actor->update == NULL) {
++            // Delete BgActor
++            PRINTF_COLOR_GREEN();
++            PRINTF(T("DynaPolyInfo_setup():削除 index=%d\n", "DynaPolyInfo_setup(): Delete index=%d\n"), i);
++            PRINTF_RST();
++            actor = DynaPoly_GetActor(&play->colCtx, i);
++            if (actor == NULL) {
++                DynaPoly_ResetLists(dyna);
++                return;
++            }
++            actor->bgId = BGACTOR_NEG_ONE;
++            dyna->bgActorFlags[i] = 0;
++
++            BgActor_Initialize(play, &dyna->bgActors[i]);
++            dyna->bitFlag |= DYNAPOLY_INVALIDATE_LOOKUP;
++        }
++    }
++    // collision-opt: when no platform has moved, appeared, gone or been switched since the last frame
++    // (DynaPoly_AddBgActorToLookup would only sort each one's polys, as they are, into its lists), and the last frame was
++    // such a one too, the lists, their nodes and the slots' reach would be made the same again: kept. (Two in a row: a
++    // frame that makes a platform's polys sorts them by the normals before rounding, and all its ceilings.)
++    still = !(dyna->bitFlag & DYNAPOLY_INVALIDATE_LOOKUP);
++    for (i = 0; i < sDynaHighWater; i++) {
++        if (dyna->bgActorFlags[i] & BGACTOR_IN_USE) {
++            DynaPoly_SetBgActorCurTransform(&dyna->bgActors[i]);
++            if (still && !(dyna->bgActorFlags[i] & BGACTOR_COLLISION_DISABLED)) {
++                still = BgActor_IsTransformUnchanged(&dyna->bgActors[i]);
++            }
++        }
++    }
++    if (!still || !sDynaListsStill) {
++        DynaPoly_ResetLists(dyna);
++        DynaPoly_MakeLists(play, dyna);
++        sDynaListsStill = still;
++    }
+     // (the slot holders' bits made again: the slots in use now)
+     sDynaActorBits[0] = sDynaActorBits[1] = 0;
+     for (i = 0; i < sDynaHighWater; i++) {

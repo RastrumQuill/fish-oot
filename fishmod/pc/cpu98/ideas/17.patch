@@ -1,0 +1,95 @@
+diff --git a/fishmod/tools/gen_habitat.py b/fishmod/tools/gen_habitat.py
+--- a/fishmod/tools/gen_habitat.py
++++ b/fishmod/tools/gen_habitat.py
+@@ -1211,6 +1211,8 @@
+ 
+     os.makedirs(DATA, exist_ok=True)
+     out = "src/fishmod_data/fishmod_props.inc.c"
++    # (the models only the bench draws, ...DLAlt and ...DLLow: fishmod_scatter.c has them in debug builds alone)
++    out_bench = "src/fishmod_data/fishmod_props_bench.inc.c"
+     textures, models, materials, seen = [], [], [], set()
+     tri_kinds_built = []
+     seen_half, have_half, half_kinds, imp_kinds = set(), set(), [], []
+@@ -1279,9 +1281,9 @@
+                 models.append({"name": "gFishmodProp_" + kind + "DLFarH", "src": os.path.relpath(tri, ROOT),
+                                "texture": halfname, "out": out, "separateMaterial": True, "clamp": True})
+             models.append({"name": "gFishmodProp_" + kind + "DLAlt", "src": os.path.relpath(mesh, ROOT),
+-                           "texture": texname, "out": out, "separateMaterial": True, "clamp": True})
++                           "texture": texname, "out": out_bench, "separateMaterial": True, "clamp": True})
+             models.append({"name": "gFishmodProp_" + kind + "DLLow", "src": os.path.relpath(tri, ROOT),
+-                           "texture": texname, "out": out, "separateMaterial": True, "clamp": True})
++                           "texture": texname, "out": out_bench, "separateMaterial": True, "clamp": True})
+             tri_kinds_built.append(kind)
+             continue
+         # clamped when the mesh uses the texture once (its UVs inside it): wrapped, the filter's edge texels came
+@@ -1297,7 +1299,7 @@
+         else:
+             low = mesh
+         models.append({"name": "gFishmodProp_" + kind + "DLLow", "src": os.path.relpath(low, ROOT),
+-                       "texture": texname, "out": out, "separateMaterial": True, "clamp": uv_inside(low)})
++                       "texture": texname, "out": out_bench, "separateMaterial": True, "clamp": uv_inside(low)})
+         # far away: the whole cards, uncut. The same picture (the cut only drops texels that never show) in a third
+         # of the triangles, and far props are few pixels each, so their cost is per triangle (hwbench-2)
+         models.append({"name": "gFishmodProp_" + kind + "DLFar", "src": os.path.relpath(far, ROOT),
+diff --git a/src/overlays/actors/ovl_En_Fishmod/fishmod_scatter.c b/src/overlays/actors/ovl_En_Fishmod/fishmod_scatter.c
+--- a/src/overlays/actors/ovl_En_Fishmod/fishmod_scatter.c
++++ b/src/overlays/actors/ovl_En_Fishmod/fishmod_scatter.c
+@@ -38,6 +38,9 @@
+ 
+ // the props' textures and display lists (fishmod/tools/gen_habitat.py -> fishmod/tools/assets.py, made at build time)
+ #include "src/fishmod_data/fishmod_props.inc.c"
++#if FISHMOD_DEBUG
++#include "src/fishmod_data/fishmod_props_bench.inc.c" // (what only the bench draws)
++#endif
+ #include "src/fishmod_data/fishmod_props_kinds.h"
+ #include "fishmod_lod.h"
+ 
+@@ -63,8 +66,10 @@
+     Gfx* material;
+     Gfx* model;
+     Gfx* modelFar; // past PROP_FAR_DIST: the cards uncut (the same picture in fewer triangles), or the same model
++#if FISHMOD_DEBUG
+     Gfx* modelAlt; // the one-triangle kinds' cut outline (the bench's comparison), else the model
+     Gfx* modelLow; // the cut split into low triangles (the prop sweep's comparison: gen_habitat.py low_triangulate)
++#endif
+     Gfx* modelHalf;     // far, on the texture at half size (...DLFarH), or NULL
+     Gfx* materialHalf;  // its texture
+     f32 halfDist;       // from how far (at scale 1) a texel of the full texture is under half a pixel
+@@ -184,8 +189,7 @@
+ #define X(id, name)                                                       \
+     sKinds[FISHMOD_PROP_##id].material = gFishmodProp_##name##DLMaterial; \
+     sKinds[FISHMOD_PROP_##id].model = gFishmodProp_##name##DL;            \
+-    sKinds[FISHMOD_PROP_##id].modelFar = gFishmodProp_##name##DLFar;     \
+-    sKinds[FISHMOD_PROP_##id].modelLow = gFishmodProp_##name##DLLow;
++    sKinds[FISHMOD_PROP_##id].modelFar = gFishmodProp_##name##DLFar;
+     // the generated kinds (the vanilla ones are set below)
+     FISHMOD_PROP_KINDS_GENERATED(X)
+ #undef X
+@@ -205,19 +209,21 @@
+     sKinds[FISHMOD_PROP_ROCK_LIT].material = gFishmodProp_rockvcDLMaterial;
+     sKinds[FISHMOD_PROP_ROCK_LIT].model = gFishmodProp_rockvcDL;
+     sKinds[FISHMOD_PROP_ROCK_LIT].modelFar = gFishmodProp_rockvcDL;
++#if FISHMOD_DEBUG
+     {
+         s32 i;
+ 
+         for (i = 0; i < FISHMOD_PROP_KIND_MAX; i++) {
+-            sKinds[i].modelAlt = sKinds[i].model;
+-            if (sKinds[i].modelLow == NULL) {
+-                sKinds[i].modelLow = sKinds[i].model; // (the vanilla kinds)
+-            }
+-        }
+-    }
++            sKinds[i].modelAlt = sKinds[i].modelLow = sKinds[i].model; // (the vanilla kinds)
++        }
++    }
++#define X(id, name) sKinds[FISHMOD_PROP_##id].modelLow = gFishmodProp_##name##DLLow;
++    FISHMOD_PROP_KINDS_GENERATED(X)
++#undef X
+ #define X(id, name) sKinds[FISHMOD_PROP_##id].modelAlt = gFishmodProp_##name##DLAlt;
+     FISHMOD_PROP_KINDS_TRI(X)
+ #undef X
++#endif
+ #define X(id, name, tex, dist)                                               \
+     sKinds[FISHMOD_PROP_##id].modelHalf = gFishmodProp_##name##DLFarH;          \
+     sKinds[FISHMOD_PROP_##id].materialHalf = gFishmodProp_##name##DLFarHMaterial; \

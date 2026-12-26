@@ -1,0 +1,140 @@
+--- a/src/overlays/actors/ovl_En_Fishmod/fishmod_water.c
++++ b/src/overlays/actors/ovl_En_Fishmod/fishmod_water.c
+@@ -430,72 +430,85 @@
+  * points away from the banks: a fish heading into a bank turns that way with one lookup instead of trying headings
+  * one after another.
+  */
+-#define OPEN_MIN_DEPTH 12.0f
++#define OPEN_MIN_DEPTH 12
+ #define OPEN_MAX 250
+ 
++/** A corner in the water, from v: no more than 2 past its straight neighbours done so far, 3 past its diagonal ones. */
++static inline s32 EnFishmod_OpenStep(s32 v, s32 side, s32 straight, s32 diagA, s32 diagB) {
++    s32 near = MIN(side, straight) + 2;
++    s32 diag = MIN(diagA, diagB) + 3;
++
++    near = MIN(near, diag);
++    return MIN(v, near);
++}
++
+ static void EnFishmod_OpenBuild(FishmodWaterGrid* grid) {
+     s32 w = grid->width;
+     s32 d = grid->depth;
+-    f32 surface = grid->box->ySurface;
++    s32 bank = grid->box->ySurface - OPEN_MIN_DEPTH;
++    s16* floor = grid->floor;
+     u8* open = grid->open;
++    s32 side; // the corner just done, beside this one, and the three in the row done before: carried along the row
++    s32 straight;
++    s32 diagA;
++    s32 diagB;
+     s32 x;
+     s32 z;
+ 
+-    // 0 on banks, "far" in water; then forward and backward passes (2 straight, 3 diagonal, halved at the end)
+-    for (z = 0; z < d; z++) {
+-        for (x = 0; x < w; x++) {
+-            s32 f = grid->floor[z * w + x];
+-
+-            open[z * w + x] =
+-                ((f == FISHMOD_WATERMAP_NO_FLOOR) || (f == GRID_UNKNOWN) || (f > surface - OPEN_MIN_DEPTH)) ? 0
+-                                                                                                          : OPEN_MAX;
+-        }
++// (no floor, too shallow, or not known: GRID_UNKNOWN is higher than any water)
++#define OPEN_IS_BANK(f) (((f) > bank) || ((f) == FISHMOD_WATERMAP_NO_FLOOR))
++
++    // 0 on banks, "far" in water, then forward and backward passes (2 straight, 3 diagonal, halved at the end): the
++    // forward one with the first, as it only looks at corners before its own. No corner is over OPEN_MAX, so
++    // neighbours past the grid's edge are taken as that: they change nothing.
++    side = OPEN_MAX;
++    for (x = 0; x < w; x++, floor++, open++) {
++        side = OPEN_IS_BANK(*floor) ? 0 : MIN(side + 2, OPEN_MAX);
++        *open = side;
+     }
+-    for (z = 0; z < d; z++) {
+-        for (x = 0; x < w; x++) {
+-            s32 v = open[z * w + x];
+-
+-            if (v == 0) {
+-                continue;
+-            }
+-            if (x > 0) {
+-                v = MIN(v, open[z * w + x - 1] + 2);
+-            }
+-            if (z > 0) {
+-                v = MIN(v, open[(z - 1) * w + x] + 2);
+-                if (x > 0) {
+-                    v = MIN(v, open[(z - 1) * w + x - 1] + 3);
+-                }
+-                if (x < w - 1) {
+-                    v = MIN(v, open[(z - 1) * w + x + 1] + 3);
+-                }
+-            }
+-            open[z * w + x] = MIN(v, OPEN_MAX);
++    for (z = 1; z < d; z++) {
++        u8* prev = open - w;
++
++        side = diagA = OPEN_MAX;
++        straight = *prev++;
++        for (x = 0; x < w - 1; x++) {
++            s32 f = *floor++;
++
++            diagB = *prev++;
++            side = OPEN_IS_BANK(f) ? 0 : EnFishmod_OpenStep(OPEN_MAX, side, straight, diagA, diagB);
++            *open++ = side;
++            diagA = straight;
++            straight = diagB;
+         }
++        *open++ = OPEN_IS_BANK(*floor) ? 0 : EnFishmod_OpenStep(OPEN_MAX, side, straight, diagA, OPEN_MAX);
++        floor++;
+     }
+-    for (z = d - 1; z >= 0; z--) {
+-        for (x = w - 1; x >= 0; x--) {
+-            s32 v = open[z * w + x];
+-
+-            if (v == 0) {
+-                continue;
+-            }
+-            if (x < w - 1) {
+-                v = MIN(v, open[z * w + x + 1] + 2);
+-            }
+-            if (z < d - 1) {
+-                v = MIN(v, open[(z + 1) * w + x] + 2);
+-                if (x < w - 1) {
+-                    v = MIN(v, open[(z + 1) * w + x + 1] + 3);
+-                }
+-                if (x > 0) {
+-                    v = MIN(v, open[(z + 1) * w + x - 1] + 3);
+-                }
+-            }
+-            open[z * w + x] = MIN(v, OPEN_MAX);
++    // (open is past the last corner)
++    side = OPEN_MAX;
++    for (x = 0; x < w; x++) {
++        open--;
++        side = MIN(*open, side + 2);
++        *open = side;
++    }
++    for (z = 1; z < d; z++) {
++        u8* next = open + w;
++
++        side = diagA = OPEN_MAX;
++        straight = *--next;
++        for (x = 0; x < w - 1; x++) {
++            s32 v = *--open;
++
++            diagB = *--next;
++            side = (v == 0) ? 0 : EnFishmod_OpenStep(v, side, straight, diagA, diagB);
++            *open = side;
++            diagA = straight;
++            straight = diagB;
+         }
++        open--;
++        *open = EnFishmod_OpenStep(*open, side, straight, diagA, OPEN_MAX);
+     }
+-    grid->openSurface = surface;
++#undef OPEN_IS_BANK
++    grid->openSurface = grid->box->ySurface;
+ }
+ 
+ /**

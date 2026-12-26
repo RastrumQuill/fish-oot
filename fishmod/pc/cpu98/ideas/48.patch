@@ -1,0 +1,120 @@
+--- a/src/code/z_lights.c
++++ b/src/code/z_lights.c
+@@ -112,53 +112,41 @@
+     }
+ }
+ 
+-void Lights_BindPoint(Lights* lights, LightParams* params, Vec3f* vec) {
+-    f32 xDiff;
+-    f32 yDiff;
+-    f32 zDiff;
+-    f32 posDiff;
+-    f32 scale;
+-    Light* light;
+-
+-    if (vec != NULL) {
+-        xDiff = params->point.x - vec->x;
+-        yDiff = params->point.y - vec->y;
+-        zDiff = params->point.z - vec->z;
+-        scale = params->point.radius;
+-        posDiff = SQ(xDiff) + SQ(yDiff) + SQ(zDiff);
+-
+-        if (posDiff < SQ(scale)) {
+-            light = Lights_FindSlot(lights);
+-
+-            if (light != NULL) {
+-                posDiff = sqrtf(posDiff);
+-
+-                scale = posDiff / scale;
+-                scale = 1 - SQ(scale);
++/**
++ * Binds a point light which is in range: the differences are from the lit position to the light, and posDiff is their
++ * square distance.
++ */
++static void Lights_BindPoint(Lights* lights, LightParams* params, f32 xDiff, f32 yDiff, f32 zDiff, f32 posDiff) {
++    f32 scale = params->point.radius;
++    Light* light = Lights_FindSlot(lights);
++
++    if (light != NULL) {
++        posDiff = sqrtf(posDiff);
++
++        scale = posDiff / scale;
++        scale = 1 - SQ(scale);
+ 
+ #if ENABLE_F3DEX3
+-                // these were padding bytes before F3DEX3: type 0 is a directional light
+-                light->l.type = 0;
+-                light->l.size = (params->point.radius > 1000) ? 1
+-                                : (params->point.radius > 500) ? 2
+-                                : (params->point.radius > 250) ? 3
+-                                                               : 4;
++        // these were padding bytes before F3DEX3: type 0 is a directional light
++        light->l.type = 0;
++        light->l.size = (params->point.radius > 1000) ? 1
++                        : (params->point.radius > 500) ? 2
++                        : (params->point.radius > 250) ? 3
++                                                       : 4;
+ #endif
+-                light->l.col[0] = light->l.colc[0] = params->point.color[0] * scale;
+-                light->l.col[1] = light->l.colc[1] = params->point.color[1] * scale;
+-                light->l.col[2] = light->l.colc[2] = params->point.color[2] * scale;
+-
+-                scale = (posDiff < 1.0f) ? 120.0f : 120.0f / posDiff;
+-
+-                light->l.dir[0] = xDiff * scale;
+-                light->l.dir[1] = yDiff * scale;
+-                light->l.dir[2] = zDiff * scale;
+-            }
+-        }
+-    }
+-}
+-
+-void Lights_BindDirectional(Lights* lights, LightParams* params, UNUSED Vec3f* vec) {
++        light->l.col[0] = light->l.colc[0] = params->point.color[0] * scale;
++        light->l.col[1] = light->l.colc[1] = params->point.color[1] * scale;
++        light->l.col[2] = light->l.colc[2] = params->point.color[2] * scale;
++
++        scale = (posDiff < 1.0f) ? 120.0f : 120.0f / posDiff;
++
++        light->l.dir[0] = xDiff * scale;
++        light->l.dir[1] = yDiff * scale;
++        light->l.dir[2] = zDiff * scale;
++    }
++}
++
++static void Lights_BindDirectional(Lights* lights, LightParams* params) {
+     Light* light = Lights_FindSlot(lights);
+ 
+     if (light != NULL) {
+@@ -184,12 +172,29 @@
+  * available in the Lights group. This is at most 7 slots for a new group, but could be less.
+  */
+ void Lights_BindAll(Lights* lights, LightNode* listHead, Vec3f* vec) {
+-    LightsBindFunc bindFuncs[] = { Lights_BindPoint, Lights_BindDirectional, Lights_BindPoint };
+     LightInfo* info;
++    f32 xDiff;
++    f32 yDiff;
++    f32 zDiff;
++    f32 posDiff;
++    f32 radius;
+ 
+     while (listHead != NULL) {
+         info = listHead->info;
+-        bindFuncs[info->type](lights, &info->params, vec);
++        if (info->type == LIGHT_DIRECTIONAL) {
++            Lights_BindDirectional(lights, &info->params);
++        } else if (vec != NULL) {
++            // most point lights are out of range: tested here, without a call
++            xDiff = info->params.point.x - vec->x;
++            yDiff = info->params.point.y - vec->y;
++            zDiff = info->params.point.z - vec->z;
++            radius = info->params.point.radius;
++            posDiff = SQ(xDiff) + SQ(yDiff) + SQ(zDiff);
++
++            if (posDiff < SQ(radius)) {
++                Lights_BindPoint(lights, &info->params, xDiff, yDiff, zDiff, posDiff);
++            }
++        }
+         listHead = listHead->next;
+     }
+ }

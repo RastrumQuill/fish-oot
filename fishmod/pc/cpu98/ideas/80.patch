@@ -1,0 +1,40 @@
+--- a/src/overlays/actors/ovl_Boss_Va/z_boss_va.c
++++ b/src/overlays/actors/ovl_Boss_Va/z_boss_va.c
+@@ -3307,6 +3307,12 @@
+     s16 spB6;
+     s16 i;
+     f32 spB0;
++    // fish-oot: the angles of each Bari's tether, shared by its 17-26 sparks: worked out for the first of them (nothing
++    // here moves an actor). By params, which differ in their low 4 bits from one Bari to the next.
++    BossVa* tetherBari[16] = { NULL };
++    s16 tetherPitch[16];
++    f32 tetherSin[16];
++    f32 tetherCos[16];
+ 
+     for (i = 0; i < BOSS_VA_EFFECT_COUNT; i++, effect++) {
+         if (effect->type == VA_NONE) {
+@@ -3330,12 +3336,19 @@
+             effect->rot.y += (s16)(Rand_ZeroOne() * 0x2710) + 0x2000;
+ 
+             if ((effect->mode == SPARK_TETHER) || (effect->mode == SPARK_UNUSED)) {
+-                s16 pitch = effect->rot.x - Math_Vec3f_Pitch(&refActor->actor.world.pos, &GET_BODY(refActor)->unk_1D8);
++                s32 bari = refActor->actor.params & 0xF;
++                s16 pitch;
+ 
+-                spB0 = Math_SinS(refActor->actor.world.rot.y);
+-                effect->pos.x = refActor->actor.world.pos.x - (effect->offset.x * spB0);
+-                spB0 = Math_CosS(refActor->actor.world.rot.y);
+-                effect->pos.z = refActor->actor.world.pos.z - (effect->offset.x * spB0);
++                if (tetherBari[bari] != refActor) {
++                    tetherBari[bari] = refActor;
++                    tetherPitch[bari] = Math_Vec3f_Pitch(&refActor->actor.world.pos, &GET_BODY(refActor)->unk_1D8);
++                    tetherSin[bari] = Math_SinS(refActor->actor.world.rot.y);
++                    tetherCos[bari] = Math_CosS(refActor->actor.world.rot.y);
++                }
++
++                pitch = effect->rot.x - tetherPitch[bari];
++                effect->pos.x = refActor->actor.world.pos.x - (effect->offset.x * tetherSin[bari]);
++                effect->pos.z = refActor->actor.world.pos.z - (effect->offset.x * tetherCos[bari]);
+                 spB0 = Math_CosS(-pitch);
+                 effect->pos.y = (effect->offset.y * spB0) + refActor->actor.world.pos.y;
+             } else if ((effect->mode == SPARK_BARI) || (effect->mode == SPARK_BODY)) {

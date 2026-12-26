@@ -1,0 +1,245 @@
+diff --git a/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.c b/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.c
+--- a/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.c
++++ b/src/overlays/actors/ovl_Boss_Ganon/z_boss_ganon.c
+@@ -3634,25 +3634,70 @@
+     }
+ }
+ 
+-void func_808E0254(BossGanon* this, u8* tex, f32 arg2) {
++typedef struct {
++    u32 word;
++} __attribute__((packed)) UnalignedWord;
++
++/**
++ * Sets `len` texels of a 64x64 shadow texture from `index` on, without those before or after the texture. The index
++ * wraps at 16 bits as when it was worked out for each texel; `len` is at most 12, so no texel wraps back in.
++ */
++static void BossGanon_FillShadowRow(u8* tex, s16 index, s32 len) {
++    u8* texel = &tex[CLAMP_MIN(index, 0)];
++    u8* end = &tex[CLAMP_MAX(index + len, 64 * 64)];
++    s32 count = end - texel;
++
++    // No loops: GCC would make them calls to memset. The stores may overlap.
++    if (count >= 4) {
++        ((UnalignedWord*)texel)->word = 0xFFFFFFFF;
++        if (count > 8) {
++            ((UnalignedWord*)(texel + 4))->word = 0xFFFFFFFF;
++        }
++        ((UnalignedWord*)(end - 4))->word = 0xFFFFFFFF;
++    } else if (count > 0) {
++        texel[0] = 255;
++        texel[count >> 1] = 255;
++        end[-1] = 255;
++    }
++}
++
++// The blots that make up the shadow's limbs
++typedef struct ShadowBlot {
++    s16* halfWidths;
++    s16 rows;
++    s16 firstRow; // offset of the first row from the blot's center
++    s16 trim;     // texels left out at the end of each row
++} ShadowBlot;
++
++/**
++ * `yy` and `yz` are those of a rotation around x: x stays as it is, and the new z isn't used
++ */
++void func_808E0254(BossGanon* this, u8* tex, f32 arg2, f32 yy, f32 yz) {
+     static s16 D_808E4DF4[] = { 1, 2, 3, 3, 2, 1 };
+     static s16 D_808E4E00[] = { 2, 3, 4, 4, 4, 3, 2 };
+     static s16 D_808E4E10[] = { 2, 3, 4, 4, 4, 4, 3, 2 };
+     static s16 D_808E4E20[] = { 2, 4, 5, 5, 6, 6, 6, 6, 5, 5, 4, 2 };
+     static s16 D_808E4E38[] = { 1, -1, 1, 1, 3, 4, 1, 6, 7, 2, 9, 10, 2, 12, 13 };
+     static u8 D_808E4E58[] = { 3, 2, 2, 1, 3, 3, 1, 3, 3, 1, 0, 3, 1, 0, 3 };
++    static ShadowBlot sBlots[] = {
++        { D_808E4E00, ARRAY_COUNT(D_808E4E00), -0xC0, 1 },
++        { D_808E4E10, ARRAY_COUNT(D_808E4E10), -0x100, 0 },
++        { D_808E4E20, ARRAY_COUNT(D_808E4E20), -0x180, 0 },
++        { D_808E4DF4, ARRAY_COUNT(D_808E4DF4), -0x80, 1 },
++    };
++    f32 posX = this->actor.world.pos.x;
++    f32 posY = this->actor.world.pos.y;
++    f32 posZ = this->actor.world.pos.z;
++    ShadowBlot* blot;
+     s16 baseX;
+-    s16 index;
+-    s16 i;
+     s16 baseY;
+-    s16 x;
+-    s16 addY;
+-    f32 lerpX;
++    s32 index;
++    s16 i;
+     s16 y;
++    f32 lerpX;
+     f32 lerpY;
+     f32 lerpZ;
+     Vec3f sp68;
+-    Vec3f sp5C;
+ 
+     for (i = 0; i < 15; i++) {
+         if (arg2 == 0.0f || (y = D_808E4E38[i]) >= 0) {
+@@ -3661,118 +3706,80 @@
+                 lerpY = this->unk_2EC[i].y + (this->unk_2EC[y].y - this->unk_2EC[i].y) * arg2;
+                 lerpZ = this->unk_2EC[i].z + (this->unk_2EC[y].z - this->unk_2EC[i].z) * arg2;
+ 
+-                sp68.x = lerpX - this->actor.world.pos.x;
+-                sp68.y = lerpY - this->actor.world.pos.y + 76 + 30 + 30;
+-                sp68.z = lerpZ - this->actor.world.pos.z;
++                sp68.x = lerpX - posX;
++                sp68.y = lerpY - posY + 76 + 30 + 30;
++                sp68.z = lerpZ - posZ;
+             } else {
+ 
+-                sp68.x = this->unk_2EC[i].x - this->actor.world.pos.x;
+-                sp68.y = this->unk_2EC[i].y - this->actor.world.pos.y + 76 + 30 + 30;
+-                sp68.z = this->unk_2EC[i].z - this->actor.world.pos.z;
++                sp68.x = this->unk_2EC[i].x - posX;
++                sp68.y = this->unk_2EC[i].y - posY + 76 + 30 + 30;
++                sp68.z = this->unk_2EC[i].z - posZ;
+             }
+-            Matrix_MultVec3f(&sp68, &sp5C);
+ 
+-            sp5C.x *= 0.4f;
+-            sp5C.y *= 0.4f;
++            baseX = (s16)(sp68.x * 0.4f + 32.0f);
++            baseY = (s16)((yy * sp68.y + yz * sp68.z) * 0.4f) * 64;
+ 
+-            baseX = (s16)(sp5C.x + 32.0f);
+-            baseY = (s16)sp5C.y * 64;
+-
+-            if (D_808E4E58[i] == 2) {
+-                for (y = 0, addY = -0x180; y < 12; y++, addY += 0x40) {
+-                    for (x = -D_808E4E20[y]; x < D_808E4E20[y]; x++) {
+-                        index = baseX + x + baseY + addY;
+-                        if ((index >= 0) && (index < 0x1000)) {
+-                            tex[index] = 255;
+-                        }
+-                    }
+-                }
+-            } else if (D_808E4E58[i] == 1) {
+-                for (y = 0, addY = -0x100; y < 8; y++, addY += 0x40) {
+-                    for (x = -D_808E4E10[y]; x < D_808E4E10[y]; x++) {
+-                        index = baseX + x + baseY + addY;
+-                        if ((index >= 0) && (index < 0x1000)) {
+-                            tex[index] = 255;
+-                        }
+-                    }
+-                }
+-            } else if (D_808E4E58[i] == 0) {
+-                for (y = 0, addY = -0xC0; y < 7; y++, addY += 0x40) {
+-                    for (x = -D_808E4E00[y]; x < D_808E4E00[y] - 1; x++) {
+-                        index = baseX + x + baseY + addY;
+-                        if ((index >= 0) && (index < 0x1000)) {
+-                            tex[index] = 255;
+-                        }
+-                    }
+-                }
+-            } else {
+-                for (y = 0, addY = -0x80; y < 6; y++, addY += 0x40) {
+-                    for (x = -D_808E4DF4[y]; x < D_808E4DF4[y] - 1; x++) {
+-                        index = baseX + x + baseY + addY;
+-                        if ((index >= 0) && (index < 0x1000)) {
+-                            tex[index] = 255;
+-                        }
+-                    }
+-                }
++            blot = &sBlots[D_808E4E58[i]];
++            index = baseX + baseY + blot->firstRow;
++            for (y = 0; y < blot->rows; y++, index += 0x40) {
++                BossGanon_FillShadowRow(tex, index - blot->halfWidths[y], blot->halfWidths[y] * 2 - blot->trim);
+             }
+         }
+     }
+ }
+ 
+ void BossGanon_GenShadowTexture(u8* tex, BossGanon* this, PlayState* play) {
+-    s16 addY;
+     s16 baseX;
+     s16 baseY;
+     s16 i;
+     s16 j;
+     s16 y;
+-    s16 x;
+     s16 index;
++    s32 len;
+     Vec3f sp7C;
+-    Vec3f sp70;
+-    s32* ptr = (s32*)tex;
++    MtxF mf;
++    f32 posX = this->actor.world.pos.x;
++    f32 posY = this->actor.world.pos.y;
++    f32 posZ = this->actor.world.pos.z;
++    MantStrand* strand;
+ 
+-    for (i = 0; i < 64 * 64 / 4; i++, ptr++) {
+-        *ptr = 0;
+-    }
++    bzero(tex, 64 * 64);
+ 
+     Matrix_RotateX(1.0f, MTXMODE_NEW);
++    Matrix_Get(&mf);
+ 
+     for (i = 0; i <= 5; i++) {
+-        func_808E0254(this, tex, i / 5.0f);
++        func_808E0254(this, tex, i / 5.0f, mf.yy, mf.yz);
+     }
+ 
+-    for (i = 0; i < 12; i++) {
++    for (i = 0, strand = sCape->strands; i < 12; i++, strand++) {
+         for (j = 0; j < 12; j++) {
+-            sp7C.x = sCape->strands[i].joints[j].x - this->actor.world.pos.x;
+-            sp7C.y = sCape->strands[i].joints[j].y - this->actor.world.pos.y + 76.0f + 100.0f + 30.0f;
+-            sp7C.z = sCape->strands[i].joints[j].z - this->actor.world.pos.z;
+-
+-            Matrix_MultVec3f(&sp7C, &sp70);
+-
+-            sp70.x *= 0.28f;
+-            sp70.y *= 0.28f;
+-
+-            baseX = (s32)(sp70.x + 32.0f);
+-            baseY = (s16)sp70.y * 0x40;
+-
+-            if (!sCape->strands[i].torn[j]) {
+-                for (y = -1, addY = -0x40; y <= 1; y++, addY += 0x40) {
+-                    for (x = -3; x <= 3; x++) {
+-                        index = baseX + x + baseY + addY;
+-                        if (0 <= index && index < 0x1000) {
+-                            tex[index] = 255;
+-                        }
++            sp7C.x = strand->joints[j].x - posX;
++            sp7C.y = strand->joints[j].y - posY + 76.0f + 100.0f + 30.0f;
++            sp7C.z = strand->joints[j].z - posZ;
++
++            baseX = (s32)(sp7C.x * 0.28f + 32.0f);
++            baseY = (s16)((mf.yy * sp7C.y + mf.yz * sp7C.z) * 0.28f) * 0x40;
++
++            // three rows of 7 texels, or of 3 where the cape is torn
++            len = !strand->torn[j] ? 7 : 3;
++            index = baseX + baseY - 0x40 - (len >> 1);
++            if ((index >= 0) && (index + 0x80 + len <= 64 * 64)) {
++                u8* texel = &tex[index];
++
++                for (y = 0; y < 3; y++, texel += 0x40) {
++                    if (len == 7) {
++                        ((UnalignedWord*)texel)->word = 0xFFFFFFFF;
++                        ((UnalignedWord*)(texel + 3))->word = 0xFFFFFFFF;
++                    } else {
++                        texel[0] = 255;
++                        texel[1] = 255;
++                        texel[2] = 255;
+                     }
+                 }
+             } else {
+-                for (y = -1, addY = -0x40; y <= 1; y++, addY += 0x40) {
+-                    for (x = -1; x <= 1; x++) {
+-                        index = baseX + x + baseY + addY;
+-                        if (0 <= index && index < 0x1000) {
+-                            tex[index] = 255;
+-                        }
+-                    }
++                for (y = 0; y < 3; y++, index += 0x40) {
++                    BossGanon_FillShadowRow(tex, index, len);
+                 }
+             }
+         }

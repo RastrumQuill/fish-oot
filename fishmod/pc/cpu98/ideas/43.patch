@@ -1,0 +1,193 @@
+--- a/src/code/z_kankyo.c
++++ b/src/code/z_kankyo.c
+@@ -1086,18 +1086,24 @@
+         } else if ((envCtx->lightMode == LIGHT_MODE_TIME) &&
+                    (envCtx->lightSettingOverride == LIGHT_SETTING_OVERRIDE_NONE)) {
+             for (i = 0; i < ARRAY_COUNT(sTimeBasedLightConfigs[envCtx->lightConfig]); i++) {
+-                if ((gSaveContext.skyboxTime >= sTimeBasedLightConfigs[envCtx->lightConfig][i].startTime) &&
+-                    ((gSaveContext.skyboxTime < sTimeBasedLightConfigs[envCtx->lightConfig][i].endTime) ||
+-                     sTimeBasedLightConfigs[envCtx->lightConfig][i].endTime == 0xFFFF)) {
++                TimeBasedLightEntry* entry = &sTimeBasedLightConfigs[envCtx->lightConfig][i];
++
++                if ((gSaveContext.skyboxTime >= entry->startTime) &&
++                    ((gSaveContext.skyboxTime < entry->endTime) || entry->endTime == 0xFFFF)) {
+                     u8 blend8[2];
+                     s16 blend16[2];
+-
+-                    timeChangeBlend = Environment_LerpWeight(sTimeBasedLightConfigs[envCtx->lightConfig][i].endTime,
+-                                                             sTimeBasedLightConfigs[envCtx->lightConfig][i].startTime,
+-                                                             ((void)0, gSaveContext.skyboxTime));
+-
+-                    sSandstormColorIndex = sTimeBasedLightConfigs[envCtx->lightConfig][i].lightSetting & 3;
+-                    sNextSandstormColorIndex = sTimeBasedLightConfigs[envCtx->lightConfig][i].nextLightSetting & 3;
++                    EnvLightSettings* light;
++                    EnvLightSettings* nextLight;
++                    EnvLightSettings* changeLight;
++                    EnvLightSettings* changeNextLight;
++                    // (without a change of config the second config's weight is 0, and a blend by 0 gives the first)
++                    u8 configChanging = envCtx->changeLightEnabled;
++
++                    timeChangeBlend =
++                        Environment_LerpWeight(entry->endTime, entry->startTime, ((void)0, gSaveContext.skyboxTime));
++
++                    sSandstormColorIndex = entry->lightSetting & 3;
++                    sNextSandstormColorIndex = entry->nextLightSetting & 3;
+                     sSandstormLerpScale = timeChangeBlend;
+ 
+                     if (envCtx->changeLightEnabled) {
+@@ -1111,21 +1117,23 @@
+                         }
+                     }
+ 
++                    // (after the change's end above, which sets lightConfig)
++                    entry = &sTimeBasedLightConfigs[envCtx->lightConfig][i];
++                    light = &lightSettingsList[entry->lightSetting];
++                    nextLight = &lightSettingsList[entry->nextLightSetting];
++                    entry = &sTimeBasedLightConfigs[envCtx->changeLightNextConfig][i];
++                    changeLight = &lightSettingsList[entry->lightSetting];
++                    changeNextLight = &lightSettingsList[entry->nextLightSetting];
++
+                     for (j = 0; j < 3; j++) {
+                         // blend ambient color
+-                        blend8[0] =
+-                            LERP(lightSettingsList[sTimeBasedLightConfigs[envCtx->lightConfig][i].lightSetting]
+-                                     .ambientColor[j],
+-                                 lightSettingsList[sTimeBasedLightConfigs[envCtx->lightConfig][i].nextLightSetting]
+-                                     .ambientColor[j],
+-                                 timeChangeBlend);
+-                        blend8[1] = LERP(
+-                            lightSettingsList[sTimeBasedLightConfigs[envCtx->changeLightNextConfig][i].lightSetting]
+-                                .ambientColor[j],
+-                            lightSettingsList[sTimeBasedLightConfigs[envCtx->changeLightNextConfig][i].nextLightSetting]
+-                                .ambientColor[j],
+-                            timeChangeBlend);
+-                        envCtx->lightSettings.ambientColor[j] = LERP(blend8[0], blend8[1], configChangeBlend);
++                        blend8[0] = LERP(light->ambientColor[j], nextLight->ambientColor[j], timeChangeBlend);
++                        if (configChanging) {
++                            blend8[1] =
++                                LERP(changeLight->ambientColor[j], changeNextLight->ambientColor[j], timeChangeBlend);
++                            blend8[0] = LERP(blend8[0], blend8[1], configChangeBlend);
++                        }
++                        envCtx->lightSettings.ambientColor[j] = blend8[0];
+                     }
+ 
+                     // set light1 direction for the sun
+@@ -1143,82 +1151,50 @@
+ 
+                     for (j = 0; j < 3; j++) {
+                         // blend light1Color
+-                        blend8[0] =
+-                            LERP(lightSettingsList[sTimeBasedLightConfigs[envCtx->lightConfig][i].lightSetting]
+-                                     .light1Color[j],
+-                                 lightSettingsList[sTimeBasedLightConfigs[envCtx->lightConfig][i].nextLightSetting]
+-                                     .light1Color[j],
+-                                 timeChangeBlend);
+-                        blend8[1] = LERP(
+-                            lightSettingsList[sTimeBasedLightConfigs[envCtx->changeLightNextConfig][i].lightSetting]
+-                                .light1Color[j],
+-                            lightSettingsList[sTimeBasedLightConfigs[envCtx->changeLightNextConfig][i].nextLightSetting]
+-                                .light1Color[j],
+-                            timeChangeBlend);
+-                        envCtx->lightSettings.light1Color[j] = LERP(blend8[0], blend8[1], configChangeBlend);
++                        blend8[0] = LERP(light->light1Color[j], nextLight->light1Color[j], timeChangeBlend);
++                        if (configChanging) {
++                            blend8[1] =
++                                LERP(changeLight->light1Color[j], changeNextLight->light1Color[j], timeChangeBlend);
++                            blend8[0] = LERP(blend8[0], blend8[1], configChangeBlend);
++                        }
++                        envCtx->lightSettings.light1Color[j] = blend8[0];
+ 
+                         // blend light2Color
+-                        blend8[0] =
+-                            LERP(lightSettingsList[sTimeBasedLightConfigs[envCtx->lightConfig][i].lightSetting]
+-                                     .light2Color[j],
+-                                 lightSettingsList[sTimeBasedLightConfigs[envCtx->lightConfig][i].nextLightSetting]
+-                                     .light2Color[j],
+-                                 timeChangeBlend);
+-                        blend8[1] = LERP(
+-                            lightSettingsList[sTimeBasedLightConfigs[envCtx->changeLightNextConfig][i].lightSetting]
+-                                .light2Color[j],
+-                            lightSettingsList[sTimeBasedLightConfigs[envCtx->changeLightNextConfig][i].nextLightSetting]
+-                                .light2Color[j],
+-                            timeChangeBlend);
+-                        envCtx->lightSettings.light2Color[j] = LERP(blend8[0], blend8[1], configChangeBlend);
++                        blend8[0] = LERP(light->light2Color[j], nextLight->light2Color[j], timeChangeBlend);
++                        if (configChanging) {
++                            blend8[1] =
++                                LERP(changeLight->light2Color[j], changeNextLight->light2Color[j], timeChangeBlend);
++                            blend8[0] = LERP(blend8[0], blend8[1], configChangeBlend);
++                        }
++                        envCtx->lightSettings.light2Color[j] = blend8[0];
+                     }
+ 
+                     // blend fogColor
+                     for (j = 0; j < 3; j++) {
+-                        blend8[0] = LERP(
+-                            lightSettingsList[sTimeBasedLightConfigs[envCtx->lightConfig][i].lightSetting].fogColor[j],
+-                            lightSettingsList[sTimeBasedLightConfigs[envCtx->lightConfig][i].nextLightSetting]
+-                                .fogColor[j],
+-                            timeChangeBlend);
+-                        blend8[1] = LERP(
+-                            lightSettingsList[sTimeBasedLightConfigs[envCtx->changeLightNextConfig][i].lightSetting]
+-                                .fogColor[j],
+-                            lightSettingsList[sTimeBasedLightConfigs[envCtx->changeLightNextConfig][i].nextLightSetting]
+-                                .fogColor[j],
+-                            timeChangeBlend);
+-                        envCtx->lightSettings.fogColor[j] = LERP(blend8[0], blend8[1], configChangeBlend);
++                        blend8[0] = LERP(light->fogColor[j], nextLight->fogColor[j], timeChangeBlend);
++                        if (configChanging) {
++                            blend8[1] = LERP(changeLight->fogColor[j], changeNextLight->fogColor[j], timeChangeBlend);
++                            blend8[0] = LERP(blend8[0], blend8[1], configChangeBlend);
++                        }
++                        envCtx->lightSettings.fogColor[j] = blend8[0];
+                     }
+ 
+-                    blend16[0] =
+-                        LERP16(ENV_LIGHT_SETTINGS_FOG_NEAR(
+-                                   lightSettingsList[sTimeBasedLightConfigs[envCtx->lightConfig][i].lightSetting]
+-                                       .blendRateAndFogNear),
+-                               ENV_LIGHT_SETTINGS_FOG_NEAR(
+-                                   lightSettingsList[sTimeBasedLightConfigs[envCtx->lightConfig][i].nextLightSetting]
+-                                       .blendRateAndFogNear),
+-                               timeChangeBlend);
+-                    blend16[1] = LERP16(
+-                        ENV_LIGHT_SETTINGS_FOG_NEAR(
+-                            lightSettingsList[sTimeBasedLightConfigs[envCtx->changeLightNextConfig][i].lightSetting]
+-                                .blendRateAndFogNear),
+-                        ENV_LIGHT_SETTINGS_FOG_NEAR(
+-                            lightSettingsList[sTimeBasedLightConfigs[envCtx->changeLightNextConfig][i].nextLightSetting]
+-                                .blendRateAndFogNear),
+-                        timeChangeBlend);
+-
+-                    envCtx->lightSettings.fogNear = LERP16(blend16[0], blend16[1], configChangeBlend);
+-
+-                    blend16[0] =
+-                        LERP16(lightSettingsList[sTimeBasedLightConfigs[envCtx->lightConfig][i].lightSetting].zFar,
+-                               lightSettingsList[sTimeBasedLightConfigs[envCtx->lightConfig][i].nextLightSetting].zFar,
+-                               timeChangeBlend);
+-                    blend16[1] = LERP16(
+-                        lightSettingsList[sTimeBasedLightConfigs[envCtx->changeLightNextConfig][i].lightSetting].zFar,
+-                        lightSettingsList[sTimeBasedLightConfigs[envCtx->changeLightNextConfig][i].nextLightSetting]
+-                            .zFar,
+-                        timeChangeBlend);
+-
+-                    envCtx->lightSettings.zFar = LERP16(blend16[0], blend16[1], configChangeBlend);
++                    blend16[0] = LERP16(ENV_LIGHT_SETTINGS_FOG_NEAR(light->blendRateAndFogNear),
++                                        ENV_LIGHT_SETTINGS_FOG_NEAR(nextLight->blendRateAndFogNear), timeChangeBlend);
++                    if (configChanging) {
++                        blend16[1] =
++                            LERP16(ENV_LIGHT_SETTINGS_FOG_NEAR(changeLight->blendRateAndFogNear),
++                                   ENV_LIGHT_SETTINGS_FOG_NEAR(changeNextLight->blendRateAndFogNear), timeChangeBlend);
++                        blend16[0] = LERP16(blend16[0], blend16[1], configChangeBlend);
++                    }
++                    envCtx->lightSettings.fogNear = blend16[0];
++
++                    blend16[0] = LERP16(light->zFar, nextLight->zFar, timeChangeBlend);
++                    if (configChanging) {
++                        blend16[1] = LERP16(changeLight->zFar, changeNextLight->zFar, timeChangeBlend);
++                        blend16[0] = LERP16(blend16[0], blend16[1], configChangeBlend);
++                    }
++                    envCtx->lightSettings.zFar = blend16[0];
+ 
+ #if DEBUG_FEATURES
+                     if (sTimeBasedLightConfigs[envCtx->changeLightNextConfig][i].nextLightSetting >=

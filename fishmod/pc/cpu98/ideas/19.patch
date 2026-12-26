@@ -1,0 +1,16 @@
+--- a/src/audio/internal/heap.c
++++ b/src/audio/internal/heap.c
+@@ -210,12 +210,9 @@
+  */
+ void* AudioHeap_AllocZeroed(AudioAllocPool* pool, u32 size) {
+     u8* ramAddr = AudioHeap_Alloc(pool, size);
+-    u8* ptr;
+ 
+     if (ramAddr != NULL) {
+-        for (ptr = ramAddr; ptr < pool->curRamAddr; ptr++) {
+-            *ptr = 0;
+-        }
++        bzero(ramAddr, pool->curRamAddr - ramAddr); // (fish-oot: the same bytes, by the word)
+     }
+ 
+     return ramAddr;

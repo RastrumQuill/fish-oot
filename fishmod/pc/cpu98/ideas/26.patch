@@ -1,0 +1,170 @@
+diff --git a/src/code/sys_math3d.c b/src/code/sys_math3d.c
+--- a/src/code/sys_math3d.c
++++ b/src/code/sys_math3d.c
+@@ -967,21 +967,41 @@
+ }
+ 
+ s32 Math3D_TriChkPointParaXImpl(Vec3f* v0, Vec3f* v1, Vec3f* v2, f32 y, f32 z, f32 detMax, f32 chkDist, f32 nx) {
++    f32 minY = v0->y;
++    f32 maxY = v0->y;
++    f32 minZ = v0->z;
++    f32 maxZ = v0->z;
+     f32 detv0v1;
+     f32 detv1v2;
+     f32 detv2v0;
+     f32 distToEdgeSq;
+     f32 chkDistSq;
+ 
+-    if (!Math3D_CirSquareVsTriSquare(v0->y, v0->z, v1->y, v1->z, v2->y, v2->z, y, z, chkDist)) {
+-        return false;
+-    }
+-
+-    chkDistSq = SQ(chkDist);
+-
+-    if (((SQ(v0->y - y) + SQ(v0->z - z)) < chkDistSq) || ((SQ(v1->y - y) + SQ(v1->z - z)) < chkDistSq) ||
+-        ((SQ(v2->y - y) + SQ(v2->z - z)) < chkDistSq)) {
+-        return true;
++    // collision-opt: the three tests in the cheaper order of the Y version's (fishmod_tri.h): they are or-ed and have no
++    // side effects, so the same answers; the same expressions
++    // (Math3D_CirSquareVsTriSquare)
++    if (v1->y < minY) {
++        minY = v1->y;
++    } else if (maxY < v1->y) {
++        maxY = v1->y;
++    }
++    if (v1->z < minZ) {
++        minZ = v1->z;
++    } else if (maxZ < v1->z) {
++        maxZ = v1->z;
++    }
++    if (v2->y < minY) {
++        minY = v2->y;
++    } else if (maxY < v2->y) {
++        maxY = v2->y;
++    }
++    if (v2->z < minZ) {
++        minZ = v2->z;
++    } else if (maxZ < v2->z) {
++        maxZ = v2->z;
++    }
++    if (!((minY - chkDist) <= y && (maxY + chkDist) >= y && (minZ - chkDist) <= z && (maxZ + chkDist) >= z)) {
++        return false;
+     }
+ 
+     detv0v1 = ((v0->y - y) * (v1->z - z)) - ((v0->z - z) * (v1->y - y));
+@@ -993,17 +1013,20 @@
+         return true;
+     }
+ 
++    chkDistSq = SQ(chkDist);
++    if (((SQ(v0->y - y) + SQ(v0->z - z)) < chkDistSq) || ((SQ(v1->y - y) + SQ(v1->z - z)) < chkDistSq) ||
++        ((SQ(v2->y - y) + SQ(v2->z - z)) < chkDistSq)) {
++        return true;
++    }
++
+     if (fabsf(nx) > 0.5f) {
+-
+-        if (Math3D_PointDistSqToLine2D(y, z, v0->y, v0->z, v1->y, v1->z, &distToEdgeSq) && (distToEdgeSq < chkDistSq)) {
++        if (Fishmod_PointDistSqToSeg2D(y, z, v0->y, v0->z, v1->y, v1->z, &distToEdgeSq) && (distToEdgeSq < chkDistSq)) {
+             return true;
+         }
+-
+-        if (Math3D_PointDistSqToLine2D(y, z, v1->y, v1->z, v2->y, v2->z, &distToEdgeSq) && (distToEdgeSq < chkDistSq)) {
++        if (Fishmod_PointDistSqToSeg2D(y, z, v1->y, v1->z, v2->y, v2->z, &distToEdgeSq) && (distToEdgeSq < chkDistSq)) {
+             return true;
+         }
+-
+-        if (Math3D_PointDistSqToLine2D(y, z, v2->y, v2->z, v0->y, v0->z, &distToEdgeSq) && (distToEdgeSq < chkDistSq)) {
++        if (Fishmod_PointDistSqToSeg2D(y, z, v2->y, v2->z, v0->y, v0->z, &distToEdgeSq) && (distToEdgeSq < chkDistSq)) {
+             return true;
+         }
+     }
+@@ -1078,48 +1101,69 @@
+ }
+ 
+ s32 Math3D_TriChkPointParaZImpl(Vec3f* v0, Vec3f* v1, Vec3f* v2, f32 x, f32 y, f32 detMax, f32 chkDist, f32 nz) {
++    f32 minX = v0->x;
++    f32 maxX = v0->x;
++    f32 minY = v0->y;
++    f32 maxY = v0->y;
+     f32 detv0v1;
+     f32 detv1v2;
+     f32 detv2v0;
+     f32 distToEdgeSq;
+     f32 chkDistSq;
+ 
+-    if (!Math3D_CirSquareVsTriSquare(v0->x, v0->y, v1->x, v1->y, v2->x, v2->y, x, y, chkDist)) {
+-        return false;
++    // collision-opt: the tests in the X version's order, the same answers
++    // (Math3D_CirSquareVsTriSquare)
++    if (v1->x < minX) {
++        minX = v1->x;
++    } else if (maxX < v1->x) {
++        maxX = v1->x;
++    }
++    if (v1->y < minY) {
++        minY = v1->y;
++    } else if (maxY < v1->y) {
++        maxY = v1->y;
++    }
++    if (v2->x < minX) {
++        minX = v2->x;
++    } else if (maxX < v2->x) {
++        maxX = v2->x;
++    }
++    if (v2->y < minY) {
++        minY = v2->y;
++    } else if (maxY < v2->y) {
++        maxY = v2->y;
++    }
++    if (!((minX - chkDist) <= x && (maxX + chkDist) >= x && (minY - chkDist) <= y && (maxY + chkDist) >= y)) {
++        return false;
++    }
++
++    detv0v1 = ((v0->x - x) * (v1->y - y)) - ((v0->y - y) * (v1->x - x));
++    detv1v2 = ((v1->x - x) * (v2->y - y)) - ((v1->y - y) * (v2->x - x));
++    detv2v0 = ((v2->x - x) * (v0->y - y)) - ((v2->y - y) * (v0->x - x));
++
++    if (((detMax >= detv0v1) && (detMax >= detv1v2) && (detMax >= detv2v0)) ||
++        ((-detMax <= detv0v1) && (-detMax <= detv1v2) && (-detMax <= detv2v0))) {
++        return true;
+     }
+ 
+     chkDistSq = SQ(chkDist);
+-
+     if (((SQ(x - v0->x) + SQ(y - v0->y)) < chkDistSq) || ((SQ(x - v1->x) + SQ(y - v1->y)) < chkDistSq) ||
+         ((SQ(x - v2->x) + SQ(y - v2->y)) < chkDistSq)) {
+         // Distance from any vertex to a point is less than chkDist
+         return true;
+     }
+ 
+-    detv0v1 = ((v0->x - x) * (v1->y - y)) - ((v0->y - y) * (v1->x - x));
+-    detv1v2 = ((v1->x - x) * (v2->y - y)) - ((v1->y - y) * (v2->x - x));
+-    detv2v0 = ((v2->x - x) * (v0->y - y)) - ((v2->y - y) * (v0->x - x));
+-
+-    if (((detMax >= detv0v1) && (detMax >= detv1v2) && (detMax >= detv2v0)) ||
+-        ((-detMax <= detv0v1) && (-detMax <= detv1v2) && (-detMax <= detv2v0))) {
+-        return true;
+-    }
+-
+     if (fabsf(nz) > 0.5f) {
+-
+-        if (Math3D_PointDistSqToLine2D(x, y, v0->x, v0->y, v1->x, v1->y, &distToEdgeSq) && (distToEdgeSq < chkDistSq)) {
++        if (Fishmod_PointDistSqToSeg2D(x, y, v0->x, v0->y, v1->x, v1->y, &distToEdgeSq) && (distToEdgeSq < chkDistSq)) {
+             return true;
+         }
+-
+-        if (Math3D_PointDistSqToLine2D(x, y, v1->x, v1->y, v2->x, v2->y, &distToEdgeSq) && (distToEdgeSq < chkDistSq)) {
++        if (Fishmod_PointDistSqToSeg2D(x, y, v1->x, v1->y, v2->x, v2->y, &distToEdgeSq) && (distToEdgeSq < chkDistSq)) {
+             return true;
+         }
+-
+-        if (Math3D_PointDistSqToLine2D(x, y, v2->x, v2->y, v0->x, v0->y, &distToEdgeSq) && (distToEdgeSq < chkDistSq)) {
++        if (Fishmod_PointDistSqToSeg2D(x, y, v2->x, v2->y, v0->x, v0->y, &distToEdgeSq) && (distToEdgeSq < chkDistSq)) {
+             return true;
+         }
+     }
+-
+     return false;
+ }
+ 

@@ -1,0 +1,53 @@
+--- a/src/overlays/actors/ovl_En_Jsjutan/z_en_jsjutan.c
++++ b/src/overlays/actors/ovl_En_Jsjutan/z_en_jsjutan.c
+@@ -154,10 +154,7 @@
+     Vtx* carpetVtx;
+     Vtx* shadowVtx;
+     Vtx* phi_s0_2;
+-    Vec3f sp108;
+-    Vec3f spFC;
+     f32 rotX;
+-    f32 rotZ;
+     f32 dxVtx;
+     f32 dyVtx;
+     f32 dzVtx;
+@@ -385,10 +382,6 @@
+ 
+     carpetVtx = phi_s0_2;
+ 
+-    sp108.x = 0.0f;
+-    sp108.y = 0.0f;
+-    sp108.z = 120.0f;
+-
+     // Fancy math to smooth each part of the wave considering its neighborhood.
+     for (i = 0; i < ARRAY_COUNT(sCarpetOddVtx); i++, carpetVtx++) {
+         // Carpet size is 12x12.
+@@ -404,23 +397,11 @@
+ 
+         rotX = Math_Atan2F(dzVtx, dyVtx);
+ 
+-        if (i >= 132) { // Last row.
+-            j = i - 12;
+-            dxVtx = carpetVtx->n.ob[0] - phi_s0_2[j].n.ob[0];
+-        } else {
+-            j = i + 12;
+-            dxVtx = phi_s0_2[j].n.ob[0] - carpetVtx->n.ob[0];
+-        }
+-
+-        rotZ = Math_Atan2F(dxVtx, dyVtx);
+-
+-        Matrix_RotateX(rotX, MTXMODE_NEW);
+-        Matrix_RotateZ(rotZ, MTXMODE_APPLY);
+-        Matrix_MultVec3f(&sp108, &spFC);
+-
+-        carpetVtx->n.n[0] = spFC.x;
+-        carpetVtx->n.n[1] = spFC.y;
+-        carpetVtx->n.n[2] = spFC.z;
++        // (0, 0, 120) rotated around x. (The original first rotated it around z, by the slope to the next row, which
++        // leaves it as it is.)
++        carpetVtx->n.n[0] = 0;
++        carpetVtx->n.n[1] = -sinf(rotX) * 120.0f;
++        carpetVtx->n.n[2] = cosf(rotX) * 120.0f;
+     }
+ }
+ 

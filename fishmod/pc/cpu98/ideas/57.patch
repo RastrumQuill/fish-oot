@@ -1,0 +1,215 @@
+--- a/src/boot/z_std_dma.c
++++ b/src/boot/z_std_dma.c
+@@ -57,6 +57,9 @@
+ size_t gDmaMgrDmaBuffSize = DMAMGR_DEFAULT_BUFSIZE;
+ u32 sDmaMgrIsRomCompressed = false;
+ 
++s32 sDmaMgrNumEntries;      // Number of files in gDmaDataTable
++DmaEntry* sDmaMgrLastEntry; // The file the last request was in
++
+ OSThread sDmaMgrThread;
+ STACK(sDmaMgrStack, 0x500);
+ 
+@@ -379,10 +382,10 @@
+     size_t romSize;
+     u8 found = false;
+     DmaEntry* iter;
++    s32 low;
++    s32 high;
++    s32 mid;
+     UNUSED_NDEBUG const char* filename;
+-#if !PLATFORM_GC
+-    s32 i = 0;
+-#endif
+ 
+ #if DEBUG_FEATURES
+     // Get the filename (for debugging)
+@@ -392,95 +395,101 @@
+     filename = "";
+ #endif
+ 
+-    // Iterate through the DMA data table until the region containing the vrom address for this request is found
+-    iter = gDmaDataTable;
+-    while (iter->file.vromEnd != 0) {
+-        if (vrom >= iter->file.vromStart && vrom < iter->file.vromEnd) {
+-            // Found the region this request falls into
++    // Find the region containing the vrom address for this request. The entries of the DMA data table are in order of
++    // vrom address and don't overlap, so only the last one that starts at or before the address can contain it
++    iter = sDmaMgrLastEntry;
++    if (vrom < iter->file.vromStart || vrom >= iter->file.vromEnd) {
++        low = 0;
++        high = sDmaMgrNumEntries;
++        while (high - low > 1) {
++            mid = (low + high) >> 1;
++            if (vrom >= gDmaDataTable[mid].file.vromStart) {
++                low = mid;
++            } else {
++                high = mid;
++            }
++        }
++        iter = &gDmaDataTable[low];
++        sDmaMgrLastEntry = iter;
++    }
+ 
+-            if (0) {
++    // (there are gaps between the regions)
++    if (vrom >= iter->file.vromStart && vrom < iter->file.vromEnd) {
++        // Found the region this request falls into
++
++        if (0) {
+ #if !PLATFORM_GC
+-                // Based on the MM Debug ROM, these strings are part of the condition for the empty if statement below
+-                if (DmaMgr_StrCmp((const u8*)"", (const u8*)"kanji") != 0 &&
+-                    DmaMgr_StrCmp((const u8*)"", (const u8*)"link_animetion") != 0)
+-#endif
+-                {
+-                    // The string is defined in .rodata of debug builds but not used, suggesting a debug print is here
+-                    // but was optimized out in some way.
+-                    PRINTF("DMA ROM:%08X RAM:%08X SIZE:%08X %s\n", vrom, ram, size, filename);
+-                }
++            // Based on the MM Debug ROM, these strings are part of the condition for the empty if statement below
++            if (DmaMgr_StrCmp((const u8*)"", (const u8*)"kanji") != 0 &&
++                DmaMgr_StrCmp((const u8*)"", (const u8*)"link_animetion") != 0)
++#endif
++            {
++                // The string is defined in .rodata of debug builds but not used, suggesting a debug print is here
++                // but was optimized out in some way.
++                PRINTF("DMA ROM:%08X RAM:%08X SIZE:%08X %s\n", vrom, ram, size, filename);
+             }
++        }
+ 
+-            if (iter->romEnd == 0) {
+-                // romEnd of 0 indicates that the file is uncompressed. Files that are stored uncompressed can have
+-                // only part of their content loaded into RAM, so DMA only the requested region.
+-
+-                if (iter->file.vromEnd < vrom + size) {
+-                    // Error, vrom + size ends up in a different file than it started in
+-
+-                    DMA_ERROR(req, filename, "Segment Alignment Error",
+-                              T("セグメント境界をまたがってＤＭＡ転送することはできません",
+-                                "DMA transfers cannot cross segment boundaries"),
+-                              "../z_std_dma.c", LN3(575, 578, 595, 726));
+-                }
+-
+-                DmaMgr_DmaRomToRam(iter->romStart + vrom - iter->file.vromStart, ram, size);
+-                found = true;
+-
+-                if (0) {
+-                    PRINTF("No Press ROM:%08X RAM:%08X SIZE:%08X\n", vrom, ram, size);
+-                }
+-            } else {
+-                // File is compressed. Files that are stored compressed must be loaded into RAM all at once.
++        if (iter->romEnd == 0) {
++            // romEnd of 0 indicates that the file is uncompressed. Files that are stored uncompressed can have
++            // only part of their content loaded into RAM, so DMA only the requested region.
++
++            if (iter->file.vromEnd < vrom + size) {
++                // Error, vrom + size ends up in a different file than it started in
++
++                DMA_ERROR(req, filename, "Segment Alignment Error",
++                          T("セグメント境界をまたがってＤＭＡ転送することはできません",
++                            "DMA transfers cannot cross segment boundaries"),
++                          "../z_std_dma.c", LN3(575, 578, 595, 726));
++            }
++
++            DmaMgr_DmaRomToRam(iter->romStart + vrom - iter->file.vromStart, ram, size);
++            found = true;
++
++            if (0) {
++                PRINTF("No Press ROM:%08X RAM:%08X SIZE:%08X\n", vrom, ram, size);
++            }
++        } else {
++            // File is compressed. Files that are stored compressed must be loaded into RAM all at once.
+ 
+-                romSize = iter->romEnd - iter->romStart;
+-                romStart = iter->romStart;
++            romSize = iter->romEnd - iter->romStart;
++            romStart = iter->romStart;
+ 
+-                if (iter->file.vromStart != vrom) {
+-                    // Error, requested vrom is not the start of a file
++            if (iter->file.vromStart != vrom) {
++                // Error, requested vrom is not the start of a file
++
++                DMA_ERROR(req, filename, "Can't Transfer Segment",
++                          T("圧縮されたセグメントの途中からはＤＭＡ転送することはできません",
++                            "DMA transfer cannot be performed from the middle of a compressed segment"),
++                          "../z_std_dma.c", LN3(595, 598, 615, 746));
++            }
+ 
+-                    DMA_ERROR(req, filename, "Can't Transfer Segment",
+-                              T("圧縮されたセグメントの途中からはＤＭＡ転送することはできません",
+-                                "DMA transfer cannot be performed from the middle of a compressed segment"),
+-                              "../z_std_dma.c", LN3(595, 598, 615, 746));
+-                }
+-
+-                if (size != iter->file.vromEnd - iter->file.vromStart) {
+-                    // Error, only part of the file was requested
+-
+-                    DMA_ERROR(req, filename, "Can't Transfer Segment",
+-                              T("圧縮されたセグメントの一部だけをＤＭＡ転送することはできません",
+-                                "It is not possible to DMA only part of a compressed segment"),
+-                              "../z_std_dma.c", LN3(601, 604, 621, 752));
+-                }
+-
+-                // Reduce the thread priority and decompress the file, the decompression routine handles the DMA
+-                // in chunks. Restores the thread priority when done.
+-                osSetThreadPri(NULL, THREAD_PRI_DMAMGR_LOW);
++            if (size != iter->file.vromEnd - iter->file.vromStart) {
++                // Error, only part of the file was requested
++
++                DMA_ERROR(req, filename, "Can't Transfer Segment",
++                          T("圧縮されたセグメントの一部だけをＤＭＡ転送することはできません",
++                            "It is not possible to DMA only part of a compressed segment"),
++                          "../z_std_dma.c", LN3(601, 604, 621, 752));
++            }
++
++            // Reduce the thread priority and decompress the file, the decompression routine handles the DMA
++            // in chunks. Restores the thread priority when done.
++            osSetThreadPri(NULL, THREAD_PRI_DMAMGR_LOW);
+ 
+ #if !PLATFORM_IQUE
+-                Yaz0_Decompress(romStart, ram, romSize);
++            Yaz0_Decompress(romStart, ram, romSize);
+ #else
+-                gzip_decompress(romStart, ram, romSize);
++            gzip_decompress(romStart, ram, romSize);
+ #endif
+ 
+-                osSetThreadPri(NULL, THREAD_PRI_DMAMGR);
+-                found = true;
++            osSetThreadPri(NULL, THREAD_PRI_DMAMGR);
++            found = true;
+ 
+-                if (0) {
+-                    PRINTF("   Press ROM:%X RAM:%X SIZE:%X\n", vrom, ram, size);
+-                }
++            if (0) {
++                PRINTF("   Press ROM:%X RAM:%X SIZE:%X\n", vrom, ram, size);
+             }
+-            break;
+         }
+-
+-#if !PLATFORM_GC
+-        if (i != 0) {
+-            i += 4;
+-        }
+-#endif
+-
+-        iter++;
+     }
+ 
+     if (!found) {
+@@ -664,6 +673,12 @@
+     }
+ #endif
+ 
++    sDmaMgrNumEntries = 0;
++    while (gDmaDataTable[sDmaMgrNumEntries].file.vromEnd != 0) {
++        sDmaMgrNumEntries++;
++    }
++    sDmaMgrLastEntry = gDmaDataTable;
++
+     // Ensure that the boot segment always follows after the makerom segment.
+     if ((uintptr_t)_bootSegmentRomStart != gDmaDataTable[0].file.vromEnd) {
+         PRINTF("_bootSegmentRomStart(%08x) != dma_rom_ad[0].rom_b(%08x)\n", _bootSegmentRomStart,

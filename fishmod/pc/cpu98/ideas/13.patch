@@ -1,0 +1,19 @@
+--- a/src/overlays/actors/ovl_En_Fishmod/fishmod_scatter.c
++++ b/src/overlays/actors/ovl_En_Fishmod/fishmod_scatter.c
+@@ -130,6 +130,7 @@
+ // top. (It was a sphere of 0.6 of its height round its middle: 170 units for a big kelp, about where the camera keeps
+ // behind Link, so the plants between them were left out and popped in as the camera moved.)
+ #define NEAR_SKIP_R 30.0f
++#define NEAR_SKIP_MAX 150.0f // (further than any prop's: a scale is a byte, so at most 30 * 255 / 64 + 28 = 147.5)
+ // the cut-outs' edges smoothed by the VI alone, from the coverage the RDP writes (no read of the colour buffer):
+ // see Scatter_Material. Only for props nearer than PROP_EDGE_RA_DIST: far ones are a few pixels across, mostly edge,
+ // and lose those partly covered pixels without the blend (small lotus flowers vanished in the exact A/B capture,
+@@ -2704,7 +2705,7 @@
+                 continue;
+             }
+             dy = prop->y - eye.y;
+-            if (ks->flags & KS_CARD) {
++            if ((ks->flags & KS_CARD) && (dSq < SQ(NEAR_SKIP_MAX))) {
+                 // the camera inside it (within its width across the ground, between its foot and top), with room
+                 // for as far as the camera goes before the next set
+                 f32 h = ks->heightK * prop->scale;

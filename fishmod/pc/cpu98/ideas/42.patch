@@ -1,0 +1,51 @@
+--- a/src/code/z_kanfont.c
++++ b/src/code/z_kanfont.c
+@@ -67,6 +67,10 @@
+     s32 codePointIndex;
+     s32 fontBufIndex;
+     u32 offset;
++#if OOT_NTSC && !PLATFORM_IQUE
++    u32 runOffset = 0;
++    s32 runSize = 0;
++#endif
+     const char* messageDataStart;
+ #if PLATFORM_IQUE
+     u16* msgBufWide;
+@@ -82,20 +86,33 @@
+ 
+     PRINTF("msg_data=%x,  msg_data0=%x   jj=%x\n", font->msgOffset, font->msgLength, len);
+ 
++    // Glyphs that follow one another in the ROM go to the font buffer in one request. A run ends where the next glyph's
++    // offset isn't the one after it
+     fontBufIndex = 0;
+     for (codePointIndex = 0; font->msgBufWide[codePointIndex] != MESSAGE_WIDE_END; codePointIndex++) {
+         if (len < codePointIndex) {
+             PRINTF(T("ＥＲＲＯＲ！！  エラー！！！  error───！！！！\n", "ERROR!!  Error!!!  error───!!!!\n"));
+-            return;
++            break;
+         }
+ 
+         if (font->msgBufWide[codePointIndex] != MESSAGE_WIDE_NEWLINE) {
+             offset = KanjiTex_CodepointToOffset(font->msgBufWide[codePointIndex]);
+-            DMA_REQUEST_SYNC(&font->fontBuf[fontBufIndex * 8], (uintptr_t)_kanjiSegmentRomStart + offset,
+-                             FONT_CHAR_TEX_SIZE, "../z_kanfont.c", UNK_LINE);
+-            fontBufIndex += FONT_CHAR_TEX_SIZE / 8;
++            if (offset != runOffset + runSize) {
++                if (runSize != 0) {
++                    DMA_REQUEST_SYNC(&font->fontBuf[fontBufIndex * 8], (uintptr_t)_kanjiSegmentRomStart + runOffset,
++                                     runSize, "../z_kanfont.c", UNK_LINE);
++                    fontBufIndex += runSize / 8;
++                }
++                runOffset = offset;
++                runSize = 0;
++            }
++            runSize += FONT_CHAR_TEX_SIZE;
+         }
+     }
++    if (runSize != 0) {
++        DMA_REQUEST_SYNC(&font->fontBuf[fontBufIndex * 8], (uintptr_t)_kanjiSegmentRomStart + runOffset, runSize,
++                         "../z_kanfont.c", UNK_LINE);
++    }
+ #elif OOT_PAL
+     messageDataStart = (const char*)_nes_message_data_staticSegmentStart;
+     font->msgOffset = _message_0xFFFC_nes - messageDataStart;

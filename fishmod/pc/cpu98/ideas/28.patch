@@ -1,0 +1,64 @@
+--- a/src/code/z_actor.c
++++ b/src/code/z_actor.c
+@@ -2484,6 +2484,19 @@
+     PLAYER_STATE1_TALKING | PLAYER_STATE1_DEAD | PLAYER_STATE1_28 | PLAYER_STATE1_29,
+ };
+ 
++// fish-oot: Object_IsLoaded and CollisionCheck_ResetDamage without the calls, for each actor in Actor_UpdateAll
++static inline s32 Actor_IsObjectLoaded(PlayState* play, Actor* actor) {
++    return play->objectCtx.slots[actor->objectSlot].id > 0;
++}
++
++static inline void Actor_ResetDamage(CollisionCheckInfo* info) {
++    info->damage = 0;
++    info->damageReaction = 0;
++    info->atHitBacklash = HIT_BACKLASH_NONE;
++    info->acHitSpecialEffect = HIT_SPECIAL_EFFECT_NONE;
++    info->displacement.x = info->displacement.y = info->displacement.z = 0.0f;
++}
++
+ void Actor_UpdateAll(PlayState* play, ActorContext* actorCtx) {
+     s32 i;
+     Actor* actor;
+@@ -2550,20 +2563,20 @@
+             actor->sfx = 0;
+ 
+             if (actor->init != NULL) {
+-                if (Object_IsLoaded(&play->objectCtx, actor->objectSlot)) {
++                if (Actor_IsObjectLoaded(play, actor)) {
+                     Actor_SetObjectDependency(play, actor);
+                     actor->init(actor, play);
+                     actor->init = NULL;
+                 }
+                 actor = actor->next;
+-            } else if (!Object_IsLoaded(&play->objectCtx, actor->objectSlot)) {
++            } else if (!Actor_IsObjectLoaded(play, actor)) {
+                 Actor_Kill(actor);
+                 actor = actor->next;
+             } else if ((freezeExceptionFlag != 0 && !(actor->flags & freezeExceptionFlag)) ||
+                        (freezeExceptionFlag == 0 && canFreezeCategory &&
+                         !((sp74 == actor) || (player->naviActor == actor) || (player->heldActor == actor) ||
+                           (actor->parent == &player->actor)))) {
+-                CollisionCheck_ResetDamage(&actor->colChkInfo);
++                Actor_ResetDamage(&actor->colChkInfo);
+                 actor = actor->next;
+             } else if (actor->update == NULL) {
+                 if (!actor->isDrawn) {
+@@ -2573,7 +2586,7 @@
+                     actor = actor->next;
+                 }
+             } else {
+-                Math_Vec3f_Copy(&actor->prevPos, &actor->world.pos);
++                actor->prevPos = actor->world.pos;
+                 // fishmod: not for the mod's fish (dozens of them, and they never read these: a square root and an
+                 // arctangent each, every frame)
+                 if (!((actor->id == ACTOR_EN_FISHMOD) && (FISHMOD_GET_TYPE(actor->params) == FISHMOD_TYPE_FISH))) {
+@@ -2640,7 +2653,7 @@
+                     DynaPoly_UnsetAllInteractFlags(play, &play->colCtx.dyna, actor);
+                 }
+ 
+-                CollisionCheck_ResetDamage(&actor->colChkInfo);
++                Actor_ResetDamage(&actor->colChkInfo);
+ 
+                 actor = actor->next;
+             }

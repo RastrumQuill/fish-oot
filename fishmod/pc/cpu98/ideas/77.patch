@@ -1,0 +1,117 @@
+--- a/src/overlays/actors/ovl_Boss_Tw/z_boss_tw.c
++++ b/src/overlays/actors/ovl_Boss_Tw/z_boss_tw.c
+@@ -4889,6 +4889,70 @@
+     return fabsf(rand);
+ }
+ 
++/** fish-oot: where a shard of the ice around a frozen player sits, and how it is turned. */
++typedef struct BossTwIceShard {
++    /* 0x00 */ f32 x;
++    /* 0x04 */ f32 z;
++    /* 0x08 */ f32 sinY;
++    /* 0x0C */ f32 cosY;
++    /* 0x10 */ f32 sinX;
++    /* 0x14 */ f32 cosX;
++} BossTwIceShard; // size = 0x18
++
++#define BOSS_TW_ICE_SHARD_COUNT 70
++
++static BossTwIceShard sIceShards[BOSS_TW_ICE_SHARD_COUNT];
++static u8 sIceShardsMade; // (0 again each time the overlay is loaded, like the shards)
++
++/**
++ * fish-oot: the shards came from BossTw_RandZeroOne, seeded the same way every frame: the same numbers every time, so
++ * they are drawn once and kept, with the sines and cosines of their angles.
++ */
++void BossTw_MakeIceShards(void) {
++    BossTwIceShard* shard;
++    f32 angle;
++
++    BossTw_InitRand(1, 0x71AC, 0x263A);
++    for (shard = sIceShards; shard < sIceShards + BOSS_TW_ICE_SHARD_COUNT; shard++) {
++        shard->x = (BossTw_RandZeroOne() - 0.5f) * 30.0f;
++        shard->z = (BossTw_RandZeroOne() - 0.5f) * 30.0f;
++        angle = BossTw_RandZeroOne() * M_PI;
++        shard->sinY = sinf(angle);
++        shard->cosY = cosf(angle);
++        angle = (BossTw_RandZeroOne() - 0.5f) * M_PI * 0.5f;
++        shard->sinX = sinf(angle);
++        shard->cosX = cosf(angle);
++    }
++    sIceShardsMade = true;
++}
++
++/**
++ * fish-oot: the current matrix = translate(center + shard's offset), scale(scale), rotateY, rotateX, written as the
++ * products come out: the same multiplications in the same order, without the ones by 0 and 1.
++ */
++void BossTw_SetIceShardMatrix(BossTwIceShard* shard, Vec3f* center, f32 offsetY, f32 scale) {
++    MtxF* mf = Matrix_GetCurrent();
++    f32 scaledSinY = scale * shard->sinY;
++    f32 scaledCosY = scale * shard->cosY;
++
++    mf->xx = scaledCosY;
++    mf->yx = 0.0f;
++    mf->zx = -scaledSinY;
++    mf->wx = 0.0f;
++    mf->xy = scaledSinY * shard->sinX;
++    mf->yy = scale * shard->cosX;
++    mf->zy = scaledCosY * shard->sinX;
++    mf->wy = 0.0f;
++    mf->xz = scaledSinY * shard->cosX;
++    mf->yz = -(scale * shard->sinX);
++    mf->zz = scaledCosY * shard->cosX;
++    mf->wz = 0.0f;
++    mf->xw = center->x + shard->x;
++    mf->yw = center->y + offsetY;
++    mf->zw = center->z + shard->z;
++    mf->ww = 1.0f;
++}
++
+ void BossTw_DrawEffects(PlayState* play) {
+     u8 materialFlag = 0;
+     s16 i;
+@@ -5023,7 +5087,6 @@
+     materialFlag = 0;
+     for (i = first[TWEFF_PLYR_FRZ]; i != 0xFF; i = next[i]) {
+         Actor* actor;
+-        Vec3f off;
+ 
+         currentEffect = &effectHead[i];
+         if (materialFlag == 0) {
+@@ -5032,29 +5095,17 @@
+             gSPSegment(POLY_XLU_DISP++, 8,
+                        Gfx_TwoTexScroll(play->state.gfxCtx, G_TX_RENDERTILE, 0, 0, 0x20, 0x40, 1, 0, 0, 0x20, 0x20));
+             materialFlag++;
+-            BossTw_InitRand(1, 0x71AC, 0x263A);
++            if (!sIceShardsMade) {
++                BossTw_MakeIceShards();
++            }
+         }
+ 
+         actor = currentEffect->target;
+-        phi_s4 = actor == NULL ? 70 : 20;
++        phi_s4 = actor == NULL ? BOSS_TW_ICE_SHARD_COUNT : 20;
+ 
+         for (j = 0; j < phi_s4; j++) {
+-            off.x = (BossTw_RandZeroOne() - 0.5f) * 30.0f;
+-            off.y = currentEffect->workf[EFF_DIST] * j;
+-            off.z = (BossTw_RandZeroOne() - 0.5f) * 30.0f;
+-
+-            if (actor != NULL) {
+-                Matrix_Translate(actor->world.pos.x + off.x, actor->world.pos.y + off.y, actor->world.pos.z + off.z,
+-                                 MTXMODE_NEW);
+-            } else {
+-                Matrix_Translate(player->actor.world.pos.x + off.x, player->actor.world.pos.y + off.y,
+-                                 player->actor.world.pos.z + off.z, MTXMODE_NEW);
+-            }
+-
+-            Matrix_Scale(currentEffect->workf[EFF_SCALE], currentEffect->workf[EFF_SCALE],
+-                         currentEffect->workf[EFF_SCALE], MTXMODE_APPLY);
+-            Matrix_RotateY(BossTw_RandZeroOne() * M_PI, MTXMODE_APPLY);
+-            Matrix_RotateX((BossTw_RandZeroOne() - 0.5f) * M_PI * 0.5f, MTXMODE_APPLY);
++            BossTw_SetIceShardMatrix(&sIceShards[j], actor != NULL ? &actor->world.pos : &player->actor.world.pos,
++                                     currentEffect->workf[EFF_DIST] * j, currentEffect->workf[EFF_SCALE]);
+             MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_tw.c", 9855);
+             gSPDisplayList(POLY_XLU_DISP++, SEGMENTED_TO_VIRTUAL(gTwinrovaIceModelDL));
+         }

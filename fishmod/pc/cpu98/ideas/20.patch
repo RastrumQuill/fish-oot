@@ -1,0 +1,41 @@
+--- a/src/audio/internal/synthesis.c
++++ b/src/audio/internal/synthesis.c
+@@ -199,22 +199,24 @@
+  * original name: __Nas_PushDrvReg
+  */
+ void func_800DB03C(s32 updateIndex) {
+-    NoteSampleState* sampleState;
+-    NoteSampleState* sampleState2;
+-    s32 baseIndex;
++    s32 numNotes = gAudioCtx.numNotes;
++    NoteSampleState* sampleStates2 = &gAudioCtx.sampleStates[numNotes * updateIndex];
++    u8* enabled2 = &gFishmodSampleEnabled[numNotes * updateIndex];
++    Note* note = gAudioCtx.notes;
+     s32 i;
+ 
+-    baseIndex = gAudioCtx.numNotes * updateIndex;
+-    for (i = 0; i < gAudioCtx.numNotes; i++) {
+-        sampleState = &gAudioCtx.notes[i].sampleState;
+-        sampleState2 = &gAudioCtx.sampleStates[baseIndex + i];
+-        if (sampleState->bitField0.enabled) {
+-            sampleState->bitField0.needsInit = false;
+-        } else {
+-            sampleState2->bitField0.enabled = false;
+-            gFishmodSampleEnabled[baseIndex + i] = false;
+-        }
+-        sampleState->harmonicIndexCurAndPrev = 0;
++    // fish-oot: what's already clear isn't written: a store to an idle note's update state costs its cache line's read
++    // and write-back. (The mirror says if the state's enabled bit is set, without reading the state.)
++    for (i = 0; i < numNotes; i++, note++) {
++        if (note->sampleState.bitField0.enabled) {
++            note->sampleState.bitField0.needsInit = false;
++        } else if (enabled2[i]) {
++            sampleStates2[i].bitField0.enabled = false;
++            enabled2[i] = false;
++        }
++        if (note->sampleState.harmonicIndexCurAndPrev != 0) {
++            note->sampleState.harmonicIndexCurAndPrev = 0;
++        }
+     }
+ }
+ 

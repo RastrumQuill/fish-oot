@@ -1,0 +1,35 @@
+--- a/src/code/z_kaleido_manager.c
++++ b/src/code/z_kaleido_manager.c
+@@ -81,6 +81,8 @@
+     sKaleidoAreaPtr = NULL;
+ }
+ 
++// With no overlay loaded, this only works out where `vram` will be: every overlay is loaded at sKaleidoAreaPtr, so
++// there's no need to load the one it's in (KaleidoScopeCall_LoadPlayer would replace it at once)
+ // NOTE: this function looks messed up and probably doesn't work how it was intended to
+ void* KaleidoManager_GetRamAddr(void* vram) {
+     KaleidoMgrOverlay* iter = gKaleidoMgrCurOvl;
+@@ -91,10 +93,8 @@
+ 
+         iter = &gKaleidoMgrOverlayTable[0];
+         for (i = 0; i < ARRAY_COUNT(gKaleidoMgrOverlayTable); i++) {
+-            if (((uintptr_t)vram >= (uintptr_t)iter->vramStart) && ((uintptr_t)iter->vramEnd >= (uintptr_t)vram)) {
+-                KaleidoManager_LoadOvl(iter);
+-                ovl = iter;
+-                goto KaleidoManager_GetRamAddr_end;
++            if (((uintptr_t)vram >= (uintptr_t)iter->vramStart) && ((uintptr_t)iter->vramEnd > (uintptr_t)vram)) {
++                return (void*)((uintptr_t)vram - (uintptr_t)iter->vramStart + (uintptr_t)sKaleidoAreaPtr);
+             }
+             //! @bug Probably missing iter++ here
+         }
+@@ -103,9 +103,7 @@
+         return NULL;
+     }
+ 
+-KaleidoManager_GetRamAddr_end:
+-    if ((ovl == NULL) || ((uintptr_t)vram < (uintptr_t)ovl->vramStart) ||
+-        ((uintptr_t)vram >= (uintptr_t)ovl->vramEnd)) {
++    if (((uintptr_t)vram < (uintptr_t)ovl->vramStart) || ((uintptr_t)vram >= (uintptr_t)ovl->vramEnd)) {
+         return NULL;
+     }
+ 

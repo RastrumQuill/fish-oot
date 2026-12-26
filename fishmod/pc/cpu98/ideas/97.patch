@@ -1,0 +1,379 @@
+--- a/src/overlays/gamestates/ovl_file_choose/z_file_choose.c
++++ b/src/overlays/gamestates/ovl_file_choose/z_file_choose.c
+@@ -869,67 +869,62 @@
+     s16 phi_a1;
+     s16 phi_ra;
+     s16 temp_t1;
++    Vtx* vtx;
++    u32* words;
+ #if OOT_PAL_N64
+     u8 fileNameChar;
+ #endif
+ 
+     this->windowContentVtx = GRAPH_ALLOC(this->state.gfxCtx, 0x288 * sizeof(Vtx));
+ 
++    vtx = this->windowContentVtx;
++
++    // Every quad starts out 16 by 16 at (0x12C, 0), white, with the whole texture: each vertex as the four words of
++    // ob[0] and ob[1], ob[2] and flag, tc, cn
++    words = (u32*)vtx;
+     for (phi_t2 = 0; phi_t2 < 0x288; phi_t2 += 4) {
+-        this->windowContentVtx[phi_t2].v.ob[0] = this->windowContentVtx[phi_t2 + 2].v.ob[0] = 0x12C;
+-        this->windowContentVtx[phi_t2 + 1].v.ob[0] = this->windowContentVtx[phi_t2 + 3].v.ob[0] =
+-            this->windowContentVtx[phi_t2].v.ob[0] + 0x10;
+-
+-        this->windowContentVtx[phi_t2].v.ob[1] = this->windowContentVtx[phi_t2 + 1].v.ob[1] = 0;
+-        this->windowContentVtx[phi_t2 + 2].v.ob[1] = this->windowContentVtx[phi_t2 + 3].v.ob[1] =
+-            this->windowContentVtx[phi_t2].v.ob[1] - 0x10;
+-
+-        this->windowContentVtx[phi_t2].v.ob[2] = this->windowContentVtx[phi_t2 + 1].v.ob[2] =
+-            this->windowContentVtx[phi_t2 + 2].v.ob[2] = this->windowContentVtx[phi_t2 + 3].v.ob[2] = 0;
+-
+-        this->windowContentVtx[phi_t2].v.flag = this->windowContentVtx[phi_t2 + 1].v.flag =
+-            this->windowContentVtx[phi_t2 + 2].v.flag = this->windowContentVtx[phi_t2 + 3].v.flag = 0;
+-
+-        this->windowContentVtx[phi_t2].v.tc[0] = this->windowContentVtx[phi_t2].v.tc[1] =
+-            this->windowContentVtx[phi_t2 + 1].v.tc[1] = this->windowContentVtx[phi_t2 + 2].v.tc[0] = 0;
+-
+-        this->windowContentVtx[phi_t2 + 1].v.tc[0] = this->windowContentVtx[phi_t2 + 2].v.tc[1] =
+-            this->windowContentVtx[phi_t2 + 3].v.tc[0] = this->windowContentVtx[phi_t2 + 3].v.tc[1] = 0x200;
+-
+-        this->windowContentVtx[phi_t2].v.cn[0] = this->windowContentVtx[phi_t2 + 1].v.cn[0] =
+-            this->windowContentVtx[phi_t2 + 2].v.cn[0] = this->windowContentVtx[phi_t2 + 3].v.cn[0] =
+-                this->windowContentVtx[phi_t2].v.cn[1] = this->windowContentVtx[phi_t2 + 1].v.cn[1] =
+-                    this->windowContentVtx[phi_t2 + 2].v.cn[1] = this->windowContentVtx[phi_t2 + 3].v.cn[1] =
+-                        this->windowContentVtx[phi_t2].v.cn[2] = this->windowContentVtx[phi_t2 + 1].v.cn[2] =
+-                            this->windowContentVtx[phi_t2 + 2].v.cn[2] = this->windowContentVtx[phi_t2 + 3].v.cn[2] =
+-                                this->windowContentVtx[phi_t2].v.cn[3] = this->windowContentVtx[phi_t2 + 1].v.cn[3] =
+-                                    this->windowContentVtx[phi_t2 + 2].v.cn[3] =
+-                                        this->windowContentVtx[phi_t2 + 3].v.cn[3] = 0xFF;
+-    }
+-
+-    this->windowContentVtx[0].v.ob[0] = this->windowContentVtx[2].v.ob[0] = this->windowPosX;
+-    this->windowContentVtx[1].v.ob[0] = this->windowContentVtx[3].v.ob[0] = this->windowContentVtx[0].v.ob[0] + 0x80;
+-    this->windowContentVtx[0].v.ob[1] = this->windowContentVtx[1].v.ob[1] = 0x48;
+-    this->windowContentVtx[2].v.ob[1] = this->windowContentVtx[3].v.ob[1] = this->windowContentVtx[0].v.ob[1] - 0x10;
+-    this->windowContentVtx[1].v.tc[0] = this->windowContentVtx[3].v.tc[0] = 0x1000;
++        words[0] = 0x012C0000;
++        words[1] = 0;
++        words[2] = 0;
++        words[3] = 0xFFFFFFFF;
++
++        words[4] = 0x013C0000;
++        words[5] = 0;
++        words[6] = 0x02000000;
++        words[7] = 0xFFFFFFFF;
++
++        words[8] = 0x012CFFF0;
++        words[9] = 0;
++        words[10] = 0x00000200;
++        words[11] = 0xFFFFFFFF;
++
++        words[12] = 0x013CFFF0;
++        words[13] = 0;
++        words[14] = 0x02000200;
++        words[15] = 0xFFFFFFFF;
++
++        words += 16;
++    }
++
++    vtx[0].v.ob[0] = vtx[2].v.ob[0] = this->windowPosX;
++    vtx[1].v.ob[0] = vtx[3].v.ob[0] = vtx[0].v.ob[0] + 0x80;
++    vtx[0].v.ob[1] = vtx[1].v.ob[1] = 0x48;
++    vtx[2].v.ob[1] = vtx[3].v.ob[1] = vtx[0].v.ob[1] - 0x10;
++    vtx[1].v.tc[0] = vtx[3].v.tc[0] = 0x1000;
+ 
+     for (phi_a1 = 0, phi_t2 = 4; phi_a1 < 3; phi_a1++) {
+         phi_t0 = this->windowPosX - 6;
+ 
+         for (phi_t5 = 0; phi_t5 < 5; phi_t5++, phi_t2 += 4) {
+-            this->windowContentVtx[phi_t2].v.ob[0] = this->windowContentVtx[phi_t2 + 2].v.ob[0] = phi_t0;
+-            this->windowContentVtx[phi_t2 + 1].v.ob[0] = this->windowContentVtx[phi_t2 + 3].v.ob[0] =
+-                this->windowContentVtx[phi_t2].v.ob[0] + sFileInfoBoxPartWidths[phi_t5];
+-
+-            this->windowContentVtx[phi_t2].v.ob[1] = this->windowContentVtx[phi_t2 + 1].v.ob[1] =
+-                this->fileNamesY[phi_a1] + 0x2C;
+-
+-            this->windowContentVtx[phi_t2 + 2].v.ob[1] = this->windowContentVtx[phi_t2 + 3].v.ob[1] =
+-                this->windowContentVtx[phi_t2].v.ob[1] - 0x38;
+-
+-            this->windowContentVtx[phi_t2 + 1].v.tc[0] = this->windowContentVtx[phi_t2 + 3].v.tc[0] =
+-                sFileInfoBoxPartWidths[phi_t5] << 5;
+-            this->windowContentVtx[phi_t2 + 2].v.tc[1] = this->windowContentVtx[phi_t2 + 3].v.tc[1] = 0x700;
++            vtx[phi_t2].v.ob[0] = vtx[phi_t2 + 2].v.ob[0] = phi_t0;
++            vtx[phi_t2 + 1].v.ob[0] = vtx[phi_t2 + 3].v.ob[0] = vtx[phi_t2].v.ob[0] + sFileInfoBoxPartWidths[phi_t5];
++
++            vtx[phi_t2].v.ob[1] = vtx[phi_t2 + 1].v.ob[1] = this->fileNamesY[phi_a1] + 0x2C;
++
++            vtx[phi_t2 + 2].v.ob[1] = vtx[phi_t2 + 3].v.ob[1] = vtx[phi_t2].v.ob[1] - 0x38;
++
++            vtx[phi_t2 + 1].v.tc[0] = vtx[phi_t2 + 3].v.tc[0] = sFileInfoBoxPartWidths[phi_t5] << 5;
++            vtx[phi_t2 + 2].v.tc[1] = vtx[phi_t2 + 3].v.tc[1] = 0x700;
+             phi_t0 += sFileInfoBoxPartWidths[phi_t5];
+         }
+     }
+@@ -938,30 +933,24 @@
+     phi_ra = 0x2C;
+ 
+     for (phi_t5 = 0; phi_t5 < 3; phi_t5++, phi_t2 += 20, phi_ra -= 0x10) {
+-        this->windowContentVtx[phi_t2].v.ob[0] = this->windowContentVtx[phi_t2 + 2].v.ob[0] = phi_t0;
+-
+-        this->windowContentVtx[phi_t2 + 1].v.ob[0] = this->windowContentVtx[phi_t2 + 3].v.ob[0] =
+-            this->windowContentVtx[phi_t2].v.ob[0] + 0x40;
+-
+-        this->windowContentVtx[phi_t2].v.ob[1] = this->windowContentVtx[phi_t2 + 1].v.ob[1] =
+-            this->buttonYOffsets[phi_t5] + phi_ra;
+-        this->windowContentVtx[phi_t2 + 2].v.ob[1] = this->windowContentVtx[phi_t2 + 3].v.ob[1] =
+-            this->windowContentVtx[phi_t2].v.ob[1] - 0x10;
+-
+-        this->windowContentVtx[phi_t2 + 1].v.tc[0] = this->windowContentVtx[phi_t2 + 3].v.tc[0] = 0x800;
+-
+-        this->windowContentVtx[phi_t2 + 4].v.ob[0] = this->windowContentVtx[phi_t2 + 6].v.ob[0] = phi_t0 + 0x40;
+-
+-        this->windowContentVtx[phi_t2 + 5].v.ob[0] = this->windowContentVtx[phi_t2 + 7].v.ob[0] =
+-            this->windowContentVtx[phi_t2 + 4].v.ob[0] + 0x6C;
+-
+-        this->windowContentVtx[phi_t2 + 4].v.ob[1] = this->windowContentVtx[phi_t2 + 5].v.ob[1] =
+-            this->buttonYOffsets[phi_t5] + phi_ra;
+-
+-        this->windowContentVtx[phi_t2 + 6].v.ob[1] = this->windowContentVtx[phi_t2 + 7].v.ob[1] =
+-            this->windowContentVtx[phi_t2 + 4].v.ob[1] - 0x10;
+-
+-        this->windowContentVtx[phi_t2 + 5].v.tc[0] = this->windowContentVtx[phi_t2 + 7].v.tc[0] = 0xD80;
++        vtx[phi_t2].v.ob[0] = vtx[phi_t2 + 2].v.ob[0] = phi_t0;
++
++        vtx[phi_t2 + 1].v.ob[0] = vtx[phi_t2 + 3].v.ob[0] = vtx[phi_t2].v.ob[0] + 0x40;
++
++        vtx[phi_t2].v.ob[1] = vtx[phi_t2 + 1].v.ob[1] = this->buttonYOffsets[phi_t5] + phi_ra;
++        vtx[phi_t2 + 2].v.ob[1] = vtx[phi_t2 + 3].v.ob[1] = vtx[phi_t2].v.ob[1] - 0x10;
++
++        vtx[phi_t2 + 1].v.tc[0] = vtx[phi_t2 + 3].v.tc[0] = 0x800;
++
++        vtx[phi_t2 + 4].v.ob[0] = vtx[phi_t2 + 6].v.ob[0] = phi_t0 + 0x40;
++
++        vtx[phi_t2 + 5].v.ob[0] = vtx[phi_t2 + 7].v.ob[0] = vtx[phi_t2 + 4].v.ob[0] + 0x6C;
++
++        vtx[phi_t2 + 4].v.ob[1] = vtx[phi_t2 + 5].v.ob[1] = this->buttonYOffsets[phi_t5] + phi_ra;
++
++        vtx[phi_t2 + 6].v.ob[1] = vtx[phi_t2 + 7].v.ob[1] = vtx[phi_t2 + 4].v.ob[1] - 0x10;
++
++        vtx[phi_t2 + 5].v.tc[0] = vtx[phi_t2 + 7].v.tc[0] = 0xD80;
+ 
+         if ((this->configMode == CM_COPY_ANIM_2) && (phi_t5 == this->copyDestFileIndex)) {
+             temp_t1 = this->fileNamesY[phi_t5] + 0x2C;
+@@ -972,38 +961,30 @@
+             temp_t1 = phi_ra + this->buttonYOffsets[phi_t5] + this->fileNamesY[phi_t5];
+         }
+ 
+-        this->windowContentVtx[phi_t2 + 8].v.ob[0] = this->windowContentVtx[phi_t2 + 10].v.ob[0] = phi_t0 + 0xA8;
+-
+-        this->windowContentVtx[phi_t2 + 9].v.ob[0] = this->windowContentVtx[phi_t2 + 11].v.ob[0] =
+-            this->windowContentVtx[phi_t2 + 8].v.ob[0] + 0x2C;
+-
+-        this->windowContentVtx[phi_t2 + 8].v.ob[1] = this->windowContentVtx[phi_t2 + 9].v.ob[1] = temp_t1;
+-        this->windowContentVtx[phi_t2 + 10].v.ob[1] = this->windowContentVtx[phi_t2 + 11].v.ob[1] =
+-            this->windowContentVtx[phi_t2 + 8].v.ob[1] - 0x10;
+-
+-        this->windowContentVtx[phi_t2 + 9].v.tc[0] = this->windowContentVtx[phi_t2 + 11].v.tc[0] = 0x580;
+-        this->windowContentVtx[phi_t2 + 12].v.ob[0] = this->windowContentVtx[phi_t2 + 14].v.ob[0] = phi_t0 + 0x34;
+-        this->windowContentVtx[phi_t2 + 13].v.ob[0] = this->windowContentVtx[phi_t2 + 15].v.ob[0] =
+-            this->windowContentVtx[phi_t2 + 12].v.ob[0] + 0x18;
+-
+-        this->windowContentVtx[phi_t2 + 12].v.ob[1] = this->windowContentVtx[phi_t2 + 13].v.ob[1] =
+-            this->buttonYOffsets[phi_t5] + phi_ra;
+-
+-        this->windowContentVtx[phi_t2 + 14].v.ob[1] = this->windowContentVtx[phi_t2 + 15].v.ob[1] =
+-            this->windowContentVtx[phi_t2 + 12].v.ob[1] - 0x10;
+-
+-        this->windowContentVtx[phi_t2 + 13].v.tc[0] = this->windowContentVtx[phi_t2 + 15].v.tc[0] = 0x300;
+-        this->windowContentVtx[phi_t2 + 16].v.ob[0] = this->windowContentVtx[phi_t2 + 18].v.ob[0] = phi_t0 + 0x9C;
+-        this->windowContentVtx[phi_t2 + 17].v.ob[0] = this->windowContentVtx[phi_t2 + 19].v.ob[0] =
+-            this->windowContentVtx[phi_t2 + 16].v.ob[0] + 0x18;
+-
+-        this->windowContentVtx[phi_t2 + 16].v.ob[1] = this->windowContentVtx[phi_t2 + 17].v.ob[1] =
+-            this->buttonYOffsets[phi_t5] + phi_ra;
+-
+-        this->windowContentVtx[phi_t2 + 18].v.ob[1] = this->windowContentVtx[phi_t2 + 19].v.ob[1] =
+-            this->windowContentVtx[phi_t2 + 16].v.ob[1] - 0x10;
+-
+-        this->windowContentVtx[phi_t2 + 17].v.tc[0] = this->windowContentVtx[phi_t2 + 19].v.tc[0] = 0x300;
++        vtx[phi_t2 + 8].v.ob[0] = vtx[phi_t2 + 10].v.ob[0] = phi_t0 + 0xA8;
++
++        vtx[phi_t2 + 9].v.ob[0] = vtx[phi_t2 + 11].v.ob[0] = vtx[phi_t2 + 8].v.ob[0] + 0x2C;
++
++        vtx[phi_t2 + 8].v.ob[1] = vtx[phi_t2 + 9].v.ob[1] = temp_t1;
++        vtx[phi_t2 + 10].v.ob[1] = vtx[phi_t2 + 11].v.ob[1] = vtx[phi_t2 + 8].v.ob[1] - 0x10;
++
++        vtx[phi_t2 + 9].v.tc[0] = vtx[phi_t2 + 11].v.tc[0] = 0x580;
++        vtx[phi_t2 + 12].v.ob[0] = vtx[phi_t2 + 14].v.ob[0] = phi_t0 + 0x34;
++        vtx[phi_t2 + 13].v.ob[0] = vtx[phi_t2 + 15].v.ob[0] = vtx[phi_t2 + 12].v.ob[0] + 0x18;
++
++        vtx[phi_t2 + 12].v.ob[1] = vtx[phi_t2 + 13].v.ob[1] = this->buttonYOffsets[phi_t5] + phi_ra;
++
++        vtx[phi_t2 + 14].v.ob[1] = vtx[phi_t2 + 15].v.ob[1] = vtx[phi_t2 + 12].v.ob[1] - 0x10;
++
++        vtx[phi_t2 + 13].v.tc[0] = vtx[phi_t2 + 15].v.tc[0] = 0x300;
++        vtx[phi_t2 + 16].v.ob[0] = vtx[phi_t2 + 18].v.ob[0] = phi_t0 + 0x9C;
++        vtx[phi_t2 + 17].v.ob[0] = vtx[phi_t2 + 19].v.ob[0] = vtx[phi_t2 + 16].v.ob[0] + 0x18;
++
++        vtx[phi_t2 + 16].v.ob[1] = vtx[phi_t2 + 17].v.ob[1] = this->buttonYOffsets[phi_t5] + phi_ra;
++
++        vtx[phi_t2 + 18].v.ob[1] = vtx[phi_t2 + 19].v.ob[1] = vtx[phi_t2 + 16].v.ob[1] - 0x10;
++
++        vtx[phi_t2 + 17].v.tc[0] = vtx[phi_t2 + 19].v.tc[0] = 0x300;
+     }
+ 
+     phi_ra = 0x2C;
+@@ -1026,44 +1007,36 @@
+             for (phi_a1 = 0; phi_a1 < 8; phi_a1++, phi_t2 += 4, phi_t0 += WREG(40)) {
+ #if OOT_VERSION == PAL_1_1
+                 fileNameChar = this->fileNames[phi_t5][phi_a1];
+-                this->windowContentVtx[phi_t2].v.ob[0] = this->windowContentVtx[phi_t2 + 2].v.ob[0] =
+-                    phi_t0 + 0x40 + WREG(41) + D_808124C0[fileNameChar];
++                vtx[phi_t2].v.ob[0] = vtx[phi_t2 + 2].v.ob[0] = phi_t0 + 0x40 + WREG(41) + D_808124C0[fileNameChar];
+ #else
+-                this->windowContentVtx[phi_t2].v.ob[0] = this->windowContentVtx[phi_t2 + 2].v.ob[0] =
+-                    phi_t0 + 0x40 + WREG(41);
+-#endif
+-                this->windowContentVtx[phi_t2 + 1].v.ob[0] = this->windowContentVtx[phi_t2 + 3].v.ob[0] =
+-                    this->windowContentVtx[phi_t2].v.ob[0] + WREG(42);
+-                this->windowContentVtx[phi_t2].v.ob[1] = this->windowContentVtx[phi_t2 + 1].v.ob[1] = temp_t1 - 3;
+-                this->windowContentVtx[phi_t2 + 2].v.ob[1] = this->windowContentVtx[phi_t2 + 3].v.ob[1] =
+-                    this->windowContentVtx[phi_t2].v.ob[1] - WREG(43);
++                vtx[phi_t2].v.ob[0] = vtx[phi_t2 + 2].v.ob[0] = phi_t0 + 0x40 + WREG(41);
++#endif
++                vtx[phi_t2 + 1].v.ob[0] = vtx[phi_t2 + 3].v.ob[0] = vtx[phi_t2].v.ob[0] + WREG(42);
++                vtx[phi_t2].v.ob[1] = vtx[phi_t2 + 1].v.ob[1] = temp_t1 - 3;
++                vtx[phi_t2 + 2].v.ob[1] = vtx[phi_t2 + 3].v.ob[1] = vtx[phi_t2].v.ob[1] - WREG(43);
+             }
+ 
+             phi_t0 = this->windowPosX - 14;
+             temp_t1 -= 0x16;
+ 
+             for (phi_a1 = 0; phi_a1 < 4; phi_a1++, phi_t2 += 4) {
+-                this->windowContentVtx[phi_t2].v.ob[0] = this->windowContentVtx[phi_t2 + 2].v.ob[0] = phi_t0;
+-                this->windowContentVtx[phi_t2 + 1].v.ob[0] = this->windowContentVtx[phi_t2 + 3].v.ob[0] =
+-                    this->windowContentVtx[phi_t2].v.ob[0] + D_80812820[phi_a1];
+-                this->windowContentVtx[phi_t2].v.ob[1] = this->windowContentVtx[phi_t2 + 1].v.ob[1] = temp_t1;
+-                this->windowContentVtx[phi_t2 + 2].v.ob[1] = this->windowContentVtx[phi_t2 + 3].v.ob[1] =
+-                    this->windowContentVtx[phi_t2].v.ob[1] - D_80812828[phi_a1];
++                vtx[phi_t2].v.ob[0] = vtx[phi_t2 + 2].v.ob[0] = phi_t0;
++                vtx[phi_t2 + 1].v.ob[0] = vtx[phi_t2 + 3].v.ob[0] = vtx[phi_t2].v.ob[0] + D_80812820[phi_a1];
++                vtx[phi_t2].v.ob[1] = vtx[phi_t2 + 1].v.ob[1] = temp_t1;
++                vtx[phi_t2 + 2].v.ob[1] = vtx[phi_t2 + 3].v.ob[1] = vtx[phi_t2].v.ob[1] - D_80812828[phi_a1];
+                 phi_t0 += D_80812818[phi_a1];
+             }
+ 
+-            this->windowContentVtx[phi_t2 - 15].v.tc[0] = this->windowContentVtx[phi_t2 - 13].v.tc[0] = 0x400;
++            vtx[phi_t2 - 15].v.tc[0] = vtx[phi_t2 - 13].v.tc[0] = 0x400;
+ 
+             phi_t0 = this->windowPosX + 63;
+             temp_t1 += 4;
+ 
+             for (phi_a1 = 0; phi_a1 < 20; phi_a1++, phi_t2 += 4, phi_t0 += 9) {
+-                this->windowContentVtx[phi_t2].v.ob[0] = this->windowContentVtx[phi_t2 + 2].v.ob[0] = phi_t0;
+-                this->windowContentVtx[phi_t2 + 1].v.ob[0] = this->windowContentVtx[phi_t2 + 3].v.ob[0] =
+-                    this->windowContentVtx[phi_t2].v.ob[0] + 0xA;
+-                this->windowContentVtx[phi_t2].v.ob[1] = this->windowContentVtx[phi_t2 + 1].v.ob[1] = temp_t1;
+-                this->windowContentVtx[phi_t2 + 2].v.ob[1] = this->windowContentVtx[phi_t2 + 3].v.ob[1] =
+-                    this->windowContentVtx[phi_t2].v.ob[1] - 0xA;
++                vtx[phi_t2].v.ob[0] = vtx[phi_t2 + 2].v.ob[0] = phi_t0;
++                vtx[phi_t2 + 1].v.ob[0] = vtx[phi_t2 + 3].v.ob[0] = vtx[phi_t2].v.ob[0] + 0xA;
++                vtx[phi_t2].v.ob[1] = vtx[phi_t2 + 1].v.ob[1] = temp_t1;
++                vtx[phi_t2 + 2].v.ob[1] = vtx[phi_t2 + 3].v.ob[1] = vtx[phi_t2].v.ob[1] - 0xA;
+ 
+                 if (phi_a1 == 9) {
+                     phi_t0 = this->windowPosX + 54;
+@@ -1075,12 +1048,10 @@
+             temp_t1 -= 0xA;
+ 
+             for (phi_a1 = 0; phi_a1 < 10; phi_a1++, phi_t2 += 4, phi_t0 += 0x10) {
+-                this->windowContentVtx[phi_t2].v.ob[0] = this->windowContentVtx[phi_t2 + 2].v.ob[0] = phi_t0;
+-                this->windowContentVtx[phi_t2 + 1].v.ob[0] = this->windowContentVtx[phi_t2 + 3].v.ob[0] =
+-                    this->windowContentVtx[phi_t2].v.ob[0] + 0x10;
+-                this->windowContentVtx[phi_t2].v.ob[1] = this->windowContentVtx[phi_t2 + 1].v.ob[1] = temp_t1;
+-                this->windowContentVtx[phi_t2 + 2].v.ob[1] = this->windowContentVtx[phi_t2 + 3].v.ob[1] =
+-                    this->windowContentVtx[phi_t2].v.ob[1] - 0x10;
++                vtx[phi_t2].v.ob[0] = vtx[phi_t2 + 2].v.ob[0] = phi_t0;
++                vtx[phi_t2 + 1].v.ob[0] = vtx[phi_t2 + 3].v.ob[0] = vtx[phi_t2].v.ob[0] + 0x10;
++                vtx[phi_t2].v.ob[1] = vtx[phi_t2 + 1].v.ob[1] = temp_t1;
++                vtx[phi_t2 + 2].v.ob[1] = vtx[phi_t2 + 3].v.ob[1] = vtx[phi_t2].v.ob[1] - 0x10;
+             }
+         } else {
+             phi_t2 += 0xA8;
+@@ -1091,24 +1062,18 @@
+     phi_ra = -0xC;
+ 
+     for (phi_t5 = 0; phi_t5 < 2; phi_t5++, phi_t2 += 4, phi_ra -= 0x10) {
+-        this->windowContentVtx[phi_t2].v.ob[0] = this->windowContentVtx[phi_t2 + 2].v.ob[0] = phi_t0;
+-        this->windowContentVtx[phi_t2 + 1].v.ob[0] = this->windowContentVtx[phi_t2 + 3].v.ob[0] =
+-            this->windowContentVtx[phi_t2].v.ob[0] + 0x40;
+-        this->windowContentVtx[phi_t2].v.ob[1] = this->windowContentVtx[phi_t2 + 1].v.ob[1] =
+-            this->buttonYOffsets[phi_t5 + 3] + phi_ra;
+-        this->windowContentVtx[phi_t2 + 2].v.ob[1] = this->windowContentVtx[phi_t2 + 3].v.ob[1] =
+-            this->windowContentVtx[phi_t2].v.ob[1] - 0x10;
+-        this->windowContentVtx[phi_t2 + 1].v.tc[0] = this->windowContentVtx[phi_t2 + 3].v.tc[0] = 0x800;
+-    }
+-
+-    this->windowContentVtx[phi_t2].v.ob[0] = this->windowContentVtx[phi_t2 + 2].v.ob[0] = phi_t0;
+-    this->windowContentVtx[phi_t2 + 1].v.ob[0] = this->windowContentVtx[phi_t2 + 3].v.ob[0] =
+-        this->windowContentVtx[phi_t2].v.ob[0] + 0x40;
+-    this->windowContentVtx[phi_t2].v.ob[1] = this->windowContentVtx[phi_t2 + 1].v.ob[1] =
+-        this->buttonYOffsets[5] - 0x34;
+-    this->windowContentVtx[phi_t2 + 2].v.ob[1] = this->windowContentVtx[phi_t2 + 3].v.ob[1] =
+-        this->windowContentVtx[phi_t2].v.ob[1] - 0x10;
+-    this->windowContentVtx[phi_t2 + 1].v.tc[0] = this->windowContentVtx[phi_t2 + 3].v.tc[0] = 0x800;
++        vtx[phi_t2].v.ob[0] = vtx[phi_t2 + 2].v.ob[0] = phi_t0;
++        vtx[phi_t2 + 1].v.ob[0] = vtx[phi_t2 + 3].v.ob[0] = vtx[phi_t2].v.ob[0] + 0x40;
++        vtx[phi_t2].v.ob[1] = vtx[phi_t2 + 1].v.ob[1] = this->buttonYOffsets[phi_t5 + 3] + phi_ra;
++        vtx[phi_t2 + 2].v.ob[1] = vtx[phi_t2 + 3].v.ob[1] = vtx[phi_t2].v.ob[1] - 0x10;
++        vtx[phi_t2 + 1].v.tc[0] = vtx[phi_t2 + 3].v.tc[0] = 0x800;
++    }
++
++    vtx[phi_t2].v.ob[0] = vtx[phi_t2 + 2].v.ob[0] = phi_t0;
++    vtx[phi_t2 + 1].v.ob[0] = vtx[phi_t2 + 3].v.ob[0] = vtx[phi_t2].v.ob[0] + 0x40;
++    vtx[phi_t2].v.ob[1] = vtx[phi_t2 + 1].v.ob[1] = this->buttonYOffsets[5] - 0x34;
++    vtx[phi_t2 + 2].v.ob[1] = vtx[phi_t2 + 3].v.ob[1] = vtx[phi_t2].v.ob[1] - 0x10;
++    vtx[phi_t2 + 1].v.tc[0] = vtx[phi_t2 + 3].v.tc[0] = 0x800;
+ 
+     phi_t2 += 4;
+ 
+@@ -1127,25 +1092,19 @@
+             phi_t5 = D_80812848[this->confirmButtonIndex];
+         }
+ 
+-        this->windowContentVtx[phi_t2].v.ob[0] = this->windowContentVtx[phi_t2 + 2].v.ob[0] = this->windowPosX - 0xA;
+-        this->windowContentVtx[phi_t2 + 1].v.ob[0] = this->windowContentVtx[phi_t2 + 3].v.ob[0] =
+-            this->windowContentVtx[phi_t2].v.ob[0] + 0x48;
+-        this->windowContentVtx[phi_t2].v.ob[1] = this->windowContentVtx[phi_t2 + 1].v.ob[1] =
+-            this->windowContentVtx[phi_t5].v.ob[1] + 4;
+-        this->windowContentVtx[phi_t2 + 2].v.ob[1] = this->windowContentVtx[phi_t2 + 3].v.ob[1] =
+-            this->windowContentVtx[phi_t2].v.ob[1] - 0x18;
+-        this->windowContentVtx[phi_t2 + 1].v.tc[0] = this->windowContentVtx[phi_t2 + 3].v.tc[0] = 0x900;
+-        this->windowContentVtx[phi_t2 + 2].v.tc[1] = this->windowContentVtx[phi_t2 + 3].v.tc[1] = 0x300;
+-    }
+-
+-    this->windowContentVtx[phi_t2 + 4].v.ob[0] = this->windowContentVtx[phi_t2 + 6].v.ob[0] = this->windowPosX + 0x3A;
+-    this->windowContentVtx[phi_t2 + 5].v.ob[0] = this->windowContentVtx[phi_t2 + 7].v.ob[0] =
+-        this->windowContentVtx[phi_t2 + 4].v.ob[0] + 0x80;
+-    this->windowContentVtx[phi_t2 + 4].v.ob[1] = this->windowContentVtx[phi_t2 + 5].v.ob[1] =
+-        this->windowContentVtx[D_80812830[this->warningButtonIndex]].v.ob[1];
+-    this->windowContentVtx[phi_t2 + 6].v.ob[1] = this->windowContentVtx[phi_t2 + 7].v.ob[1] =
+-        this->windowContentVtx[phi_t2 + 4].v.ob[1] - 0x10;
+-    this->windowContentVtx[phi_t2 + 5].v.tc[0] = this->windowContentVtx[phi_t2 + 7].v.tc[0] = 0x1000;
++        vtx[phi_t2].v.ob[0] = vtx[phi_t2 + 2].v.ob[0] = this->windowPosX - 0xA;
++        vtx[phi_t2 + 1].v.ob[0] = vtx[phi_t2 + 3].v.ob[0] = vtx[phi_t2].v.ob[0] + 0x48;
++        vtx[phi_t2].v.ob[1] = vtx[phi_t2 + 1].v.ob[1] = vtx[phi_t5].v.ob[1] + 4;
++        vtx[phi_t2 + 2].v.ob[1] = vtx[phi_t2 + 3].v.ob[1] = vtx[phi_t2].v.ob[1] - 0x18;
++        vtx[phi_t2 + 1].v.tc[0] = vtx[phi_t2 + 3].v.tc[0] = 0x900;
++        vtx[phi_t2 + 2].v.tc[1] = vtx[phi_t2 + 3].v.tc[1] = 0x300;
++    }
++
++    vtx[phi_t2 + 4].v.ob[0] = vtx[phi_t2 + 6].v.ob[0] = this->windowPosX + 0x3A;
++    vtx[phi_t2 + 5].v.ob[0] = vtx[phi_t2 + 7].v.ob[0] = vtx[phi_t2 + 4].v.ob[0] + 0x80;
++    vtx[phi_t2 + 4].v.ob[1] = vtx[phi_t2 + 5].v.ob[1] = vtx[D_80812830[this->warningButtonIndex]].v.ob[1];
++    vtx[phi_t2 + 6].v.ob[1] = vtx[phi_t2 + 7].v.ob[1] = vtx[phi_t2 + 4].v.ob[1] - 0x10;
++    vtx[phi_t2 + 5].v.tc[0] = vtx[phi_t2 + 7].v.tc[0] = 0x1000;
+ }
+ 
+ static u16 D_8081284C[] = { 0x007C, 0x0124, 0x01CC };

@@ -1,0 +1,110 @@
+diff --git a/src/overlays/actors/ovl_En_Fishmod/fishmod_rig.c b/src/overlays/actors/ovl_En_Fishmod/fishmod_rig.c
+--- a/src/overlays/actors/ovl_En_Fishmod/fishmod_rig.c
++++ b/src/overlays/actors/ovl_En_Fishmod/fishmod_rig.c
+@@ -63,6 +63,14 @@
+     RIG_ANIM_FIN_NEG, // y -= finYaw
+     RIG_ANIM_JAW      // z -= jawRot
+ } FishRigAnim;
++
++/** The body wave at one place along the body (x: body lengths from the snout), but for the phase: Rig_WaveAt. */
++typedef struct FishRigWave {
++    f32 kx;    // the wave number times x
++    f32 da;    // the slope of the amplitude A(x)
++    f32 ak;    // A(x) times the wave number
++    f32 behind; // how far behind the pivot
++} FishRigWave;
+ 
+ /** A model's rig (one per model per variant): the bones, which bone every vertex goes with, the display list. */
+ typedef struct FishRigBase {
+@@ -88,6 +96,8 @@
+     u8* vtxBone; // per baked vertex
+     Gfx* dl;
+     Gfx* dlFlat; // the same, flat: 1 cycle, unlit, fogged in the combiner (Rig_Flatten)
++    FishRigWave wavePivot;                // the body wave at the pivot,
++    FishRigWave wave[FISH_RIG_MAX_SLOTS]; // and where the head and each body bone take their angle from
+ } FishRigBase;
+ 
+ /** A species' copy of a model's rig: its baked vertices and tints, and the bones' rest places (shapes differ). */
+@@ -470,6 +480,16 @@
+     return RIG_PIVOT + (1.0f - RIG_PIVOT) * (b - 1) / base->bodyBones;
+ }
+ 
++/** What of the body wave's slope at x is the same for every fish of a model, every frame (Rig_WaveSlope: the rest). */
++static void Rig_WaveAt(FishRigSwim* swim, f32 x, FishRigWave* wave) {
++    f32 k = 2.0f * M_PI / swim->wavelength;
++    f32 a = swim->a0 + swim->a1 * x + swim->a2 * x * x;
++
++    wave->kx = k * x;
++    wave->da = swim->a1 + 2.0f * swim->a2 * x;
++    wave->ak = a * k;
++    wave->behind = x - RIG_PIVOT;
++}
+ 
+ /*
+  * (frames14) The rig's list without the commands that do nothing. It is every limb's own list copied one after
+@@ -718,6 +738,11 @@
+         base->finCount = k;
+     }
+     base->boneCount = 1 + base->bodyBones + base->finCount;
++    Rig_WaveAt(&def->swim, RIG_PIVOT, &base->wavePivot);
++    Rig_WaveAt(&def->swim, RIG_PIVOT * 0.4f, &base->wave[0]);
++    for (i = 1; i <= base->bodyBones; i++) {
++        Rig_WaveAt(&def->swim, Rig_BoneStart(base, i) + (1.0f - RIG_PIVOT) * 0.5f / base->bodyBones, &base->wave[i]);
++    }
+     for (i = 0; i < base->limbCount; i++) {
+         s32 l = i;
+ 
+@@ -1174,22 +1199,19 @@
+  * The body's heading at a place along it (fraction from the snout), relative to its heading at the pivot, in binary
+  * angle units: the slope of the body wave y = A(x) sin(kx - phase), plus the curve of a turn or a startle.
+  */
+-/** The wave's slope at x (body lengths from the snout) for this phase (without the pivot's: Rig_BodyAngle). */
+-static f32 Rig_WaveSlope(FishRigSwim* swim, f32 x, f32 phase) {
+-    f32 k = 2.0f * M_PI / swim->wavelength;
+-    f32 a = swim->a0 + swim->a1 * x + swim->a2 * x * x;
+-    f32 da = swim->a1 + 2.0f * swim->a2 * x;
+-    s16 ph = (s16)((k * x - phase) * (0x8000 / M_PI));
++/** The wave's slope at a place for this phase (without the pivot's: Rig_BodyAngle). */
++static f32 Rig_WaveSlope(FishRigWave* wave, f32 phase) {
++    s16 ph = (s16)((wave->kx - phase) * (0x8000 / M_PI));
+     f32 sn;
+     f32 cs;
+ 
+     Fishmod_SinCosBinang(ph, &sn, &cs); // (both at once)
+-    return da * sn + a * k * cs;
++    return wave->da * sn + wave->ak * cs;
+ }
+ 
+ /** slope0: Rig_WaveSlope at the pivot, the same for every bone of a fish this frame (worked out once) */
+-static s16 Rig_BodyAngle(FishRigSwim* swim, f32 x, f32 phase, f32 amp, f32 curve, f32 slope0) {
+-    return (s16)(((Rig_WaveSlope(swim, x, phase) - slope0) * amp + curve * (x - RIG_PIVOT)) * (0x8000 / M_PI));
++static s16 Rig_BodyAngle(FishRigWave* wave, f32 phase, f32 amp, f32 curve, f32 slope0) {
++    return (s16)(((Rig_WaveSlope(wave, phase) - slope0) * amp + curve * wave->behind) * (0x8000 / M_PI));
+ }
+ 
+ /**
+@@ -1200,7 +1222,6 @@
+     s32 model = EnFishmod_RigModel(this->species);
+     FishRigBase* base = &sRigBases[model][variant];
+     FishRigSpecies* rig = sRigSpecies[this->species - gFishmodSpecies][variant];
+-    FishRigSwim* swim = &sRigModels[model].swim;
+     GraphicsContext* gfxCtx = play->state.gfxCtx;
+     Mtx* mtx = GRAPH_ALLOC(gfxCtx, base->boneCount * sizeof(Mtx));
+     RigMtx frames[FISH_RIG_MAX_SLOTS];
+@@ -1242,13 +1263,12 @@
+     // the head turns about the pivot against the tail (recoil); the body bones follow the wave from the pivot back
+     frames[0] = root;
+     Rig_Translate(&frames[0], rig->bonePos[0].x, rig->bonePos[0].y, rig->bonePos[0].z);
+-    slope0 = Rig_WaveSlope(swim, RIG_PIVOT, this->swimPhase);
+-    head = Rig_BodyAngle(swim, RIG_PIVOT * 0.4f, this->swimPhase, amp, curve, slope0);
++    slope0 = Rig_WaveSlope(&base->wavePivot, this->swimPhase);
++    head = Rig_BodyAngle(&base->wave[0], this->swimPhase, amp, curve, slope0);
+     Rig_RotateAxis(&frames[0], &rig->up, head);
+     prev = head;
+     for (b = 1; b <= base->bodyBones; b++) {
+-        f32 mid = Rig_BoneStart(base, b) + (1.0f - RIG_PIVOT) * 0.5f / base->bodyBones;
+-        s16 angle = Rig_BodyAngle(swim, mid, this->swimPhase, amp, curve, slope0);
++        s16 angle = Rig_BodyAngle(&base->wave[b], this->swimPhase, amp, curve, slope0);
+ 
+         if (b == 1) {
+             frames[1] = root;

@@ -1,0 +1,97 @@
+diff --git a/src/overlays/actors/ovl_Boss_Fd/z_boss_fd.c b/src/overlays/actors/ovl_Boss_Fd/z_boss_fd.c
+--- a/src/overlays/actors/ovl_Boss_Fd/z_boss_fd.c
++++ b/src/overlays/actors/ovl_Boss_Fd/z_boss_fd.c
+@@ -89,10 +89,14 @@
+     ICHAIN_F32(lockOnArrowOffset, 0, ICHAIN_STOP),
+ };
+ 
++// Every effect before this one is in use. Only for the length of one update: until BossFd_UpdateEffects, slots are only
++// filled, so each search can start where the last one stopped and finds the slot it would from the start.
++static s16 sFirstFreeEffect;
++
+ void BossFd_SpawnEmber(BossFdEffect* effect, Vec3f* position, Vec3f* velocity, Vec3f* acceleration, f32 scale) {
+     s16 i;
+ 
+-    for (i = 0; i < 150; i++, effect++) {
++    for (i = sFirstFreeEffect, effect += i; i < 150; i++, effect++) {
+         if (effect->type == BFD_FX_NONE) {
+             effect->type = BFD_FX_EMBER;
+             effect->pos = *position;
+@@ -101,15 +105,17 @@
+             effect->scale = scale / 1000.0f;
+             effect->alpha = 255;
+             effect->timer1 = (s16)Rand_ZeroFloat(10.0f);
++            i++;
+             break;
+         }
+     }
++    sFirstFreeEffect = i;
+ }
+ 
+ void BossFd_SpawnDebris(BossFdEffect* effect, Vec3f* position, Vec3f* velocity, Vec3f* acceleration, f32 scale) {
+     s16 i;
+ 
+-    for (i = 0; i < 150; i++, effect++) {
++    for (i = sFirstFreeEffect, effect += i; i < 150; i++, effect++) {
+         if (effect->type == BFD_FX_NONE) {
+             effect->type = BFD_FX_DEBRIS;
+             effect->pos = *position;
+@@ -118,15 +124,17 @@
+             effect->scale = scale / 1000.0f;
+             effect->vFdFxRotX = Rand_ZeroFloat(100.0f);
+             effect->vFdFxRotY = Rand_ZeroFloat(100.0f);
++            i++;
+             break;
+         }
+     }
++    sFirstFreeEffect = i;
+ }
+ 
+ void BossFd_SpawnDust(BossFdEffect* effect, Vec3f* position, Vec3f* velocity, Vec3f* acceleration, f32 scale) {
+     s16 i;
+ 
+-    for (i = 0; i < 150; i++, effect++) {
++    for (i = sFirstFreeEffect, effect += i; i < 150; i++, effect++) {
+         if (effect->type == BFD_FX_NONE) {
+             effect->type = BFD_FX_DUST;
+             effect->pos = *position;
+@@ -134,16 +142,18 @@
+             effect->accel = *acceleration;
+             effect->timer2 = 0;
+             effect->scale = scale / 400.0f;
++            i++;
+             break;
+         }
+     }
++    sFirstFreeEffect = i;
+ }
+ 
+ void BossFd_SpawnFireBreath(BossFdEffect* effect, Vec3f* position, Vec3f* velocity, Vec3f* acceleration, f32 scale,
+                             s16 alpha, s16 kbAngle) {
+     s16 i;
+ 
+-    for (i = 0; i < 180; i++, effect++) {
++    for (i = sFirstFreeEffect, effect += i; i < 180; i++, effect++) {
+         if (effect->type == BFD_FX_NONE) {
+             effect->type = BFD_FX_FIRE_BREATH;
+             effect->timer1 = 0;
+@@ -159,9 +169,11 @@
+             effect->timer2 = 0;
+             effect->scale = scale / 400.0f;
+             effect->kbAngle = kbAngle;
++            i++;
+             break;
+         }
+     }
++    sFirstFreeEffect = i;
+ }
+ 
+ void BossFd_SetCameraSpeed(BossFd* this, f32 velFactor) {
+@@ -1318,6 +1330,7 @@
+     BossFd* this = (BossFd*)thisx;
+ 
+     PRINTF("FD MOVE START \n");
++    sFirstFreeEffect = 0;
+     this->work[BFD_VAR_TIMER]++;
+     this->work[BFD_MOVE_TIMER]++;
+     this->actionFunc(this, play);

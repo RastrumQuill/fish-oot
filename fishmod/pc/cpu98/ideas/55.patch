@@ -1,0 +1,127 @@
+--- a/src/overlays/effects/ovl_Effect_Ss_Bomb/z_eff_ss_bomb.c
++++ b/src/overlays/effects/ovl_Effect_Ss_Bomb/z_eff_ss_bomb.c
+@@ -59,10 +59,7 @@
+ 
+ void EffectSsBomb_Draw(PlayState* play, u32 index, EffectSs* this) {
+     GraphicsContext* gfxCtx = play->state.gfxCtx;
+-    MtxF mfTrans;
+-    MtxF mfScale;
+     MtxF mfResult;
+-    MtxF mfTransBillboard;
+     Mtx* mtx;
+     STACK_PAD(s32);
+     f32 scale;
+@@ -75,11 +72,7 @@
+ 
+     scale = this->rScale / 100.0f;
+ 
+-    SkinMatrix_SetTranslate(&mfTrans, this->pos.x, this->pos.y, this->pos.z);
+-    SkinMatrix_SetScale(&mfScale, scale, scale, 1.0f);
+-    if (1) {}
+-    SkinMatrix_MtxFMtxFMult(&mfTrans, &play->billboardMtxF, &mfTransBillboard);
+-    SkinMatrix_MtxFMtxFMult(&mfTransBillboard, &mfScale, &mfResult);
++    SkinMatrix_SetBillboardScale(&mfResult, &play->billboardMtxF, &this->pos, scale, 1.0f);
+ 
+     gSPMatrix(POLY_XLU_DISP++, &gIdentityMtx, G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+ 
+--- a/src/overlays/effects/ovl_Effect_Ss_Bomb2/z_eff_ss_bomb2.c
++++ b/src/overlays/effects/ovl_Effect_Ss_Bomb2/z_eff_ss_bomb2.c
+@@ -76,10 +76,7 @@
+         gEffBombExplosion5Tex, gEffBombExplosion6Tex, gEffBombExplosion7Tex, gEffBombExplosion8Tex,
+     };
+     GraphicsContext* gfxCtx = play->state.gfxCtx;
+-    MtxF mfTrans;
+-    MtxF mfScale;
+     MtxF mfResult;
+-    MtxF mfTransBillboard;
+     Mtx* mtx;
+     STACK_PAD(s32);
+     f32 scale;
+@@ -88,10 +85,7 @@
+     OPEN_DISPS(gfxCtx, "../z_eff_ss_bomb2.c", 298);
+ 
+     scale = this->rScale * 0.01f;
+-    SkinMatrix_SetTranslate(&mfTrans, this->pos.x, this->pos.y, this->pos.z);
+-    SkinMatrix_SetScale(&mfScale, scale, scale, 1.0f);
+-    SkinMatrix_MtxFMtxFMult(&mfTrans, &play->billboardMtxF, &mfTransBillboard);
+-    SkinMatrix_MtxFMtxFMult(&mfTransBillboard, &mfScale, &mfResult);
++    SkinMatrix_SetBillboardScale(&mfResult, &play->billboardMtxF, &this->pos, scale, 1.0f);
+ 
+     mtx = SkinMatrix_MtxFToNewMtx(gfxCtx, &mfResult);
+ 
+@@ -116,10 +110,7 @@
+         gEffBombExplosion5Tex, gEffBombExplosion6Tex, gEffBombExplosion7Tex, gEffBombExplosion8Tex,
+     };
+     GraphicsContext* gfxCtx = play->state.gfxCtx;
+-    MtxF mfTrans;
+-    MtxF mfScale;
+     MtxF mfResult;
+-    MtxF mfTransBillboard;
+     MtxF mtx2F;
+     Mtx* mtx2;
+     Mtx* mtx;
+@@ -134,11 +125,7 @@
+ 
+     depth = this->rDepth;
+     scale = this->rScale * 0.01f;
+-    SkinMatrix_SetTranslate(&mfTrans, this->pos.x, this->pos.y, this->pos.z);
+-    SkinMatrix_SetScale(&mfScale, scale, scale, 1.0f);
+-    if (1) {}
+-    SkinMatrix_MtxFMtxFMult(&mfTrans, &play->billboardMtxF, &mfTransBillboard);
+-    SkinMatrix_MtxFMtxFMult(&mfTransBillboard, &mfScale, &mfResult);
++    SkinMatrix_SetBillboardScale(&mfResult, &play->billboardMtxF, &this->pos, scale, 1.0f);
+ 
+     mtx = SkinMatrix_MtxFToNewMtx(gfxCtx, &mfResult);
+ 
+--- a/src/overlays/effects/ovl_Effect_Ss_Dead_Db/z_eff_ss_dead_db.c
++++ b/src/overlays/effects/ovl_Effect_Ss_Dead_Db/z_eff_ss_dead_db.c
+@@ -74,8 +74,6 @@
+ 
+ void EffectSsDeadDb_Draw(PlayState* play, u32 index, EffectSs* this) {
+     GraphicsContext* gfxCtx = play->state.gfxCtx;
+-    MtxF mfTrans;
+-    MtxF mfScale;
+     MtxF mfResult;
+     Mtx* mtx;
+     f32 scale;
+@@ -85,9 +83,11 @@
+ 
+     scale = this->rScale * 0.01f;
+ 
+-    SkinMatrix_SetTranslate(&mfTrans, this->pos.x, this->pos.y, this->pos.z);
+-    SkinMatrix_SetScale(&mfScale, scale, scale, scale);
+-    SkinMatrix_MtxFMtxFMult(&mfTrans, &mfScale, &mfResult);
++    // a translation times a scale is the scale with the translation in its last column
++    SkinMatrix_SetScale(&mfResult, scale, scale, scale);
++    mfResult.xw = this->pos.x;
++    mfResult.yw = this->pos.y;
++    mfResult.zw = this->pos.z;
+ 
+     mtx = SkinMatrix_MtxFToNewMtx(gfxCtx, &mfResult);
+ 
+--- a/src/overlays/effects/ovl_Effect_Ss_Dead_Dd/z_eff_ss_dead_dd.c
++++ b/src/overlays/effects/ovl_Effect_Ss_Dead_Dd/z_eff_ss_dead_dd.c
+@@ -102,8 +102,6 @@
+ 
+ void EffectSsDeadDd_Draw(PlayState* play, u32 index, EffectSs* this) {
+     GraphicsContext* gfxCtx = play->state.gfxCtx;
+-    MtxF mfTrans;
+-    MtxF mfScale;
+     MtxF mfResult;
+     Mtx* mtx;
+     f32 scale;
+@@ -111,9 +109,11 @@
+     OPEN_DISPS(gfxCtx, "../z_eff_ss_dead_dd.c", 214);
+ 
+     scale = this->rScale * 0.01f;
+-    SkinMatrix_SetTranslate(&mfTrans, this->pos.x, this->pos.y, this->pos.z);
+-    SkinMatrix_SetScale(&mfScale, scale, scale, scale);
+-    SkinMatrix_MtxFMtxFMult(&mfTrans, &mfScale, &mfResult);
++    // a translation times a scale is the scale with the translation in its last column
++    SkinMatrix_SetScale(&mfResult, scale, scale, scale);
++    mfResult.xw = this->pos.x;
++    mfResult.yw = this->pos.y;
++    mfResult.zw = this->pos.z;
+ 
+     mtx = SkinMatrix_MtxFToNewMtx(gfxCtx, &mfResult);
+ 

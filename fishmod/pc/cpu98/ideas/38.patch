@@ -1,0 +1,30 @@
+--- a/src/code/z_eff_blure.c
++++ b/src/code/z_eff_blure.c
+@@ -766,9 +766,6 @@
+         Vec3f sp1A4;
+         Vec3f sp198;
+         f32 alphaRatio;
+-        MtxF sp154;
+-        MtxF sp114;
+-        MtxF spD4;
+         MtxF sp94;
+         f32 scale;
+         s32 i;
+@@ -799,11 +796,12 @@
+                     scale = 1.0f / scale;
+                     Math_Vec3f_Scale(&sp198, scale);
+ 
+-                    SkinMatrix_SetTranslate(&sp154, sp1B0.x, sp1B0.y, sp1B0.z);
+-                    SkinMatrix_SetRotateAxis(&sp114, 0x3FFF, sp198.x, sp198.y, sp198.z);
+-                    SkinMatrix_MtxFMtxFMult(&sp154, &sp114, &spD4);
+-                    SkinMatrix_SetTranslate(&sp154, -sp1B0.x, -sp1B0.y, -sp1B0.z);
+-                    SkinMatrix_MtxFMtxFMult(&spD4, &sp154, &sp94);
++                    // A turn about sp1B0: translation(sp1B0) * rotation * translation(-sp1B0). The translations leave
++                    // the rotation as it is and only make the last column, summed in the products' order.
++                    SkinMatrix_SetRotateAxis(&sp94, 0x3FFF, sp198.x, sp198.y, sp198.z);
++                    sp94.xw = (sp94.xx * -sp1B0.x) + (sp94.xy * -sp1B0.y) + (sp94.xz * -sp1B0.z) + sp1B0.x;
++                    sp94.yw = (sp94.yx * -sp1B0.x) + (sp94.yy * -sp1B0.y) + (sp94.yz * -sp1B0.z) + sp1B0.y;
++                    sp94.zw = (sp94.zx * -sp1B0.x) + (sp94.zy * -sp1B0.y) + (sp94.zz * -sp1B0.z) + sp1B0.z;
+ 
+                     mtx = SkinMatrix_MtxFToNewMtx(gfxCtx, &sp94);
+                     if (mtx == NULL) {

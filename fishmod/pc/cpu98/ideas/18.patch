@@ -1,0 +1,13 @@
+--- a/src/audio/internal/seqplayer.c
++++ b/src/audio/internal/seqplayer.c
+@@ -2166,7 +2166,9 @@
+     }
+ 
+     for (i = 0; i < SEQ_NUM_CHANNELS; i++) {
+-        if (seqPlayer->channels[i]->enabled) {
++        // (fish-oot: the enabled ones from the player's mask, read each time as a script can switch another channel; the
++        // others' structs not read: see AudioSeq_FishmodChannelOn)
++        if (seqPlayer->fishmodChannelsOn & (1 << i)) {
+             AudioSeq_SequenceChannelProcessScript(seqPlayer->channels[i]);
+         }
+     }

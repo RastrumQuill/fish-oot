@@ -1,0 +1,73 @@
+--- a/src/code/z_skin_matrix.c
++++ b/src/code/z_skin_matrix.c
+@@ -524,6 +524,58 @@
+     dest->zw = translateZ;
+ }
+ 
++/**
++ * fishmod: translation(pos) * billboard * scale(scaleXY, scaleXY, scaleZ), for the particles that face the camera,
++ * without the products: play->billboardMtxF is a rotation alone (Play_Draw clears the rest), so each element of the
++ * product is one element times its column's scale, and pos is the last column. The products only add zeros, which can
++ * change the sign of a zero and nothing else, and the fixed-point Mtx has no signed zero.
++ */
++void SkinMatrix_SetBillboardScale(MtxF* dest, MtxF* billboard, Vec3f* pos, f32 scaleXY, f32 scaleZ) {
++    dest->xx = billboard->xx * scaleXY;
++    dest->yx = billboard->yx * scaleXY;
++    dest->zx = billboard->zx * scaleXY;
++    dest->wx = 0.0f;
++    dest->xy = billboard->xy * scaleXY;
++    dest->yy = billboard->yy * scaleXY;
++    dest->zy = billboard->zy * scaleXY;
++    dest->wy = 0.0f;
++    dest->xz = billboard->xz * scaleZ;
++    dest->yz = billboard->yz * scaleZ;
++    dest->zz = billboard->zz * scaleZ;
++    dest->wz = 0.0f;
++    dest->xw = pos->x;
++    dest->yw = pos->y;
++    dest->zw = pos->z;
++    dest->ww = 1.0f;
++}
++
++/**
++ * fishmod: the same with a turn in the plane of the screen: translation(pos) * billboard * rotation about z * scale.
++ * The sums keep the order of SkinMatrix_MtxFMtxFMult's.
++ */
++void SkinMatrix_SetBillboardRotateZScale(MtxF* dest, MtxF* billboard, Vec3f* pos, s16 rotZ, f32 scaleX, f32 scaleY,
++                                         f32 scaleZ) {
++    f32 sin = Math_SinS(rotZ);
++    f32 cos = Math_CosS(rotZ);
++
++    dest->xx = ((billboard->xx * cos) + (billboard->xy * sin)) * scaleX;
++    dest->yx = ((billboard->yx * cos) + (billboard->yy * sin)) * scaleX;
++    dest->zx = ((billboard->zx * cos) + (billboard->zy * sin)) * scaleX;
++    dest->wx = 0.0f;
++    dest->xy = ((billboard->xy * cos) - (billboard->xx * sin)) * scaleY;
++    dest->yy = ((billboard->yy * cos) - (billboard->yx * sin)) * scaleY;
++    dest->zy = ((billboard->zy * cos) - (billboard->zx * sin)) * scaleY;
++    dest->wy = 0.0f;
++    dest->xz = billboard->xz * scaleZ;
++    dest->yz = billboard->yz * scaleZ;
++    dest->zz = billboard->zz * scaleZ;
++    dest->wz = 0.0f;
++    dest->xw = pos->x;
++    dest->yw = pos->y;
++    dest->zw = pos->z;
++    dest->ww = 1.0f;
++}
++
+ void SkinMatrix_Vec3fToVec3s(Vec3f* src, Vec3s* dest) {
+     dest->x = src->x;
+     dest->y = src->y;
+--- a/include/skin_matrix.h
++++ b/include/skin_matrix.h
+@@ -19,6 +19,9 @@
+                                            f32 translateX, f32 translateY, f32 translateZ);
+ void SkinMatrix_SetTranslateRotateZYX(MtxF* dest, s16 rotX, s16 rotY, s16 rotZ, f32 translateX, f32 translateY,
+                                       f32 translateZ);
++void SkinMatrix_SetBillboardScale(MtxF* dest, MtxF* billboard, Vec3f* pos, f32 scaleXY, f32 scaleZ);
++void SkinMatrix_SetBillboardRotateZScale(MtxF* dest, MtxF* billboard, Vec3f* pos, s16 rotZ, f32 scaleX, f32 scaleY,
++                                         f32 scaleZ);
+ Mtx* SkinMatrix_MtxFToNewMtx(struct GraphicsContext* gfxCtx, MtxF* src);
+ void SkinMatrix_SetRotateAxis(MtxF* mf, s16 angle, f32 axisX, f32 axisY, f32 axisZ);
+ 

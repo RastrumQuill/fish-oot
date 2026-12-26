@@ -1,0 +1,173 @@
+--- a/src/overlays/actors/ovl_Fishing/z_fishing.c
++++ b/src/overlays/actors/ovl_Fishing/z_fishing.c
+@@ -158,6 +158,14 @@
+ 
+ #define LINE_SEG_COUNT 200
+ #define SINKING_LURE_SEG_COUNT 20
++
++// A line segment's angles as Fishing_UpdateLine used them, for the draw that follows it
++typedef struct FishingLineTrig {
++    /* 0x00 */ f32 sinX;
++    /* 0x04 */ f32 cosX;
++    /* 0x08 */ f32 sinY;
++    /* 0x0C */ f32 cosY;
++} FishingLineTrig; // size = 0x10
+ 
+ ActorProfile Fishing_Profile = {
+     /**/ ACTOR_FISHING,
+@@ -434,7 +442,7 @@
+ static Vec3f sRodTipPos;
+ static Vec3f sReelLinePos[LINE_SEG_COUNT];
+ static Vec3f sReelLineRot[LINE_SEG_COUNT];
+-static Vec3f sReelLineUnk[LINE_SEG_COUNT];
++static FishingLineTrig sReelLineTrig[LINE_SEG_COUNT];
+ static Vec3f sLureHookRefPos[2];
+ static f32 sLureHookRotY[2];
+ static u8 sRodHitTimer; // brief timer for bending rod when line is snapped
+@@ -1456,16 +1464,25 @@
+ /**
+  * (0, 0, length) rotated by rx around x and then by ry around y, for a segment of the line: the products that
+  * Matrix_RotateY, Matrix_RotateX and Matrix_MultVec3f make for it, in their order, without those that are zero.
++ * The angles' sines and cosines are left in trig.
+  */
+-void Fishing_GetLineStep(f32 rx, f32 ry, f32 length, Vec3f* step) {
++void Fishing_GetLineStep(f32 rx, f32 ry, f32 length, Vec3f* step, FishingLineTrig* trig) {
++    f32 sinX = sinf(rx);
+     f32 cosX = cosf(rx);
+-
+-    step->x = 0.0f + (sinf(ry) * cosX) * length;
+-    step->y = 0.0f + (0.0f - sinf(rx)) * length;
+-    step->z = 0.0f + (cosf(ry) * cosX) * length;
++    f32 sinY = sinf(ry);
++    f32 cosY = cosf(ry);
++
++    trig->sinX = sinX;
++    trig->cosX = cosX;
++    trig->sinY = sinY;
++    trig->cosY = cosY;
++
++    step->x = 0.0f + (sinY * cosX) * length;
++    step->y = 0.0f + (0.0f - sinX) * length;
++    step->z = 0.0f + (cosY * cosX) * length;
+ }
+ 
+-void Fishing_UpdateLine(PlayState* play, Vec3f* basePos, Vec3f* pos, Vec3f* rot, Vec3f* unk) {
++void Fishing_UpdateLine(PlayState* play, Vec3f* basePos, Vec3f* pos, Vec3f* rot, FishingLineTrig* trig) {
+     s16 i;
+     s16 k;
+     f32 dx;
+@@ -1578,7 +1595,7 @@
+         (rot + i - 1)->y = ry;
+         (rot + i - 1)->x = rx;
+ 
+-        Fishing_GetLineStep(rx, ry, 5.0f, &posStep);
++        Fishing_GetLineStep(rx, ry, 5.0f, &posStep, trig + i - 1);
+ 
+         (pos + i)->x = (pos + i - 1)->x + posStep.x;
+         (pos + i)->y = (pos + i - 1)->y + posStep.y;
+@@ -1595,6 +1612,7 @@
+     f32 ry;
+     f32 dist;
+     Vec3f posStep;
++    FishingLineTrig trig;
+     s16 spooled = sRodLineSpooled;
+ 
+     for (i = LINE_SEG_COUNT - 2; i > spooled; i--) {
+@@ -1606,7 +1624,7 @@
+         dist = sqrtf(SQ(dx) + SQ(dz));
+         rx = -Math_Atan2F(dist, dy);
+ 
+-        Fishing_GetLineStep(rx, ry, 5.0f, &posStep);
++        Fishing_GetLineStep(rx, ry, 5.0f, &posStep, &trig);
+ 
+         (pos + i)->x = (pos + i + 1)->x + posStep.x;
+         (pos + i)->y = (pos + i + 1)->y + posStep.y;
+@@ -1720,6 +1738,7 @@
+     f32 dist;
+     f32 offsetY;
+     Vec3f posStep;
++    FishingLineTrig trig;
+     Vec3f sp94;
+     Vec3f sp88;
+     Vec3f offset;
+@@ -1762,7 +1781,7 @@
+         dist = sqrtf(SQ(dx) + SQ(dz));
+         rx = -Math_Atan2F(dist, dy);
+ 
+-        Fishing_GetLineStep(rx, ry, 0.85f, &posStep);
++        Fishing_GetLineStep(rx, ry, 0.85f, &posStep, &trig);
+ 
+         (pos + i)->x = (pos + i - 1)->x + posStep.x;
+         (pos + i)->y = (pos + i - 1)->y + posStep.y;
+@@ -1822,7 +1841,7 @@
+     CLOSE_DISPS(play->state.gfxCtx, "../z_fishing.c", 3271);
+ }
+ 
+-void Fishing_DrawLureAndLine(PlayState* play, Vec3f* linePos, Vec3f* lineRot) {
++void Fishing_DrawLureAndLine(PlayState* play, Vec3f* linePos, FishingLineTrig* lineTrig) {
+     Vec3f posSrc;
+     Vec3f posStep;
+     Vec3f hookPos[2];
+@@ -1927,7 +1946,14 @@
+         MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, play->state.gfxCtx, "../z_fishing.c", 3444);
+         gSPDisplayList(POLY_XLU_DISP++, gFishingLineModelDL);
+     } else {
++        MtxF mf;
++
++        mf.yx = mf.wx = mf.wy = mf.wz = 0.0f;
++        mf.ww = 1.0f;
++
+         for (i = spooled; i < LINE_SEG_COUNT - 1; i++) {
++            FishingLineTrig* trig = lineTrig + i;
++
+             if ((i == LINE_SEG_COUNT - 3) && (sLureEquipped == FS_LURE_STOCK) && (sRodCastState == 3)) {
+                 f32 rx;
+                 f32 ry;
+@@ -1956,12 +1982,22 @@
+                 break;
+             }
+ 
+-            Matrix_Translate((linePos + i)->x, (linePos + i)->y, (linePos + i)->z, MTXMODE_NEW);
+-            Matrix_RotateY((lineRot + i)->y, MTXMODE_APPLY);
+-            Matrix_RotateX((lineRot + i)->x, MTXMODE_APPLY);
+-            Matrix_Scale(sFishingLineScale, 1.0f, 0.005f, MTXMODE_APPLY);
+-
+-            MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, play->state.gfxCtx, "../z_fishing.c", 3492);
++            // The segment's place, its rotation around y then x (Fishing_UpdateLine's angles) and the scale
++            // (sFishingLineScale, 1.0f, 0.005f), multiplied out as the matrix functions would
++            mf.xx = trig->cosY * sFishingLineScale;
++            mf.zx = -trig->sinY * sFishingLineScale;
++            mf.xy = trig->sinY * trig->sinX;
++            mf.yy = trig->cosX;
++            mf.zy = trig->cosY * trig->sinX;
++            mf.xz = (trig->sinY * trig->cosX) * 0.005f;
++            mf.yz = -trig->sinX * 0.005f;
++            mf.zz = (trig->cosY * trig->cosX) * 0.005f;
++            mf.xw = (linePos + i)->x;
++            mf.yw = (linePos + i)->y;
++            mf.zw = (linePos + i)->z;
++
++            gSPMatrix(POLY_XLU_DISP++, Matrix_MtxFToMtx(&mf, GRAPH_ALLOC(play->state.gfxCtx, sizeof(Mtx))),
++                      G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+             gSPDisplayList(POLY_XLU_DISP++, gFishingLineModelDL);
+         }
+     }
+@@ -2202,7 +2238,6 @@
+         for (i = 0; i < LINE_SEG_COUNT; i++) {
+             sReelLinePos[i] = zeroVec;
+             sReelLineRot[i] = zeroVec;
+-            sReelLineUnk[i] = zeroVec;
+         }
+     }
+ 
+@@ -5845,8 +5880,8 @@
+     if ((sFishingPlayingState != 0) && sIsRodVisible) {
+         Fishing_DrawRod(play2);
+         Fishing_UpdateLinePos(sReelLinePos);
+-        Fishing_UpdateLine(play2, &sRodTipPos, sReelLinePos, sReelLineRot, sReelLineUnk);
+-        Fishing_DrawLureAndLine(play2, sReelLinePos, sReelLineRot);
++        Fishing_UpdateLine(play2, &sRodTipPos, sReelLinePos, sReelLineRot, sReelLineTrig);
++        Fishing_DrawLureAndLine(play2, sReelLinePos, sReelLineTrig);
+ 
+         sStickAdjXPrev = input->rel.stick_x;
+         sStickAdjYPrev = input->rel.stick_y;

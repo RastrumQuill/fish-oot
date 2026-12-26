@@ -1,0 +1,109 @@
+--- a/src/overlays/actors/ovl_En_Fishmod/fishmod_scatter.c
++++ b/src/overlays/actors/ovl_En_Fishmod/fishmod_scatter.c
+@@ -519,11 +519,15 @@
+ // the camera the current set was made for
+ static Vec3f sSetEye;
+ static Vec3f sSetLook;
++static Vec3f sSetUp;
++static f32 sSetFovy;
++static s32 sSetDryOld; // the dry table has been made again since the set was
+ #if FISHMOD_DEBUG
+ static u32 sSetPropTest; // the prop sweep's test the set was made for
+ #endif
+ static s32 sSetAge = 1000;
+-// Remake the set when the camera has moved this far or turned this much, or after this many frames anyway
++// Remake the set when the camera has moved this far or turned this much, or after this many frames anyway (unless it
++// would come out the same: Scatter_SetCurrent)
+ // (The turn: the view cone and the screen's edges are tested with VIEW_MARGIN, 5 degrees, to spare, so a set holds
+ // for any turn under that: nothing at the picture's edge is missing. The move: a prop's place in the picture shifts by
+ // less than its own room in the tests (PROP_RADIUS and more) for any prop not right at the camera, and those are
+@@ -563,6 +567,8 @@
+     u32 fogOpa;  // the fog where they end
+     u32 sceneFog; // the scene's fog, set back in them for the props over the water (0 with no water fog: not in them)
+     s16 sceneFogNear;
++    s16 check;      // a remake of the set was left out: kept only if the water fog's numbers are still these
++    f32 fogNums[4]; // (the key is coarser than they are: a new set brought the commands up to date)
+ } ScatterKeep;
+ static ScatterKeep sKeep[2]; // a frame buffer's each
+ static Mtx* sPropMtx;     // each prop's own matrix, kept once made ([sScatter->count]), or NULL: no room
+@@ -1254,6 +1260,7 @@
+     }
+     sDryMade = true;
+     sDryFor = levels;
++    sSetDryOld = true;
+     sBoxDry = 0;
+     for (i = 0; (i < sScatter->boxCount) && (i < play->colCtx.colHeader->numWaterBoxes); i++) {
+         if ((boxes[i].properties & WATERBOX_IS_DISABLED) || (boxes[i].ySurface < sPlacedBoxes[i].level - 20)) {
+@@ -3077,6 +3084,17 @@
+ #endif
+ }
+ 
++/**
++ * The set would come out the same if it were made again: all Scatter_Build reads that can change is what it was made
++ * from, to the bit (the haze and the debug tests ask for a new set by themselves). Not with bed cards, whose pictures
++ * are read in over a few builds.
++ */
++static s32 Scatter_SetCurrent(PlayState* play, Vec3f* eye, Vec3f* look) {
++    return !sSetDryOld && (sBedCards == NULL) && (bcmp(eye, &sSetEye, sizeof(Vec3f)) == 0) &&
++           (bcmp(look, &sSetLook, sizeof(Vec3f)) == 0) && (bcmp(&play->view.up, &sSetUp, sizeof(Vec3f)) == 0) &&
++           (bcmp(&play->view.fovy, &sSetFovy, sizeof(f32)) == 0);
++}
++
+ void EnFishmod_ScatterDraw(PlayState* play) {
+     Vec3f eye = play->view.eye;
+     Vec3f at = play->view.at;
+@@ -3159,6 +3177,14 @@
+ 
+     // remake what's drawn only when the camera has moved or turned (or now and then anyway)
+     sSetAge++;
++    if (sSetAge == REUSE_FRAMES) { // (not a set never made: its age is past this)
++        Vec3f look = { lookX, lookY, lookZ };
++
++        if (Scatter_SetCurrent(play, &eye, &look)) {
++            sSetAge = 0;
++            sKeep[0].check = sKeep[1].check = true;
++        }
++    }
+ 
+     if ((sSetAge >= REUSE_FRAMES) || ((gFishmodHaze > 0.5f) != sSetUnder) || (gFishmodHaze != sSetHaze) ||
+ #if FISHMOD_DEBUG
+@@ -3183,6 +3209,9 @@
+         sSetLook.x = lookX;
+         sSetLook.y = lookY;
+         sSetLook.z = lookZ;
++        sSetUp = play->view.up;
++        sSetFovy = play->view.fovy;
++        sSetDryOld = false;
+ #if FISHMOD_DEBUG
+         sBuilt++;
+ #endif
+@@ -3239,6 +3268,11 @@
+         keepNow.fogKey = sPropFog.key;
+         keepNow.sceneFog = 0;
+         keepNow.sceneFogNear = 0;
++        keepNow.check = false;
++        keepNow.fogNums[0] = gFishmodWaterFog.zA;
++        keepNow.fogNums[1] = gFishmodWaterFog.fm;
++        keepNow.fogNums[2] = gFishmodWaterFog.fo;
++        keepNow.fogNums[3] = gFishmodWaterFog.h;
+         if (sPropFog.key != 0) {
+             keepNow.sceneFog = ((u32)play->lightCtx.fogColor[0] << 16) | ((u32)play->lightCtx.fogColor[1] << 8) |
+                                play->lightCtx.fogColor[2];
+@@ -3255,7 +3289,8 @@
+                      (keep->light[2] == keepNow.light[2]) && (keep->oneCycle == keepNow.oneCycle) &&
+                      (keep->numLights == keepNow.numLights) && (keep->bench == keepNow.bench) &&
+                      (keep->touchGen == keepNow.touchGen) && (keep->fogKey == keepNow.fogKey) &&
+-                     (keep->sceneFog == keepNow.sceneFog) && (keep->sceneFogNear == keepNow.sceneFogNear)
++                     (keep->sceneFog == keepNow.sceneFog) && (keep->sceneFogNear == keepNow.sceneFogNear) &&
++                     (!keep->check || (bcmp(keep->fogNums, keepNow.fogNums, sizeof(keep->fogNums)) == 0))
+ #if FISHMOD_DEBUG
+                      && !gFishmodLodTest.active
+ #endif
+@@ -3263,6 +3298,7 @@
+                      && false
+ #endif
+             ;
++        keep->check = false;
+         cacheStart = 0;
+         sPropFog.opa = 0; // (the list starts with the scene's fog)
+         if (!cacheValid) {

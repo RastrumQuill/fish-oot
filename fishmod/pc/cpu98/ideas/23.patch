@@ -1,0 +1,17 @@
+--- a/src/code/PreRender.c
++++ b/src/code/PreRender.c
+@@ -765,6 +765,14 @@
+         // Apply AA filter
+         for (y = 0; y < height; y++) {
+             for (x = 0; x < width; x++, pixel++, cvg++) {
++                // Skip four fully covered pixels at a time (the top three bits of each coverage value set)
++                while ((((uintptr_t)cvg & 3) == 0) && (x + 4 < width) &&
++                       ((*(u32*)cvg & 0xE0E0E0E0) == 0xE0E0E0E0)) {
++                    x += 4;
++                    pixel += 4;
++                    cvg += 4;
++                }
++
+                 if ((*cvg >> 5) == 7) {
+                     continue;
+                 }

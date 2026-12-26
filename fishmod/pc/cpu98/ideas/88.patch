@@ -1,0 +1,43 @@
+--- a/src/overlays/actors/ovl_En_Test/z_en_test.c
++++ b/src/overlays/actors/ovl_En_Test/z_en_test.c
+@@ -1885,7 +1885,11 @@
+     STACK_PAD(s32);
+     Vec3f sp50;
+ 
+-    BodyBreak_SetInfo(&this->bodyBreak, limbIndex, 0, 60, 60, dList, BODYBREAK_OBJECT_SLOT_DEFAULT);
++    // Only while the body breaks: otherwise it would just note which limb was last, and a break, when it starts,
++    // only looks at whether that's another limb than the first
++    if (this->bodyBreak.val > BODYBREAK_STATUS_FINISHED) {
++        BodyBreak_SetInfo(&this->bodyBreak, limbIndex, 0, 60, 60, dList, BODYBREAK_OBJECT_SLOT_DEFAULT);
++    }
+ 
+     if (limbIndex == STALFOS_LIMB_SWORD) {
+         Matrix_MultVec3f(&D_8086467C, &this->swordCollider.dim.quad[1]);
+@@ -1914,9 +1918,10 @@
+         this->shieldCollider.dim.pos.y = sp64.y;
+         this->shieldCollider.dim.pos.z = sp64.z;
+     } else {
+-        Actor_SetFeetPos(&this->actor, limbIndex, STALFOS_LIMB_FOOT_L, &D_80864658, STALFOS_LIMB_ANKLE_R, &D_80864658);
+-
+         if ((limbIndex == STALFOS_LIMB_FOOT_L) || (limbIndex == STALFOS_LIMB_ANKLE_R)) {
++            Actor_SetFeetPos(&this->actor, limbIndex, STALFOS_LIMB_FOOT_L, &D_80864658, STALFOS_LIMB_ANKLE_R,
++                             &D_80864658);
++
+             if ((this->unk_7C8 == 0x15) || (this->unk_7C8 == 0x16)) {
+                 if (this->actor.speed != 0.0f) {
+                     Matrix_MultVec3f(&D_80864658, &sp64);
+--- a/src/overlays/actors/ovl_En_Tite/z_en_tite.c
++++ b/src/overlays/actors/ovl_En_Tite/z_en_tite.c
+@@ -1026,7 +1026,11 @@
+             break;
+     }
+ 
+-    BodyBreak_SetInfo(&this->bodyBreak, limbIndex, 0, 24, 24, limbDList, BODYBREAK_OBJECT_SLOT_DEFAULT);
++    // Only while the body breaks: otherwise it would just note which limb was last, and a break, when it starts,
++    // only looks at whether that's another limb than the first
++    if (this->bodyBreak.val > BODYBREAK_STATUS_FINISHED) {
++        BodyBreak_SetInfo(&this->bodyBreak, limbIndex, 0, 24, 24, limbDList, BODYBREAK_OBJECT_SLOT_DEFAULT);
++    }
+ }
+ 
+ void EnTite_Draw(Actor* thisx, PlayState* play) {

@@ -1,0 +1,52 @@
+--- a/src/audio/internal/synthesis.c
++++ b/src/audio/internal/synthesis.c
+@@ -109,21 +109,40 @@
+     s32 numSamples;
+     s32 extraSamples;
+     s32 i;
+-    s32 j;
+ 
+     if (reverb->downsampleRate >= 2) {
+         if (reverb->framesToIgnore == 0) {
++            // (fish-oot: the pointers and lengths read once: the samples written are in the ring buffers, never in the
++            // structs, which the compiler can't know)
++            s32 rate = reverb->downsampleRate;
++            s16* srcLeft;
++            s16* srcRight;
++            s16* destLeft;
++            s16* destRight;
++
+             bufItem = &reverb->items[reverb->curFrame][updateIndex];
+             Audio_InvalDCache(bufItem->toDownsampleLeft, DMEM_2CH_SIZE);
+ 
+-            for (j = 0, i = 0; i < bufItem->lengthA / (s32)SAMPLE_SIZE; j += reverb->downsampleRate, i++) {
+-                reverb->leftRingBuf[bufItem->startPos + i] = bufItem->toDownsampleLeft[j];
+-                reverb->rightRingBuf[bufItem->startPos + i] = bufItem->toDownsampleRight[j];
+-            }
+-
+-            for (i = 0; i < bufItem->lengthB / (s32)SAMPLE_SIZE; j += reverb->downsampleRate, i++) {
+-                reverb->leftRingBuf[i] = bufItem->toDownsampleLeft[j];
+-                reverb->rightRingBuf[i] = bufItem->toDownsampleRight[j];
++            srcLeft = bufItem->toDownsampleLeft;
++            srcRight = bufItem->toDownsampleRight;
++            destLeft = &reverb->leftRingBuf[bufItem->startPos];
++            destRight = &reverb->rightRingBuf[bufItem->startPos];
++
++            for (i = bufItem->lengthA / (s32)SAMPLE_SIZE; i > 0; i--) {
++                *destLeft++ = *srcLeft;
++                *destRight++ = *srcRight;
++                srcLeft += rate;
++                srcRight += rate;
++            }
++
++            destLeft = reverb->leftRingBuf;
++            destRight = reverb->rightRingBuf;
++
++            for (i = bufItem->lengthB / (s32)SAMPLE_SIZE; i > 0; i--) {
++                *destLeft++ = *srcLeft;
++                *destRight++ = *srcRight;
++                srcLeft += rate;
++                srcRight += rate;
+             }
+         }
+     }

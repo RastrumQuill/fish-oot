@@ -1,0 +1,59 @@
+--- a/src/overlays/effects/ovl_Effect_Ss_KiraKira/z_eff_ss_kirakira.c
++++ b/src/overlays/effects/ovl_Effect_Ss_KiraKira/z_eff_ss_kirakira.c
+@@ -91,11 +91,6 @@
+     GraphicsContext* gfxCtx;
+     f32 scale;
+     STACK_PAD(s32);
+-    MtxF mfTrans;
+-    MtxF mfRotY;
+-    MtxF mfScale;
+-    MtxF mfTransBillboard;
+-    MtxF mfTransBillboardRotY;
+     MtxF mfResult;
+     Mtx* mtx;
+ 
+@@ -104,12 +99,7 @@
+ 
+     OPEN_DISPS(gfxCtx, "../z_eff_ss_kirakira.c", 257);
+ 
+-    SkinMatrix_SetTranslate(&mfTrans, this->pos.x, this->pos.y, this->pos.z);
+-    SkinMatrix_SetRotateZYX(&mfRotY, 0, 0, this->rYaw);
+-    SkinMatrix_SetScale(&mfScale, scale, scale, 1.0f);
+-    SkinMatrix_MtxFMtxFMult(&mfTrans, &play->billboardMtxF, &mfTransBillboard);
+-    SkinMatrix_MtxFMtxFMult(&mfTransBillboard, &mfRotY, &mfTransBillboardRotY);
+-    SkinMatrix_MtxFMtxFMult(&mfTransBillboardRotY, &mfScale, &mfResult);
++    SkinMatrix_SetBillboardRotateZScale(&mfResult, &play->billboardMtxF, &this->pos, this->rYaw, scale, scale, 1.0f);
+     gSPMatrix(POLY_XLU_DISP++, &gIdentityMtx, G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+ 
+     mtx = SkinMatrix_MtxFToNewMtx(gfxCtx, &mfResult);
+--- a/src/overlays/effects/ovl_Effect_Ss_Lightning/z_eff_ss_lightning.c
++++ b/src/overlays/effects/ovl_Effect_Ss_Lightning/z_eff_ss_lightning.c
+@@ -85,11 +85,6 @@
+     };
+     GraphicsContext* gfxCtx = play->state.gfxCtx;
+     MtxF mfResult;
+-    MtxF mfTrans;
+-    MtxF mfScale;
+-    MtxF mfRotate;
+-    MtxF mfTransBillboard;
+-    MtxF mfTransBillboardRotate;
+     Mtx* mtx;
+     f32 yScale;
+     s16 texIdx;
+@@ -105,13 +100,10 @@
+         texIdx = 7;
+     }
+ 
+-    SkinMatrix_SetTranslate(&mfTrans, this->pos.x, this->pos.y, this->pos.z);
+     xzScale = yScale * 0.6f;
+-    SkinMatrix_SetScale(&mfScale, xzScale, yScale, xzScale);
+-    SkinMatrix_SetRotateZYX(&mfRotate, this->vec.x, this->vec.y, this->rYaw);
+-    SkinMatrix_MtxFMtxFMult(&mfTrans, &play->billboardMtxF, &mfTransBillboard);
+-    SkinMatrix_MtxFMtxFMult(&mfTransBillboard, &mfRotate, &mfTransBillboardRotate);
+-    SkinMatrix_MtxFMtxFMult(&mfTransBillboardRotate, &mfScale, &mfResult);
++    // (this->vec, its x and y angles, is never set: EffectSs_Spawn clears it)
++    SkinMatrix_SetBillboardRotateZScale(&mfResult, &play->billboardMtxF, &this->pos, this->rYaw, xzScale, yScale,
++                                        xzScale);
+ 
+     gSPMatrix(POLY_XLU_DISP++, &gIdentityMtx, G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+ 

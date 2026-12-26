@@ -1,0 +1,70 @@
+STAGE MODE: DONE, identical in wt_opt and wt_base. S = /tmp/claude-0/s/351168309468/scratchpad
+
+RESULT
+- The three examples, built and run on both trees, have 0 differing frames in col, state, aud and gfx (dif.py): fish_lake300 (300 frames), boss_barinade_phase1 (500), actors_stalfos (300).
+- Profiles show the code runs. Barinade: BodyPhase1 343 calls, ZapperAttack 1029. Stalfos: rises, circles, SlashDown 60 calls.
+- Temporary stages for the pause menu, file select, a warp within a stage plus held camera, and a cutscene layer were also identical. I removed them.
+- With FISHMOD_DEBUG=0, fishmod_debug.c preprocesses to the same text as before, so a release build is unaffected.
+
+FINDING TO REPORT (not fixed)
+At Lake Hylia (child, noon, standing at the shore at -649,3121) the play heap (Zelda arena, 1.88 MB) runs full in BOTH trees, with under 1.1 KB free. Actor_Spawn then fails and only a few of the 300 fish appear.
+- Which fish fit depends on a few bytes, so old and new differed from frame 58: at frame 140, two roster fish were spawned in old and not in new. This is not wrong output from an idea.
+- Largest blocks: fish overlay 524 KB, one 416 KB block (probably the prop matrices), two of about 139 KB, three of 51 KB.
+- I saw this in the debug build only and did not check a release build. The shipped lake may have it too.
+- The example stage avoids it by removing the lake's other actors at frame 5, which leaves about 95 KB as the largest free block.
+
+FILES (in both trees)
+- fishmod/scripts/exact_stages.inc.c : the script (name for bx.sh: exact_stages).
+- src/code/fishmod_debug_stages.inc.c : struct, helpers, player. Shared: don't edit it without telling the others.
+- src/code/fishmod_debug_stages_fish.inc.c, _boss.inc.c, _actors.inc.c : one per writer.
+- src/code/fishmod_debug.c : small hooks under FISHMOD_STAGES.
+
+ADD A STAGE: an entry in your file's table (sStagesFish / sStagesBoss / sStagesActors)
+  { .name = "boss_x", .entrance = ENTR_..., .age = LINK_AGE_CHILD, .time = CLOCK_TIME(12, 0), .frames = 300,
+    .setup = fn, .frame = fn, STAGE_PADS(steps), },
+Optional fields:
+- .cutscene = CS_INDEX_0.. : the scene's cutscene layer.
+- .day : 0 means day 1, clear; the weather goes by the day.
+- .fish : roster size, at most 600; 0 means the scene's own.
+- .flags = STAGE_HURT : health is left alone, otherwise it is full every frame.
+- .setup(void) : runs on the clean save before the load. Put SET_EVENTCHKINF/CLEAR_EVENTCHKINF, items and equipment here.
+- .frame(play, player, frame) : every play frame before the update. Frame 0 is the first after the load, fade-in included.
+- .other(gameState, frame) : every frame of any non-play state (file select, title).
+- STAGE_PADS(array of FishmodAutoplayStep {frames, button, stickX, stickY}) : loops. Only those four fields are read.
+Write .name and .frames literally, with .frames a plain number: stage.py parses them. Include overlay headers as "src/overlays/actors/ovl_X/z_x.h".
+
+HELPERS
+- Stage_Find(play, id, n) / Stage_FindParams(play, id, params) : NULL if absent.
+- Stage_Spawn(play, player, id, objectId, ahead, right, up, params) : near Link, on the floor, facing him; loads the object. NULL on failure.
+- Stage_Object(play, objectId) : loads an object, false if there is no room.
+- Stage_KillActors(play, keepId) : all but Link, Navi, ACTORCAT_BG and keepId.
+- Stage_PutLink(player, x, y, z, yaw) and Stage_FloorY(play, x, y, z).
+- Stage_HoldCamera(play, eye xyz, at xyz) : call every frame. Stage_FreeCamera(play) gives it back. Link's item buttons do nothing while it holds.
+- Stage_Pad(button, x, y) : this frame's controller, instead of the steps. Leave a frame without a button before pressing it again.
+- Stage_WalkTo(play, player, x, z, near, button) : true once there.
+- Setup only: Stage_BossesMet() (usable directly as .setup), Stage_SetSwitch(scene, flag), Stage_SetClear(scene, room), Stage_CItem(0-2, item, slot).
+- Stage_Ovl(actorId, &symbol) : address of a loaded overlay's NON-static function or data, to call it or compare an actionFunc. Untested. Static ones can't be reached; use the actor's struct.
+Boss intros: Stage_BossesMet leaves the short intro (Barinade: 214 frames), so allow for it or push the boss's own timers. The fight is on when play->csCtx.state is CS_STATE_IDLE. Ganon2 has no "met" flag.
+Another state: play->state.running = false; SET_NEXT_GAMESTATE(&play->state, FileSelect_Init, FileSelectState); then use .other or the pads. This worked in a test.
+
+BUILD AND RUN
+- bash $S/stchk.sh TREE : syntax check in seconds. Do it first.
+- Copy only YOUR stage file to the other tree, then build both: bash $S/bx.sh $S/wt_opt exact_stages OUTNAME (about 40 s when only this file changed). A tree has one build directory, so writers must not build it at the same time: use "flock $S/stages.lock bash $S/bx.sh ...", or your own copy of the trees.
+- python3 $S/stage.py (new, scratch only; DISPLAY=:190 to play):
+    list [TREE] : stages, legs, frames in each of the 8 parts.
+    play DIR OUT NAME PORT [prof] : one stage alone, about 20 s.
+    part DIR OUT PART PORT [prof] : one of 8 parts, as plain.py / proftour.py.
+    cmp OUTA OUTB : differences stage by stage.
+  play and part also print the heap at its fullest, and are written to stop early and name the leg if a stage hangs (that path is untested).
+- plain.py works unchanged (parts 0-3 run). I did not run proftour.py itself: it makes the same call, and I ran that through stage.py's prof, which cut the profile per stage. dif.py reads parts 0-7 only, so use stage.py cmp after "play".
+- fn.py and ideacmp.py read OUT/part*/prof.bin as before; per-stage cuts are prof.bin.segNNNN.<leg in decimal>.
+
+MUST KNOW
+- Legs: 0x100+i fish, 0x200+i boss, 0x300+i actors, i being the place in the table. Append at the end to keep numbers stable. At most 255 stages in all.
+- Stages are dealt round robin over fish, boss, actors in that order. A part holds 7200 frames: sum of (frames + 2), plus 60. One that is too long refuses to play (leg stays 0xFFFD, "DID NOT END"; also untested), so check "stage.py list" first. A part with no stage plays 30 frames of leg 0.
+- Every stage restarts through Setup_Init: cleared save, debug save, new Play, random numbers seeded every frame. Order and dealing didn't change what happened, except small carry-over in the engine (the audio's phase in every stage, about 47 frames of Barinade, 81 gfx frames of a night stage). So always compare runs with the same dealing.
+- Adult starts with the Kokiri boots and tunic, Master Sword, Hylian Shield and the lake restored. The rod is on C-Left, empty bottles on C-Down and C-Right. The debug save's magic level is 0.
+- If stage.py says TOO FULL (largest free block under 20 KB), the comparison means nothing: kill actors or use fewer. Expect this at Lake Hylia.
+- Never use measured time, addresses, or anything an optimisation changes. Rand_* is fine.
+
+My scratch ROMs, outputs and temporary scripts are deleted. Nothing was committed, and /home/user/fish-oot was not changed.

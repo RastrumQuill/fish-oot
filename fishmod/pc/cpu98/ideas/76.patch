@@ -1,0 +1,30 @@
+--- a/src/overlays/actors/ovl_Boss_Tw/z_boss_tw.c
++++ b/src/overlays/actors/ovl_Boss_Tw/z_boss_tw.c
+@@ -945,7 +945,8 @@
+ }
+ 
+ f32 BossTw_GetFloorY(Vec3f* pos) {
+-    Vec3f posRotated;
++    f32 rotatedX;
++    f32 rotatedZ;
+ 
+     if (fabsf(pos->x) < 350.0f && fabsf(pos->z) < 350.0f && pos->y < 240.0f) {
+         if (pos->y > 200.0f) {
+@@ -978,12 +979,12 @@
+         return 35.0f;
+     }
+ 
+-    Matrix_Push();
+-    Matrix_RotateY(M_PI / 4, MTXMODE_NEW);
+-    Matrix_MultVec3f(pos, &posRotated);
+-    Matrix_Pop();
++    // fish-oot: an eighth of a turn about Y, without the matrix. 0.70710677f is what sinf and cosf both give for
++    // M_PI / 4; the products left out are zeros.
++    rotatedX = 0.70710677f * pos->x + 0.70710677f * pos->z;
++    rotatedZ = 0.70710677f * pos->z - 0.70710677f * pos->x;
+ 
+-    if (fabsf(posRotated.x) > 920.0f || fabsf(posRotated.z) > 920.0f) {
++    if (fabsf(rotatedX) > 920.0f || fabsf(rotatedZ) > 920.0f) {
+         return 35.0f;
+     }
+ 

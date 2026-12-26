@@ -1,0 +1,231 @@
+diff --git a/src/code/sys_math3d.c b/src/code/sys_math3d.c
+--- a/src/code/sys_math3d.c
++++ b/src/code/sys_math3d.c
+@@ -20,6 +20,9 @@
+                                f32 planeBC, f32 planeBDist, InfiniteLine* intersect);
+ s32 Math3D_CirSquareVsTriSquare(f32 x0, f32 y0, f32 x1, f32 y1, f32 x2, f32 y2, f32 centerX, f32 centerY, f32 radius);
+ s32 Math3D_SphCubeVsTriCube(Vec3f* v0, Vec3f* v1, Vec3f* v2, Vec3f* center, f32 radius);
++s32 Math3D_TriChkPointParaY(Vec3f* v0, Vec3f* v1, Vec3f* v2, f32 ny, f32 z, f32 x);
++s32 Math3D_TriChkPointParaX(Vec3f* v0, Vec3f* v1, Vec3f* v2, f32 nx, f32 y, f32 z);
++s32 Math3D_TriChkPointParaZ(Vec3f* v0, Vec3f* v1, Vec3f* v2, f32 nz, f32 x, f32 y);
+ 
+ /**
+  * Creates an infinite line along the intersection of the plane defined from `planeAA`x + `planeAB`y + `planeAB`z +
+@@ -657,11 +660,16 @@
+  * Checks if a line segment with endpoints `a` and `b` intersect a cube
+  */
+ s32 Math3D_LineVsCube(Vec3f* min, Vec3f* max, Vec3f* a, Vec3f* b) {
+-    static Vec3f triVtx0;
+-    static Vec3f triVtx1;
+-    static Vec3f triVtx2;
+-    static Vec3f intersectPoint;
+-
++    // the cube's corners, named by their x, y and z (n: min, x: max)
++    Vec3f nnn;
++    Vec3f nnx;
++    Vec3f nxn;
++    Vec3f nxx;
++    Vec3f xnn;
++    Vec3f xnx;
++    Vec3f xxn;
++    Vec3f xxx;
++    Vec3f intersectPoint;
+     s32 flags[2];
+ 
+     flags[0] = flags[1] = 0;
+@@ -691,161 +699,57 @@
+         return false;
+     }
+ 
++    nnn.x = nnx.x = nxn.x = nxx.x = min->x;
++    xnn.x = xnx.x = xxn.x = xxx.x = max->x;
++    nnn.y = nnx.y = xnn.y = xnx.y = min->y;
++    nxn.y = nxx.y = xxn.y = xxx.y = max->y;
++    nnn.z = nxn.z = xnn.z = xxn.z = min->z;
++    nnx.z = nxx.z = xnx.z = xxx.z = max->z;
++
++    // collision-opt: each face's plane is tested once for its two triangles: Math3D_TriLineIntersect for each gave the
++    // same plane distances and crossing point twice, from the same normal, distance and ends. The triangle tests are
++    // the ones it makes for these normals, in the same order.
++
+     // face 1
+-    triVtx0.x = min->x;
+-    triVtx0.y = min->y;
+-    triVtx0.z = min->z;
+-    triVtx1.x = min->x;
+-    triVtx1.y = min->y;
+-    triVtx1.z = max->z;
+-    triVtx2.x = min->x;
+-    triVtx2.y = max->y;
+-    triVtx2.z = max->z;
+-    if (Math3D_TriLineIntersect(&triVtx0, &triVtx1, &triVtx2, -1.0f, 0.0f, 0.0f, min->x, a, b, &intersectPoint, 0)) {
+-        return true;
+-    }
+-
+-    triVtx0.x = min->x;
+-    triVtx0.y = min->y;
+-    triVtx0.z = min->z;
+-    triVtx1.x = min->x;
+-    triVtx1.y = max->y;
+-    triVtx1.z = max->z;
+-    triVtx2.x = min->x;
+-    triVtx2.y = max->y;
+-    triVtx2.z = min->z;
+-    if (Math3D_TriLineIntersect(&triVtx0, &triVtx1, &triVtx2, -1.0f, 0.0f, 0.0f, min->x, a, b, &intersectPoint, 0)) {
++    if (Math3D_LineSegVsPlane(-1.0f, 0.0f, 0.0f, min->x, a, b, &intersectPoint, false) &&
++        (Math3D_TriChkPointParaX(&nnn, &nnx, &nxx, -1.0f, intersectPoint.y, intersectPoint.z) ||
++         Math3D_TriChkPointParaX(&nnn, &nxx, &nxn, -1.0f, intersectPoint.y, intersectPoint.z))) {
+         return true;
+     }
+ 
+     // face 2
+-    triVtx0.x = min->x;
+-    triVtx0.y = max->y;
+-    triVtx0.z = max->z;
+-    triVtx1.x = min->x;
+-    triVtx1.y = min->y;
+-    triVtx1.z = max->z;
+-    triVtx2.x = max->x;
+-    triVtx2.y = max->y;
+-    triVtx2.z = max->z;
+-    if (Math3D_TriLineIntersect(&triVtx0, &triVtx1, &triVtx2, 0.0f, 0.0f, 1.0f, -max->z, a, b, &intersectPoint, 0)) {
+-        return true;
+-    }
+-    triVtx0.x = max->x;
+-    triVtx0.y = max->y;
+-    triVtx0.z = max->z;
+-    triVtx1.x = min->x;
+-    triVtx1.y = min->y;
+-    triVtx1.z = max->z;
+-    triVtx2.x = max->x;
+-    //! @bug trVtx1.y should be triVtx2.y, prevents a tri on the cube from being checked.
+-    triVtx1.y = min->y;
+-    triVtx2.z = max->z;
+-    if (Math3D_TriLineIntersect(&triVtx0, &triVtx1, &triVtx2, 0.0f, 0.0f, 1.0f, -max->z, a, b, &intersectPoint, 0)) {
++    //! @bug The second tri's third vertex should be (max, min, max), prevents a tri on the cube from being checked.
++    if (Math3D_LineSegVsPlane(0.0f, 0.0f, 1.0f, -max->z, a, b, &intersectPoint, false) &&
++        (Math3D_TriChkPointParaZ(&nxx, &nnx, &xxx, 1.0f, intersectPoint.x, intersectPoint.y) ||
++         Math3D_TriChkPointParaZ(&xxx, &nnx, &xxx, 1.0f, intersectPoint.x, intersectPoint.y))) {
+         return true;
+     }
+ 
+     // face 3
+-    triVtx0.x = max->x;
+-    triVtx0.y = max->y;
+-    triVtx0.z = max->z;
+-    triVtx1.x = min->x;
+-    triVtx1.y = max->y;
+-    triVtx1.z = min->z;
+-    triVtx2.x = min->x;
+-    triVtx2.y = max->y;
+-    triVtx2.z = max->z;
+-    if (Math3D_TriLineIntersect(&triVtx0, &triVtx1, &triVtx2, 0.0f, 1.0f, 0.0f, -max->y, a, b, &intersectPoint, 0)) {
+-        return true;
+-    }
+-    triVtx0.x = max->x;
+-    triVtx0.y = max->y;
+-    triVtx0.z = max->z;
+-    triVtx1.x = max->x;
+-    triVtx1.y = max->y;
+-    triVtx1.z = min->z;
+-    triVtx2.x = min->x;
+-    triVtx2.y = max->y;
+-    triVtx2.z = min->z;
+-    if (Math3D_TriLineIntersect(&triVtx0, &triVtx1, &triVtx2, 0.0f, 1.0f, 0.0f, -max->y, a, b, &intersectPoint, 0)) {
++    if (Math3D_LineSegVsPlane(0.0f, 1.0f, 0.0f, -max->y, a, b, &intersectPoint, false) &&
++        (Math3D_TriChkPointParaY(&xxx, &nxn, &nxx, 1.0f, intersectPoint.z, intersectPoint.x) ||
++         Math3D_TriChkPointParaY(&xxx, &xxn, &nxn, 1.0f, intersectPoint.z, intersectPoint.x))) {
+         return true;
+     }
+ 
+     // face 4
+-    triVtx0.x = min->x;
+-    triVtx0.y = min->y;
+-    triVtx0.z = min->z;
+-    triVtx1.x = min->x;
+-    triVtx1.y = max->y;
+-    triVtx1.z = min->z;
+-    triVtx2.x = max->x;
+-    triVtx2.y = max->y;
+-    triVtx2.z = min->z;
+-    if (Math3D_TriLineIntersect(&triVtx0, &triVtx1, &triVtx2, 0.0f, 0.0f, -1.0f, min->z, a, b, &intersectPoint, 0)) {
+-        return true;
+-    }
+-    triVtx0.x = min->x;
+-    triVtx0.y = min->y;
+-    triVtx0.z = min->z;
+-    triVtx1.x = max->x;
+-    triVtx1.y = max->y;
+-    triVtx1.z = min->z;
+-    triVtx2.x = max->x;
+-    triVtx2.y = min->y;
+-    triVtx2.z = min->z;
++    if (Math3D_LineSegVsPlane(0.0f, 0.0f, -1.0f, min->z, a, b, &intersectPoint, false) &&
++        (Math3D_TriChkPointParaZ(&nnn, &nxn, &xxn, -1.0f, intersectPoint.x, intersectPoint.y) ||
++         Math3D_TriChkPointParaZ(&nnn, &xxn, &xnn, -1.0f, intersectPoint.x, intersectPoint.y))) {
++        return true;
++    }
+ 
+     // face 5
+-    if (Math3D_TriLineIntersect(&triVtx0, &triVtx1, &triVtx2, 0.0f, 0.0f, -1.0f, min->z, a, b, &intersectPoint, 0)) {
+-        return true;
+-    }
+-    triVtx0.x = min->x;
+-    triVtx0.y = min->y;
+-    triVtx0.z = min->z;
+-    triVtx1.x = max->x;
+-    triVtx1.y = min->y;
+-    triVtx1.z = min->z;
+-    triVtx2.x = max->x;
+-    triVtx2.y = min->y;
+-    triVtx2.z = max->z;
+-    if (Math3D_TriLineIntersect(&triVtx0, &triVtx1, &triVtx2, 0.0f, -1.0f, 0.0f, min->y, a, b, &intersectPoint, 0)) {
+-        return true;
+-    }
+-    triVtx0.x = min->x;
+-    triVtx0.y = min->y;
+-    triVtx0.z = min->z;
+-    triVtx1.x = max->x;
+-    triVtx1.y = min->y;
+-    triVtx1.z = max->z;
+-    triVtx2.x = min->x;
+-    triVtx2.y = min->y;
+-    triVtx2.z = max->z;
++    if (Math3D_LineSegVsPlane(0.0f, -1.0f, 0.0f, min->y, a, b, &intersectPoint, false) &&
++        (Math3D_TriChkPointParaY(&nnn, &xnn, &xnx, -1.0f, intersectPoint.z, intersectPoint.x) ||
++         Math3D_TriChkPointParaY(&nnn, &xnx, &nnx, -1.0f, intersectPoint.z, intersectPoint.x))) {
++        return true;
++    }
+ 
+     // face 6
+-    if (Math3D_TriLineIntersect(&triVtx0, &triVtx1, &triVtx2, 0.0f, -1.0f, 0.0f, min->y, a, b, &intersectPoint, 0)) {
+-        return true;
+-    }
+-    triVtx0.x = max->x;
+-    triVtx0.y = max->y;
+-    triVtx0.z = max->z;
+-    triVtx1.x = max->x;
+-    triVtx1.y = min->y;
+-    triVtx1.z = min->z;
+-    triVtx2.x = max->x;
+-    triVtx2.y = max->y;
+-    triVtx2.z = min->z;
+-    if (Math3D_TriLineIntersect(&triVtx0, &triVtx1, &triVtx2, 1.0f, 0.0f, 0.0f, -max->x, a, b, &intersectPoint, 0)) {
+-        return true;
+-    }
+-    triVtx0.x = max->x;
+-    triVtx0.y = max->y;
+-    triVtx0.z = max->z;
+-    triVtx1.x = max->x;
+-    triVtx1.y = min->y;
+-    triVtx1.z = max->z;
+-    triVtx2.x = max->x;
+-    triVtx2.y = min->y;
+-    triVtx2.z = min->z;
+-    if (Math3D_TriLineIntersect(&triVtx0, &triVtx1, &triVtx2, 1.0f, 0.0f, 0.0f, -max->x, a, b, &intersectPoint, 0)) {
++    if (Math3D_LineSegVsPlane(1.0f, 0.0f, 0.0f, -max->x, a, b, &intersectPoint, false) &&
++        (Math3D_TriChkPointParaX(&xxx, &xnn, &xxn, 1.0f, intersectPoint.y, intersectPoint.z) ||
++         Math3D_TriChkPointParaX(&xxx, &xnx, &xnn, 1.0f, intersectPoint.y, intersectPoint.z))) {
+         return true;
+     }
+ 

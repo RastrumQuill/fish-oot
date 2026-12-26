@@ -1,0 +1,270 @@
+diff --git a/src/overlays/actors/ovl_Boss_Dodongo/z_boss_dodongo.c b/src/overlays/actors/ovl_Boss_Dodongo/z_boss_dodongo.c
+--- a/src/overlays/actors/ovl_Boss_Dodongo/z_boss_dodongo.c
++++ b/src/overlays/actors/ovl_Boss_Dodongo/z_boss_dodongo.c
+@@ -1767,6 +1767,8 @@
+     u8 materialFlag = 0;
+     BossDodongoEffect* eff;
+     GraphicsContext* gfxCtx = play->state.gfxCtx;
++    MtxF* billboard = &play->billboardMtxF;
++    MtxF mf;
+ 
+     eff = (BossDodongoEffect*)play->specialEffects;
+ 
+@@ -1781,13 +1783,25 @@
+             if (materialFlag == 0) {
+                 gSPDisplayList(POLY_XLU_DISP++, object_kingdodongo_DL_009D50);
+                 materialFlag++;
++                // what the effects' matrices share: the billboard's z column and the bottom row
++                Matrix_Translate(0.0f, 0.0f, 0.0f, MTXMODE_NEW);
++                Matrix_ReplaceRotation(billboard);
++                Matrix_Get(&mf);
+             }
+ 
+             gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, eff->color.r, eff->color.g, eff->color.b, eff->alpha);
+-            Matrix_Translate(eff->unk_00.x, eff->unk_00.y, eff->unk_00.z, MTXMODE_NEW);
+-            Matrix_ReplaceRotation(&play->billboardMtxF);
+-            Matrix_Scale(eff->unk_2C, eff->unk_2C, 1.0f, MTXMODE_APPLY);
+-            MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_dodongo.c", 5253);
++            // translated, turned to the camera, scaled in x and y (a rotation put on an unscaled matrix is only copied)
++            mf.xx = billboard->xx * eff->unk_2C;
++            mf.yx = billboard->yx * eff->unk_2C;
++            mf.zx = billboard->zx * eff->unk_2C;
++            mf.xy = billboard->xy * eff->unk_2C;
++            mf.yy = billboard->yy * eff->unk_2C;
++            mf.zy = billboard->zy * eff->unk_2C;
++            mf.xw = eff->unk_00.x;
++            mf.yw = eff->unk_00.y;
++            mf.zw = eff->unk_00.z;
++            gSPMatrix(POLY_XLU_DISP++, Matrix_MtxFToMtx(&mf, GRAPH_ALLOC(gfxCtx, sizeof(Mtx))),
++                      G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+             gSPDisplayList(POLY_XLU_DISP++, object_kingdodongo_DL_009DD0);
+         }
+     }
+diff --git a/src/overlays/actors/ovl_Boss_Fd/z_boss_fd.c b/src/overlays/actors/ovl_Boss_Fd/z_boss_fd.c
+--- a/src/overlays/actors/ovl_Boss_Fd/z_boss_fd.c
++++ b/src/overlays/actors/ovl_Boss_Fd/z_boss_fd.c
+@@ -1543,120 +1543,136 @@
+     }
+ }
+ 
+-void BossFd_DrawEffects(BossFdEffect* effect, PlayState* play) {
++void BossFd_DrawEffects(BossFdEffect* effects, PlayState* play) {
+     static void* dustTex[] = {
+         gDust1Tex, gDust1Tex, gDust2Tex, gDust3Tex, gDust4Tex, gDust5Tex, gDust6Tex, gDust7Tex, gDust8Tex,
+     };
+     u8 materialFlag = 0;
+     GraphicsContext* gfxCtx = play->state.gfxCtx;
+-    s16 i;
+-    BossFdEffect* firstEffect = effect;
++    s32 i;
++    BossFdEffect* effect;
++    MtxF* billboard = &play->billboardMtxF;
++    MtxF mf;
++    // the effects chained by type, in order: each type is drawn in turn, without going through them all again
++    u8 firstOfType[BFD_FX_SKULL_PIECE + 1];
++    u8 nextOfType[BOSSFD_EFFECT_COUNT];
+     IF_F3DEX3_DONT_SKIP_TEX_INIT();
+ 
+     OPEN_DISPS(gfxCtx, "../z_boss_fd.c", 4023);
+ 
+-    for (i = 0; i < BOSSFD_EFFECT_COUNT; i++, effect++) {
+-        if (effect->type == BFD_FX_EMBER) {
+-            if (materialFlag == 0) {
+-                Gfx_SetupDL_25Xlu(play->state.gfxCtx);
+-                gSPDisplayList(POLY_XLU_DISP++, gVolvagiaEmberMaterialDL);
+-                materialFlag++;
+-            }
+-
+-            gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, effect->color.r, effect->color.g, effect->color.b, effect->alpha);
+-            Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
+-            Matrix_ReplaceRotation(&play->billboardMtxF);
+-            Matrix_Scale(effect->scale, effect->scale, 1.0f, MTXMODE_APPLY);
+-
+-            MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_fd.c", 4046);
+-            gSPDisplayList(POLY_XLU_DISP++, gVolvagiaEmberModelDL);
++    for (i = 0; i < ARRAY_COUNT(firstOfType); i++) {
++        firstOfType[i] = BOSSFD_EFFECT_COUNT;
++    }
++    for (i = BOSSFD_EFFECT_COUNT - 1; i >= 0; i--) {
++        nextOfType[i] = firstOfType[effects[i].type];
++        firstOfType[effects[i].type] = i;
++    }
++
++    for (i = firstOfType[BFD_FX_EMBER]; i < BOSSFD_EFFECT_COUNT; i = nextOfType[i]) {
++        effect = &effects[i];
++        if (materialFlag == 0) {
++            Gfx_SetupDL_25Xlu(play->state.gfxCtx);
++            gSPDisplayList(POLY_XLU_DISP++, gVolvagiaEmberMaterialDL);
++            materialFlag++;
++            // what the embers' matrices share: the billboard's z column and the bottom row
++            Matrix_Translate(0.0f, 0.0f, 0.0f, MTXMODE_NEW);
++            Matrix_ReplaceRotation(billboard);
++            Matrix_Get(&mf);
+         }
++
++        gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, effect->color.r, effect->color.g, effect->color.b, effect->alpha);
++        // translated, turned to the camera, scaled in x and y (a rotation put on an unscaled matrix is only copied)
++        mf.xx = billboard->xx * effect->scale;
++        mf.yx = billboard->yx * effect->scale;
++        mf.zx = billboard->zx * effect->scale;
++        mf.xy = billboard->xy * effect->scale;
++        mf.yy = billboard->yy * effect->scale;
++        mf.zy = billboard->zy * effect->scale;
++        mf.xw = effect->pos.x;
++        mf.yw = effect->pos.y;
++        mf.zw = effect->pos.z;
++
++        gSPMatrix(POLY_XLU_DISP++, Matrix_MtxFToMtx(&mf, GRAPH_ALLOC(gfxCtx, sizeof(Mtx))),
++                  G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
++        gSPDisplayList(POLY_XLU_DISP++, gVolvagiaEmberModelDL);
+     }
+ 
+-    effect = firstEffect;
+     materialFlag = 0;
+-    for (i = 0; i < BOSSFD_EFFECT_COUNT; i++, effect++) {
+-        if (effect->type == BFD_FX_DEBRIS) {
+-            if (materialFlag == 0) {
+-                Gfx_SetupDL_25Opa(play->state.gfxCtx);
+-                gSPDisplayList(POLY_OPA_DISP++, gVolvagiaDebrisMaterialDL);
+-                materialFlag++;
+-            }
+-
+-            Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
+-            Matrix_RotateY(effect->vFdFxRotY, MTXMODE_APPLY);
+-            Matrix_RotateX(effect->vFdFxRotX, MTXMODE_APPLY);
+-            Matrix_Scale(effect->scale, effect->scale, 1.0f, MTXMODE_APPLY);
+-
+-            MATRIX_FINALIZE_AND_LOAD(POLY_OPA_DISP++, gfxCtx, "../z_boss_fd.c", 4068);
+-            gSPDisplayList(POLY_OPA_DISP++, gVolvagiaDebrisModelDL);
++    for (i = firstOfType[BFD_FX_DEBRIS]; i < BOSSFD_EFFECT_COUNT; i = nextOfType[i]) {
++        effect = &effects[i];
++        if (materialFlag == 0) {
++            Gfx_SetupDL_25Opa(play->state.gfxCtx);
++            gSPDisplayList(POLY_OPA_DISP++, gVolvagiaDebrisMaterialDL);
++            materialFlag++;
+         }
++
++        Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
++        Matrix_RotateY(effect->vFdFxRotY, MTXMODE_APPLY);
++        Matrix_RotateX(effect->vFdFxRotX, MTXMODE_APPLY);
++        Matrix_Scale(effect->scale, effect->scale, 1.0f, MTXMODE_APPLY);
++
++        MATRIX_FINALIZE_AND_LOAD(POLY_OPA_DISP++, gfxCtx, "../z_boss_fd.c", 4068);
++        gSPDisplayList(POLY_OPA_DISP++, gVolvagiaDebrisModelDL);
+     }
+ 
+-    effect = firstEffect;
+     materialFlag = 0;
+-    for (i = 0; i < BOSSFD_EFFECT_COUNT; i++, effect++) {
+-        if (effect->type == BFD_FX_DUST) {
+-            if (materialFlag == 0) {
+-                POLY_XLU_DISP = Gfx_SetupDL(POLY_XLU_DISP, SETUPDL_0);
+-                gSPDisplayList(POLY_XLU_DISP++, gVolvagiaDustMaterialDL);
+-                gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 90, 30, 0, 255);
+-                gDPSetEnvColor(POLY_XLU_DISP++, 90, 30, 0, 0);
+-                materialFlag++;
+-            }
+-
+-            Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
+-            Matrix_Scale(effect->scale, effect->scale, effect->scale, MTXMODE_APPLY);
+-            Matrix_ReplaceRotation(&play->billboardMtxF);
+-
+-            MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_fd.c", 4104);
+-            gSPSegment(POLY_XLU_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(dustTex[effect->timer2]));
+-            IF_F3DEX3_DONT_SKIP_TEX_HERE(POLY_XLU_DISP++, effect->timer2);
+-            gSPDisplayList(POLY_XLU_DISP++, gVolvagiaDustModelDL);
++    for (i = firstOfType[BFD_FX_DUST]; i < BOSSFD_EFFECT_COUNT; i = nextOfType[i]) {
++        effect = &effects[i];
++        if (materialFlag == 0) {
++            POLY_XLU_DISP = Gfx_SetupDL(POLY_XLU_DISP, SETUPDL_0);
++            gSPDisplayList(POLY_XLU_DISP++, gVolvagiaDustMaterialDL);
++            gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 90, 30, 0, 255);
++            gDPSetEnvColor(POLY_XLU_DISP++, 90, 30, 0, 0);
++            materialFlag++;
+         }
++
++        Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
++        Matrix_Scale(effect->scale, effect->scale, effect->scale, MTXMODE_APPLY);
++        Matrix_ReplaceRotation(&play->billboardMtxF);
++
++        MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_fd.c", 4104);
++        gSPSegment(POLY_XLU_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(dustTex[effect->timer2]));
++        IF_F3DEX3_DONT_SKIP_TEX_HERE(POLY_XLU_DISP++, effect->timer2);
++        gSPDisplayList(POLY_XLU_DISP++, gVolvagiaDustModelDL);
+     }
+ 
+-    effect = firstEffect;
+     materialFlag = 0;
+-    for (i = 0; i < BOSSFD_EFFECT_COUNT; i++, effect++) {
+-        if (effect->type == BFD_FX_FIRE_BREATH) {
+-            if (materialFlag == 0) {
+-                POLY_XLU_DISP = Gfx_SetupDL(POLY_XLU_DISP, SETUPDL_0);
+-                gSPDisplayList(POLY_XLU_DISP++, gVolvagiaDustMaterialDL);
+-                gDPSetEnvColor(POLY_XLU_DISP++, 255, 10, 0, 255);
+-                materialFlag++;
+-            }
+-
+-            gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 255, 255, 0, effect->alpha);
+-            Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
+-            Matrix_Scale(effect->scale, effect->scale, effect->scale, MTXMODE_APPLY);
+-            Matrix_ReplaceRotation(&play->billboardMtxF);
+-
+-            MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_fd.c", 4154);
+-            gSPSegment(POLY_XLU_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(dustTex[effect->timer2]));
+-            IF_F3DEX3_DONT_SKIP_TEX_HERE(POLY_XLU_DISP++, effect->timer2);
+-            gSPDisplayList(POLY_XLU_DISP++, gVolvagiaDustModelDL);
++    for (i = firstOfType[BFD_FX_FIRE_BREATH]; i < BOSSFD_EFFECT_COUNT; i = nextOfType[i]) {
++        effect = &effects[i];
++        if (materialFlag == 0) {
++            POLY_XLU_DISP = Gfx_SetupDL(POLY_XLU_DISP, SETUPDL_0);
++            gSPDisplayList(POLY_XLU_DISP++, gVolvagiaDustMaterialDL);
++            gDPSetEnvColor(POLY_XLU_DISP++, 255, 10, 0, 255);
++            materialFlag++;
+         }
++
++        gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 255, 255, 0, effect->alpha);
++        Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
++        Matrix_Scale(effect->scale, effect->scale, effect->scale, MTXMODE_APPLY);
++        Matrix_ReplaceRotation(&play->billboardMtxF);
++
++        MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_fd.c", 4154);
++        gSPSegment(POLY_XLU_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(dustTex[effect->timer2]));
++        IF_F3DEX3_DONT_SKIP_TEX_HERE(POLY_XLU_DISP++, effect->timer2);
++        gSPDisplayList(POLY_XLU_DISP++, gVolvagiaDustModelDL);
+     }
+ 
+-    effect = firstEffect;
+     materialFlag = 0;
+-    for (i = 0; i < BOSSFD_EFFECT_COUNT; i++, effect++) {
+-        if (effect->type == BFD_FX_SKULL_PIECE) {
+-            if (materialFlag == 0) {
+-                Gfx_SetupDL_25Xlu(play->state.gfxCtx);
+-                gSPDisplayList(POLY_XLU_DISP++, gVolvagiaSkullPieceMaterialDL);
+-                materialFlag++;
+-            }
+-
+-            Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
+-            Matrix_RotateY(effect->vFdFxRotY, MTXMODE_APPLY);
+-            Matrix_RotateX(effect->vFdFxRotX, MTXMODE_APPLY);
+-            Matrix_Scale(effect->scale, effect->scale, 1.0f, MTXMODE_APPLY);
+-
+-            MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_fd.c", 4192);
+-            gSPDisplayList(POLY_XLU_DISP++, gVolvagiaSkullPieceModelDL);
++    for (i = firstOfType[BFD_FX_SKULL_PIECE]; i < BOSSFD_EFFECT_COUNT; i = nextOfType[i]) {
++        effect = &effects[i];
++        if (materialFlag == 0) {
++            Gfx_SetupDL_25Xlu(play->state.gfxCtx);
++            gSPDisplayList(POLY_XLU_DISP++, gVolvagiaSkullPieceMaterialDL);
++            materialFlag++;
+         }
++
++        Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
++        Matrix_RotateY(effect->vFdFxRotY, MTXMODE_APPLY);
++        Matrix_RotateX(effect->vFdFxRotX, MTXMODE_APPLY);
++        Matrix_Scale(effect->scale, effect->scale, 1.0f, MTXMODE_APPLY);
++
++        MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_fd.c", 4192);
++        gSPDisplayList(POLY_XLU_DISP++, gVolvagiaSkullPieceModelDL);
+     }
+ 
+     CLOSE_DISPS(gfxCtx, "../z_boss_fd.c", 4198);

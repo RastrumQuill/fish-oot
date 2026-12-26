@@ -1,0 +1,85 @@
+diff --git a/src/code/z_bgcheck.c b/src/code/z_bgcheck.c
+--- a/src/code/z_bgcheck.c
++++ b/src/code/z_bgcheck.c
+@@ -710,6 +710,23 @@
+     return Math3D_TriVsSphIntersect(&sphere, &tri, &intersect);
+ }
+ 
++// collision-opt: each scene poly's lowest vertex while the lookup is built (BgCheck_InitializeStaticLookup), or NULL
++static s16* sInsertMinY;
++
++/**
++ * The lowest of a scene poly's vertices' y: below all three of them is below this
++ */
++static s32 StaticLookup_PolyMinY(CollisionPoly* poly, Vec3s* vtxList) {
++    s32 min = vtxList[COLPOLY_VTX_INDEX(poly->flags_vIA)].y;
++    s32 y = vtxList[COLPOLY_VTX_INDEX(poly->flags_vIB)].y;
++
++    if (y < min) {
++        min = y;
++    }
++    y = vtxList[poly->vIC].y;
++    return (y < min) ? y : min;
++}
++
+ /**
+  * Add poly to StaticLookup table
+  * Table is sorted by poly's smallest y vertex component
+@@ -722,6 +739,7 @@
+                                   s16 polyId) {
+     SSNode* curNode;
+     SSNode* nextNode;
++    s16* minYs = sInsertMinY;
+     s32 polyYMin;
+     s16 curPolyId;
+     u16 newNodeId;
+@@ -737,9 +755,8 @@
+     curPolyId = curNode->polyId;
+ 
+     // if the poly being inserted has a lower y than the first poly
+-    if (polyYMin < vtxList[COLPOLY_VTX_INDEX(polyList[curPolyId].flags_vIA)].y &&
+-        polyYMin < vtxList[COLPOLY_VTX_INDEX(polyList[curPolyId].flags_vIB)].y &&
+-        polyYMin < vtxList[polyList[curPolyId].vIC].y) {
++    // (collision-opt: its lowest vertex from the table: one load, not the poly's cache line and its vertices')
++    if (polyYMin < ((minYs != NULL) ? minYs[curPolyId] : StaticLookup_PolyMinY(&polyList[curPolyId], vtxList))) {
+         SSNodeList_SetSSListHead(&colCtx->polyNodes, ssList, &polyId);
+         return;
+     }
+@@ -758,9 +775,7 @@
+         curPolyId = nextNode->polyId;
+ 
+         // if the poly being inserted is lower than the next poly
+-        if (polyYMin < vtxList[COLPOLY_VTX_INDEX(polyList[curPolyId].flags_vIA)].y &&
+-            polyYMin < vtxList[COLPOLY_VTX_INDEX(polyList[curPolyId].flags_vIB)].y &&
+-            polyYMin < vtxList[polyList[curPolyId].vIC].y) {
++        if (polyYMin < ((minYs != NULL) ? minYs[curPolyId] : StaticLookup_PolyMinY(&polyList[curPolyId], vtxList))) {
+             newNodeId = SSNodeList_GetNextNodeIdx(&colCtx->polyNodes);
+             SSNode_SetValue(&colCtx->polyNodes.tbl[newNodeId], &polyId, curNode->next);
+             curNode->next = newNodeId;
+@@ -2564,6 +2579,15 @@
+     subdivLengthY = colCtx->subdivLength.y + (2 * BGCHECK_SUBDIV_OVERLAP);
+     subdivLengthZ = colCtx->subdivLength.z + (2 * BGCHECK_SUBDIV_OVERLAP);
+ 
++    // collision-opt: the polys' lowest vertices, which each insertion compares along a cell's list; from the system heap
++    // while the lookup is built (without room, the insertions read the vertices)
++    sInsertMinY = SYSTEM_ARENA_MALLOC(polyMax * sizeof(s16), "../z_bgcheck.c", __LINE__);
++    if (sInsertMinY != NULL) {
++        for (polyIdx = 0; polyIdx < polyMax; polyIdx++) {
++            sInsertMinY[polyIdx] = StaticLookup_PolyMinY(&polyList[polyIdx], vtxList);
++        }
++    }
++
+     for (polyIdx = 0; polyIdx < polyMax; polyIdx++) {
+         BgCheck_GetPolySubdivisionBounds(colCtx, vtxList, polyList, &sxMin, &syMin, &szMin, &sxMax, &syMax, &szMax,
+                                          polyIdx);
+@@ -2597,6 +2621,10 @@
+             curSubdivMax.z += colCtx->subdivLength.z;
+             lookupTblXY += subdivAmountXY;
+         }
++    }
++    if (sInsertMinY != NULL) {
++        SYSTEM_ARENA_FREE(sInsertMinY, "../z_bgcheck.c", __LINE__);
++        sInsertMinY = NULL;
+     }
+     return colCtx->polyNodes.count * sizeof(SSNode);
+ }

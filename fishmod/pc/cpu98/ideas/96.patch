@@ -1,0 +1,101 @@
+--- a/src/overlays/effects/ovl_Effect_Ss_Dust/z_eff_ss_dust.c
++++ b/src/overlays/effects/ovl_Effect_Ss_Dust/z_eff_ss_dust.c
+@@ -94,10 +94,7 @@
+         gDust1Tex, gDust2Tex, gDust3Tex, gDust4Tex, gDust5Tex, gDust6Tex, gDust7Tex, gDust8Tex,
+     };
+     GraphicsContext* gfxCtx = play->state.gfxCtx;
+-    MtxF mfTrans;
+-    MtxF mfScale;
+     MtxF mfResult;
+-    MtxF mfTransBillboard;
+     STACK_PAD(s32);
+     Mtx* mtx;
+     f32 scale;
+@@ -106,10 +103,7 @@
+     OPEN_DISPS(gfxCtx, "../z_eff_ss_dust.c", 321);
+ 
+     scale = this->rScale * 0.0025f;
+-    SkinMatrix_SetTranslate(&mfTrans, this->pos.x, this->pos.y, this->pos.z);
+-    SkinMatrix_SetScale(&mfScale, scale, scale, 1.0f);
+-    SkinMatrix_MtxFMtxFMult(&mfTrans, &play->billboardMtxF, &mfTransBillboard);
+-    SkinMatrix_MtxFMtxFMult(&mfTransBillboard, &mfScale, &mfResult);
++    SkinMatrix_SetBillboardScale(&mfResult, &play->billboardMtxF, &this->pos, scale, 1.0f);
+     gSPMatrix(POLY_XLU_DISP++, &gIdentityMtx, G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+ 
+     mtx = SkinMatrix_MtxFToNewMtx(gfxCtx, &mfResult);
+--- a/src/overlays/effects/ovl_Effect_Ss_G_Spk/z_eff_ss_g_spk.c
++++ b/src/overlays/effects/ovl_Effect_Ss_G_Spk/z_eff_ss_g_spk.c
+@@ -85,10 +85,7 @@
+         gEffSpark4Tex,
+     };
+     GraphicsContext* gfxCtx = play->state.gfxCtx;
+-    MtxF mfTrans;
+-    MtxF mfScale;
+     MtxF mfResult;
+-    MtxF mfTransBillboard;
+     Mtx* mtx;
+     f32 scale;
+     STACK_PAD(s32);
+@@ -97,10 +94,7 @@
+     OPEN_DISPS(gfxCtx, "../z_eff_ss_g_spk.c", 208);
+ 
+     scale = this->rScale * 0.0025f;
+-    SkinMatrix_SetTranslate(&mfTrans, this->pos.x, this->pos.y, this->pos.z);
+-    SkinMatrix_SetScale(&mfScale, scale, scale, 1.0f);
+-    SkinMatrix_MtxFMtxFMult(&mfTrans, &play->billboardMtxF, &mfTransBillboard);
+-    SkinMatrix_MtxFMtxFMult(&mfTransBillboard, &mfScale, &mfResult);
++    SkinMatrix_SetBillboardScale(&mfResult, &play->billboardMtxF, &this->pos, scale, 1.0f);
+ 
+     mtx = SkinMatrix_MtxFToNewMtx(gfxCtx, &mfResult);
+ 
+--- a/src/overlays/effects/ovl_Effect_Ss_HitMark/z_eff_ss_hitmark.c
++++ b/src/overlays/effects/ovl_Effect_Ss_HitMark/z_eff_ss_hitmark.c
+@@ -81,10 +81,7 @@
+ 
+ void EffectSsHitMark_Draw(PlayState* play, u32 index, EffectSs* this) {
+     GraphicsContext* gfxCtx = play->state.gfxCtx;
+-    MtxF mfTrans;
+-    MtxF mfScale;
+     MtxF mfResult;
+-    MtxF mfTransBillboard;
+     Mtx* mtx;
+     f32 scale;
+     STACK_PAD(s32);
+@@ -92,11 +89,8 @@
+     IF_F3DEX3_DONT_SKIP_TEX_INIT();
+     OPEN_DISPS(gfxCtx, "../z_eff_ss_hitmark.c", 297);
+ 
+-    SkinMatrix_SetTranslate(&mfTrans, this->pos.x, this->pos.y, this->pos.z);
+     scale = this->rScale / 100.0f;
+-    SkinMatrix_SetScale(&mfScale, scale, scale, 1.0f);
+-    SkinMatrix_MtxFMtxFMult(&mfTrans, &play->billboardMtxF, &mfTransBillboard);
+-    SkinMatrix_MtxFMtxFMult(&mfTransBillboard, &mfScale, &mfResult);
++    SkinMatrix_SetBillboardScale(&mfResult, &play->billboardMtxF, &this->pos, scale, 1.0f);
+     gSPMatrix(POLY_XLU_DISP++, &gIdentityMtx, G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+ 
+     mtx = SkinMatrix_MtxFToNewMtx(gfxCtx, &mfResult);
+--- a/src/overlays/effects/ovl_Effect_Ss_D_Fire/z_eff_ss_d_fire.c
++++ b/src/overlays/effects/ovl_Effect_Ss_D_Fire/z_eff_ss_d_fire.c
+@@ -74,10 +74,7 @@
+ 
+ void EffectSsDFire_Draw(PlayState* play, u32 index, EffectSs* this) {
+     GraphicsContext* gfxCtx = play->state.gfxCtx;
+-    MtxF mfTrans;
+-    MtxF mfScale;
+     MtxF mfResult;
+-    MtxF mfTransBillboard;
+     STACK_PAD(s32);
+     void* objectPtr;
+     Mtx* mtx;
+@@ -92,10 +89,7 @@
+         gSegments[6] = OS_K0_TO_PHYSICAL(objectPtr);
+         gSPSegment(POLY_XLU_DISP++, 0x06, objectPtr);
+         scale = this->rScale / 100.0f;
+-        SkinMatrix_SetTranslate(&mfTrans, this->pos.x, this->pos.y, this->pos.z);
+-        SkinMatrix_SetScale(&mfScale, scale, scale, 1.0f);
+-        SkinMatrix_MtxFMtxFMult(&mfTrans, &play->billboardMtxF, &mfTransBillboard);
+-        SkinMatrix_MtxFMtxFMult(&mfTransBillboard, &mfScale, &mfResult);
++        SkinMatrix_SetBillboardScale(&mfResult, &play->billboardMtxF, &this->pos, scale, 1.0f);
+ 
+         mtx = SkinMatrix_MtxFToNewMtx(gfxCtx, &mfResult);
+ 

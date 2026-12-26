@@ -1,0 +1,34 @@
+--- a/src/overlays/actors/ovl_En_Kanban/z_en_kanban.c
++++ b/src/overlays/actors/ovl_En_Kanban/z_en_kanban.c
+@@ -895,6 +895,10 @@
+         if ((this->bounceX != 0) || (this->bounceZ != 0)) {
+             u16 dayTime = gSaveContext.save.dayTime;
+             f32 shadowAlpha;
++            u32 partFlags = this->partFlags;
++            u16* texFlags = sShadowTexFlags;
++            u32* shadowTexels = (u32*)shadowTex;
++            u32 texels;
+ 
+             if (dayTime >= CLOCK_TIME(12, 0)) {
+                 dayTime = 0xFFFF - dayTime;
+@@ -926,12 +930,14 @@
+             Matrix_Translate(this->offset.x, this->offset.y, this->offset.z, MTXMODE_APPLY);
+             MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, play->state.gfxCtx, "../z_en_kanban.c", 1833);
+ 
+-            for (i = 0; i < 0x400; i++) {
+-                if (sShadowTexFlags[i] & this->partFlags) {
+-                    shadowTex[i] = 0xFF;
+-                } else {
+-                    shadowTex[i] = 0;
+-                }
++            // Four texels at a time: 1 for each that's in the shadow, in its byte, then 1 to 0xFF
++            for (i = 0; i < 0x400 / 4; i++) {
++                texels = (texFlags[0] & partFlags) != 0;
++                texels = (texels << 8) | ((texFlags[1] & partFlags) != 0);
++                texels = (texels << 8) | ((texFlags[2] & partFlags) != 0);
++                texels = (texels << 8) | ((texFlags[3] & partFlags) != 0);
++                texFlags += 4;
++                *shadowTexels++ = (texels << 8) - texels;
+             }
+             gSPSegment(POLY_XLU_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(shadowTex));
+             IF_F3DEX3_ALWAYS_DONT_SKIP_TEX(POLY_XLU_DISP++); // (each piece of a sign has its own shadow)

@@ -1,0 +1,43 @@
+diff --git a/src/overlays/actors/ovl_En_Fishmod/fishmod_rig.c b/src/overlays/actors/ovl_En_Fishmod/fishmod_rig.c
+--- a/src/overlays/actors/ovl_En_Fishmod/fishmod_rig.c
++++ b/src/overlays/actors/ovl_En_Fishmod/fishmod_rig.c
+@@ -1226,6 +1226,10 @@
+     Mtx* mtx = GRAPH_ALLOC(gfxCtx, base->boneCount * sizeof(Mtx));
+     RigMtx frames[FISH_RIG_MAX_SLOTS];
+     RigMtx root;
++    f32 sy;
++    f32 cy;
++    f32 sx;
++    f32 cx;
+     f32 slope0;
+     // the wave's size from the swim strength (1500 = cruising); small fish move bigger
+     f32 amp = this->swimMag * this->swimGain * (1.0f / 1500.0f) *
+@@ -1245,13 +1249,24 @@
+     }
+ 
+     // the fish's root: placed so that it turns about the pivot (about a third of the way back from the snout)
+-    Rig_Identity(&root);
++    // (Ry Rx written out: from an identity matrix every other product is by 0 or 1; the roll is usually 0)
++    Fishmod_SinCosBinang(this->actor.shape.rot.y, &sy, &cy);
++    Fishmod_SinCosBinang(this->actor.shape.rot.x, &sx, &cx);
++    root.m[0][0] = cy;
++    root.m[0][1] = sy * sx;
++    root.m[0][2] = sy * cx;
+     root.m[0][3] = this->actor.world.pos.x;
++    root.m[1][0] = 0.0f;
++    root.m[1][1] = cx;
++    root.m[1][2] = -sx;
+     root.m[1][3] = this->actor.world.pos.y;
++    root.m[2][0] = -sy;
++    root.m[2][1] = cy * sx;
++    root.m[2][2] = cy * cx;
+     root.m[2][3] = this->actor.world.pos.z;
+-    Rig_RotateY(&root, this->actor.shape.rot.y);
+-    Rig_RotateX(&root, this->actor.shape.rot.x);
+-    Rig_RotateZ(&root, this->actor.shape.rot.z);
++    if (this->actor.shape.rot.z != 0) {
++        Rig_RotateZ(&root, this->actor.shape.rot.z);
++    }
+     Rig_Scale(&root, this->actor.scale.x, this->actor.scale.y, this->actor.scale.z);
+     Rig_Mul(&root, &root, &rig->rootK); // (the rest, the same for every fish of its species: made with the rig)
+ #if FISHMOD_DEBUG

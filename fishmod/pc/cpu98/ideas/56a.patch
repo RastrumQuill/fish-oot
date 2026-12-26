@@ -1,0 +1,145 @@
+--- a/src/boot/yaz0.c
++++ b/src/boot/yaz0.c
+@@ -63,49 +63,115 @@
+     /* 0x0C */ u32 uncompDataOffset; // only used in mio0
+ } Yaz0Header;                        // size = 0x10
+ 
++// A word at any address: the compiler reads and writes it with lwl/lwr and swl/swr
++#pragma pack(1)
++typedef struct Yaz0Word {
++    u32 word;
++} Yaz0Word;
++#pragma pack()
++
++#define YAZ0_COPY_WORD(dst, src) (((Yaz0Word*)(dst))->word = ((Yaz0Word*)(src))->word)
++
++// The most bytes a chunk can write: eight copies of the largest size
++#define YAZ0_MAX_CHUNK_OUT (8 * (0xFF + 0x12))
++
+ void Yaz0_DecompressImpl(u8* src, u8* dst) {
+     Yaz0Header* header = (Yaz0Header*)src;
+-    u32 bitIdx = 0;
++    s32 bitIdx;
+     u8* dstEnd = dst + header->decSize;
+-    u32 chunkHeader;
++    u8* fastEnd = dstEnd - (YAZ0_MAX_CHUNK_OUT + sizeof(u32));
++    s32 chunkHeader;
+     u32 nibble;
+     u8* backPtr;
++    u8* copyEnd;
+     u32 chunkSize;
+     u32 off;
+ 
+     src += sizeof(Yaz0Header);
+ 
+     do {
+-        if (bitIdx == 0) {
+-            if ((sYaz0MaxPtr < src) && (sYaz0CurSize != 0)) {
+-                src = Yaz0_NextDMA(src);
++        if ((sYaz0MaxPtr < src) && (sYaz0CurSize != 0)) {
++            src = Yaz0_NextDMA(src);
++        }
++
++        chunkHeader = *src++;
++
++        if ((s32)(fastEnd - dst) >= 0) {
++            // The chunk can't reach the end of the file, so that needs no checks, and a copy can write up to three bytes
++            // too many: what follows overwrites them
++
++            if (chunkHeader == 0xFF) { // all uncompressed
++                YAZ0_COPY_WORD(dst, src);
++                YAZ0_COPY_WORD(dst + 4, src + 4);
++                dst += 8;
++                src += 8;
++                continue;
+             }
+ 
+-            chunkHeader = *src++;
+-            bitIdx = 8;
++            // Turned around: a clear bit for an uncompressed byte, the next one at the top, and a set bit after the last
++            chunkHeader = ((chunkHeader ^ 0xFF) << 24) | (1 << 23);
++
++            while (true) {
++                while (chunkHeader >= 0) { // uncompressed
++                    chunkHeader <<= 1;
++                    *dst++ = *src++;
++                }
++
++                chunkHeader <<= 1;
++                if (chunkHeader == 0) {
++                    break;
++                }
++
++                // compressed, as below
++                nibble = src[0];
++                off = ((nibble & 0xF) << 8 | src[1]) + 1;
++                nibble >>= 4;
++                src += 2;
++                backPtr = dst - off;
++                copyEnd = dst + nibble + 2;
++                if (nibble == 0) {
++                    copyEnd = dst + *src++ + 0x12;
++                }
++
++                if (off >= sizeof(u32)) {
++                    do {
++                        YAZ0_COPY_WORD(dst, backPtr);
++                        dst += 4;
++                        backPtr += 4;
++                    } while (dst < copyEnd);
++                    dst = copyEnd;
++                } else {
++                    // It repeats fewer bytes than a word
++                    do {
++                        *dst++ = *backPtr++;
++                    } while (dst != copyEnd);
++                }
++            }
++            continue;
+         }
+ 
+-        if (chunkHeader & (1 << 7)) { // uncompressed
+-            *dst = *src;
+-            dst++;
+-            src++;
+-        } else { // compressed
+-            off = ((*src & 0xF) << 8 | *(src + 1));
+-            nibble = *src >> 4;
+-            backPtr = dst - off;
+-            src += 2;
+-
+-            chunkSize = (nibble == 0)              // N = chunkSize; B = back offset
+-                            ? (u32)(*src++ + 0x12) // 3 bytes 0B BB NN
+-                            : nibble + 2;          // 2 bytes NB BB
+-
+-            do {
+-                *dst++ = *(backPtr++ - 1);
+-                chunkSize--;
+-            } while (chunkSize != 0);
++        for (bitIdx = 8; (bitIdx != 0) && (dst != dstEnd); bitIdx--) {
++            if (chunkHeader & (1 << 7)) { // uncompressed
++                *dst = *src;
++                dst++;
++                src++;
++            } else { // compressed
++                off = ((*src & 0xF) << 8 | *(src + 1));
++                nibble = *src >> 4;
++                backPtr = dst - off;
++                src += 2;
++
++                chunkSize = (nibble == 0)              // N = chunkSize; B = back offset
++                                ? (u32)(*src++ + 0x12) // 3 bytes 0B BB NN
++                                : nibble + 2;          // 2 bytes NB BB
++
++                do {
++                    *dst++ = *(backPtr++ - 1);
++                    chunkSize--;
++                } while (chunkSize != 0);
++            }
++            chunkHeader <<= 1;
+         }
+-        chunkHeader <<= 1;
+-        bitIdx--;
+     } while (dst != dstEnd);
+ }
+ 

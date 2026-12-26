@@ -1,0 +1,85 @@
+diff --git a/src/overlays/actors/ovl_Boss_Dodongo/z_boss_dodongo.c b/src/overlays/actors/ovl_Boss_Dodongo/z_boss_dodongo.c
+--- a/src/overlays/actors/ovl_Boss_Dodongo/z_boss_dodongo.c
++++ b/src/overlays/actors/ovl_Boss_Dodongo/z_boss_dodongo.c
+@@ -1767,6 +1767,8 @@
+     u8 materialFlag = 0;
+     BossDodongoEffect* eff;
+     GraphicsContext* gfxCtx = play->state.gfxCtx;
++    MtxF* billboard = &play->billboardMtxF;
++    MtxF mf;
+ 
+     eff = (BossDodongoEffect*)play->specialEffects;
+ 
+@@ -1781,13 +1783,25 @@
+             if (materialFlag == 0) {
+                 gSPDisplayList(POLY_XLU_DISP++, object_kingdodongo_DL_009D50);
+                 materialFlag++;
++                // what the effects' matrices share: the billboard's z column and the bottom row
++                Matrix_Translate(0.0f, 0.0f, 0.0f, MTXMODE_NEW);
++                Matrix_ReplaceRotation(billboard);
++                Matrix_Get(&mf);
+             }
+ 
+             gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, eff->color.r, eff->color.g, eff->color.b, eff->alpha);
+-            Matrix_Translate(eff->unk_00.x, eff->unk_00.y, eff->unk_00.z, MTXMODE_NEW);
+-            Matrix_ReplaceRotation(&play->billboardMtxF);
+-            Matrix_Scale(eff->unk_2C, eff->unk_2C, 1.0f, MTXMODE_APPLY);
+-            MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_dodongo.c", 5253);
++            // translated, turned to the camera, scaled in x and y (a rotation put on an unscaled matrix is only copied)
++            mf.xx = billboard->xx * eff->unk_2C;
++            mf.yx = billboard->yx * eff->unk_2C;
++            mf.zx = billboard->zx * eff->unk_2C;
++            mf.xy = billboard->xy * eff->unk_2C;
++            mf.yy = billboard->yy * eff->unk_2C;
++            mf.zy = billboard->zy * eff->unk_2C;
++            mf.xw = eff->unk_00.x;
++            mf.yw = eff->unk_00.y;
++            mf.zw = eff->unk_00.z;
++            gSPMatrix(POLY_XLU_DISP++, Matrix_MtxFToMtx(&mf, GRAPH_ALLOC(gfxCtx, sizeof(Mtx))),
++                      G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+             gSPDisplayList(POLY_XLU_DISP++, object_kingdodongo_DL_009DD0);
+         }
+     }
+diff --git a/src/overlays/actors/ovl_Boss_Fd/z_boss_fd.c b/src/overlays/actors/ovl_Boss_Fd/z_boss_fd.c
+--- a/src/overlays/actors/ovl_Boss_Fd/z_boss_fd.c
++++ b/src/overlays/actors/ovl_Boss_Fd/z_boss_fd.c
+@@ -1551,6 +1551,8 @@
+     GraphicsContext* gfxCtx = play->state.gfxCtx;
+     s32 i;
+     BossFdEffect* effect;
++    MtxF* billboard = &play->billboardMtxF;
++    MtxF mf;
+     // the effects chained by type, in order: each type is drawn in turn, without going through them all again
+     u8 firstOfType[BFD_FX_SKULL_PIECE + 1];
+     u8 nextOfType[BOSSFD_EFFECT_COUNT];
+@@ -1572,14 +1574,26 @@
+             Gfx_SetupDL_25Xlu(play->state.gfxCtx);
+             gSPDisplayList(POLY_XLU_DISP++, gVolvagiaEmberMaterialDL);
+             materialFlag++;
++            // what the embers' matrices share: the billboard's z column and the bottom row
++            Matrix_Translate(0.0f, 0.0f, 0.0f, MTXMODE_NEW);
++            Matrix_ReplaceRotation(billboard);
++            Matrix_Get(&mf);
+         }
+ 
+         gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, effect->color.r, effect->color.g, effect->color.b, effect->alpha);
+-        Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
+-        Matrix_ReplaceRotation(&play->billboardMtxF);
+-        Matrix_Scale(effect->scale, effect->scale, 1.0f, MTXMODE_APPLY);
++        // translated, turned to the camera, scaled in x and y (a rotation put on an unscaled matrix is only copied)
++        mf.xx = billboard->xx * effect->scale;
++        mf.yx = billboard->yx * effect->scale;
++        mf.zx = billboard->zx * effect->scale;
++        mf.xy = billboard->xy * effect->scale;
++        mf.yy = billboard->yy * effect->scale;
++        mf.zy = billboard->zy * effect->scale;
++        mf.xw = effect->pos.x;
++        mf.yw = effect->pos.y;
++        mf.zw = effect->pos.z;
+ 
+-        MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_fd.c", 4046);
++        gSPMatrix(POLY_XLU_DISP++, Matrix_MtxFToMtx(&mf, GRAPH_ALLOC(gfxCtx, sizeof(Mtx))),
++                  G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+         gSPDisplayList(POLY_XLU_DISP++, gVolvagiaEmberModelDL);
+     }
+ 

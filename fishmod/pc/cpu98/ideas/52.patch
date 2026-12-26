@@ -1,0 +1,13 @@
+--- a/src/code/z_skelanime.c
++++ b/src/code/z_skelanime.c
+@@ -1686,9 +1686,7 @@
+     f32 updateRate = R_UPDATE_RATE * (1.0f / 3.0f);
+ 
+     if (skelAnime->curFrame == skelAnime->endFrame) {
+-        SkelAnime_GetFrameData(skelAnime->animation, (s32)skelAnime->curFrame, skelAnime->limbCount,
+-                               skelAnime->jointTable);
+-        SkelAnime_AnimateFrame(skelAnime);
++        SkelAnime_AnimateFrame(skelAnime); // (fish-oot: it gets this frame's data itself, first thing)
+         return true;
+     }
+ 

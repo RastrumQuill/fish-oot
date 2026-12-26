@@ -1,0 +1,17 @@
+--- a/src/code/z_construct.c
++++ b/src/code/z_construct.c
+@@ -250,7 +250,14 @@
+     PRINTF(T("吹き出しgame_alloc=%x\n", "Textbox game_alloc=%x\n"), TEXTBOX_SEGMENT_SIZE);
+     ASSERT(msgCtx->textboxSegment != NULL, "message->fukidashiSegment != NULL", "../z_construct.c", 352);
+ 
++#if OOT_NTSC && !PLATFORM_IQUE
++    // Only Japanese text reads these glyphs, for the player's name (Message_Decode)
++    if (gSaveContext.language == LANGUAGE_JPN) {
++        Font_LoadOrderedFont(font);
++    }
++#else
+     Font_LoadOrderedFont(font);
++#endif
+ 
+     YREG(31) = 0;
+ }

@@ -1,0 +1,117 @@
+--- a/src/overlays/actors/ovl_Fishing/z_fishing.c
++++ b/src/overlays/actors/ovl_Fishing/z_fishing.c
+@@ -4403,7 +4403,14 @@
+ void Fishing_HandleReedContact(FishingProp* prop, Vec3f* entityPos) {
+     f32 dx = prop->pos.x - entityPos->x;
+     f32 dz = prop->pos.z - entityPos->z;
+-    f32 distXZ = sqrtf(SQ(dx) + SQ(dz));
++    f32 distXZ = SQ(dx) + SQ(dz);
++
++    // Well past the 20 units below, which most are: no need for the root
++    if (distXZ > 500.0f) {
++        return;
++    }
++
++    distXZ = sqrtf(distXZ);
+ 
+     if (distXZ <= 20.0f) {
+         prop->rotY = Math_Atan2F(dz, dx);
+@@ -4415,7 +4422,14 @@
+ void Fishing_HandleLilyPadContact(FishingProp* prop, Vec3f* entityPos, u8 fishTimer) {
+     f32 dx = prop->pos.x - entityPos->x;
+     f32 dz = prop->pos.z - entityPos->z;
+-    f32 distXZ = sqrtf(SQ(dx) + SQ(dz));
++    f32 distXZ = SQ(dx) + SQ(dz);
++
++    // Well past the 60 units below, which most are: no need for the root
++    if (distXZ > 3700.0f) {
++        return;
++    }
++
++    distXZ = sqrtf(distXZ);
+ 
+     if (distXZ <= 40.0f) {
+         Math_ApproachS(&prop->lilyPadAngle, Math_Atan2S(dz, dx), 10, 0x300);
+@@ -4430,13 +4444,41 @@
+ 
+         Math_ApproachF(&prop->lilyPadOffset, heightTarget, 0.1f, 0.2f);
+     }
++}
++
++// Fishing_Init spawns one fish for each of sFishInits at most, and the one in the tank
++#define POND_FISH_MAX (ARRAY_COUNT(sFishInits) + 1)
++
++typedef struct FishingPropContact {
++    /* 0x00 */ Vec3f pos;
++    /* 0x0C */ u8 lilyTimer;
++} FishingPropContact; // size = 0x10
++
++/**
++ * Copies what the props need of each fish, in the actor list's order. Updating the props doesn't change any of it.
++ */
++s32 Fishing_GetPropContacts(PlayState* play, FishingPropContact* contacts) {
++    Actor* actor;
++    s32 count = 0;
++
++    for (actor = play->actorCtx.actorLists[ACTORCAT_NPC].head; actor != NULL; actor = actor->next) {
++        if ((actor->id == ACTOR_FISHING) && (actor->params >= EN_FISH_PARAM)) {
++            contacts[count].pos = actor->world.pos;
++            contacts[count].lilyTimer = ((Fishing*)actor)->lilyTimer;
++            count++;
++        }
++    }
++
++    return count;
+ }
+ 
+ void Fishing_UpdatePondProps(PlayState* play) {
+     FishingProp* prop = &sPondProps[0];
+     Player* player = GET_PLAYER(play);
+-    Actor* actor;
++    FishingPropContact contacts[POND_FISH_MAX];
++    s32 contactCount = -1; // (not copied yet)
+     s16 i;
++    s32 j;
+ 
+     for (i = 0; i < POND_PROP_COUNT; i++, prop++) {
+         if (prop->type != FS_PROP_NONE) {
+@@ -4451,31 +4493,23 @@
+             }
+ 
+             if ((prop->projectedPos.z < 500.0f) && (fabsf(prop->projectedPos.x) < (100.0f + prop->projectedPos.z))) {
++                if (contactCount < 0) {
++                    contactCount = Fishing_GetPropContacts(play, contacts);
++                }
++
+                 if (prop->type == FS_PROP_REED) {
+                     Fishing_HandleReedContact(prop, &player->actor.world.pos);
+ 
+-                    actor = play->actorCtx.actorLists[ACTORCAT_NPC].head;
+-                    while (actor != NULL) {
+-                        if (!((actor->id == ACTOR_FISHING) && (actor->params >= EN_FISH_PARAM))) {
+-                            actor = actor->next;
+-                        } else {
+-                            Fishing_HandleReedContact(prop, &actor->world.pos);
+-                            actor = actor->next;
+-                        }
++                    for (j = 0; j < contactCount; j++) {
++                        Fishing_HandleReedContact(prop, &contacts[j].pos);
+                     }
+ 
+                     Math_ApproachZeroF(&prop->rotX, 0.05f, 0.05f);
+                 } else if (prop->type == FS_PROP_LILY_PAD) {
+                     Fishing_HandleLilyPadContact(prop, &player->actor.world.pos, 0);
+ 
+-                    actor = play->actorCtx.actorLists[ACTORCAT_NPC].head;
+-                    while (actor != NULL) {
+-                        if (!((actor->id == ACTOR_FISHING) && (actor->params >= EN_FISH_PARAM))) {
+-                            actor = actor->next;
+-                        } else {
+-                            Fishing_HandleLilyPadContact(prop, &actor->world.pos, ((Fishing*)actor)->lilyTimer);
+-                            actor = actor->next;
+-                        }
++                    for (j = 0; j < contactCount; j++) {
++                        Fishing_HandleLilyPadContact(prop, &contacts[j].pos, contacts[j].lilyTimer);
+                     }
+ 
+                     Math_ApproachS(&prop->lilyPadAngle, 0, 20, 80);

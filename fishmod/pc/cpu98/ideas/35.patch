@@ -1,0 +1,63 @@
+diff --git a/src/code/z_collision_check.c b/src/code/z_collision_check.c
+--- a/src/code/z_collision_check.c
++++ b/src/code/z_collision_check.c
+@@ -1029,8 +1029,27 @@
+  * Initializes CollisionCheckContext. Clears all collider arrays, disables SAC, and sets flags for drawing colliders.
+  */
+ void CollisionCheck_InitContext(PlayState* play, CollisionCheckContext* colChkCtx) {
++    Collider** colP;
++    OcLine** lineP;
++
+     colChkCtx->sacFlags = 0;
+     CollisionCheck_ClearContext(play, colChkCtx);
++
++    for (colP = colChkCtx->colAT; colP < colChkCtx->colAT + COLLISION_CHECK_AT_MAX; colP++) {
++        *colP = NULL;
++    }
++
++    for (colP = colChkCtx->colAC; colP < colChkCtx->colAC + COLLISION_CHECK_AC_MAX; colP++) {
++        *colP = NULL;
++    }
++
++    for (colP = colChkCtx->colOC; colP < colChkCtx->colOC + COLLISION_CHECK_OC_MAX; colP++) {
++        *colP = NULL;
++    }
++
++    for (lineP = colChkCtx->colLine; lineP < colChkCtx->colLine + COLLISION_CHECK_OC_LINE_MAX; lineP++) {
++        *lineP = NULL;
++    }
+ 
+ #if DEBUG_FEATURES
+     AREG(21) = true;
+@@ -1046,29 +1065,13 @@
+  * Clears all collider lists in CollisionCheckContext when not in SAC mode.
+  */
+ void CollisionCheck_ClearContext(UNUSED PlayState* play, CollisionCheckContext* colChkCtx) {
+-    Collider** colP;
+-    OcLine** lineP;
+-
+     if (!(colChkCtx->sacFlags & SAC_ENABLE)) {
+         colChkCtx->colATCount = 0;
+         colChkCtx->colACCount = 0;
+         colChkCtx->colOCCount = 0;
+         colChkCtx->colLineCount = 0;
+-        for (colP = colChkCtx->colAT; colP < colChkCtx->colAT + COLLISION_CHECK_AT_MAX; colP++) {
+-            *colP = NULL;
+-        }
+-
+-        for (colP = colChkCtx->colAC; colP < colChkCtx->colAC + COLLISION_CHECK_AC_MAX; colP++) {
+-            *colP = NULL;
+-        }
+-
+-        for (colP = colChkCtx->colOC; colP < colChkCtx->colOC + COLLISION_CHECK_OC_MAX; colP++) {
+-            *colP = NULL;
+-        }
+-
+-        for (lineP = colChkCtx->colLine; lineP < colChkCtx->colLine + COLLISION_CHECK_OC_LINE_MAX; lineP++) {
+-            *lineP = NULL;
+-        }
++        // collision-opt: the slots keep last frame's colliders (CollisionCheck_InitContext clears them): each list is only
++        // read below its count, and a slot is set before the count passes it
+     }
+ }
+ 

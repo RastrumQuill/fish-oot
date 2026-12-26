@@ -1,0 +1,42 @@
+diff --git a/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.c b/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.c
+--- a/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.c
++++ b/src/overlays/actors/ovl_Boss_Sst/z_boss_sst.c
+@@ -2742,9 +2742,14 @@
+ }
+ 
+ void BossSst_PostHandDraw(PlayState* play, s32 limbIndex, Gfx** dList, Vec3s* rot, void* thisx) {
++    // the limbs in sJntSphElementsInitHand: any other limb moves no sphere
++    static u32 sSphereLimbs = (1 << 2) | (1 << 5) | (1 << 6) | (1 << 10) | (1 << 11) | (1 << 15) | (1 << 16) |
++                              (1 << 20) | (1 << 21) | (1 << 25) | (1 << 26);
+     BossSst* this = (BossSst*)thisx;
+ 
+-    Collider_UpdateSpheres(limbIndex, &this->colliderJntSph);
++    if (sSphereLimbs & (1 << limbIndex)) {
++        Collider_UpdateSpheres(limbIndex, &this->colliderJntSph);
++    }
+ }
+ 
+ s32 BossSst_OverrideHandTrailDraw(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot, void* data,
+@@ -2879,6 +2884,11 @@
+ void BossSst_PostHeadDraw(PlayState* play, s32 limbIndex, Gfx** dList, Vec3s* rot, void* thisx, Gfx** gfx) {
+     static Vec3f zeroVec = { 0.0f, 0.0f, 0.0f };
+     static Vec3f headVec = { 1000.0f, 0.0f, 0.0f };
++    // the limbs in sJntSphElementsInitHead: any other limb moves no sphere
++    static u32 sSphereLimbs[] = {
++        (1 << 3) | (1 << 4) | (1 << 6) | (1 << 7) | (1 << 8),
++        (1 << (40 - 32)) | (1 << (41 - 32)) | (1 << (43 - 32)) | (1 << (44 - 32)),
++    };
+     BossSst* this = (BossSst*)thisx;
+     Vec3f headPos;
+ 
+@@ -2890,7 +2900,9 @@
+         this->colliderCylinder.dim.pos.z = headPos.z;
+     }
+ 
+-    Collider_UpdateSpheres(limbIndex, &this->colliderJntSph);
++    if (sSphereLimbs[limbIndex >> 5] & (1 << (limbIndex & 0x1F))) {
++        Collider_UpdateSpheres(limbIndex, &this->colliderJntSph);
++    }
+ }
+ 
+ void BossSst_DrawHead(Actor* thisx, PlayState* play) {

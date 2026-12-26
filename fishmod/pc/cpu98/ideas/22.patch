@@ -1,0 +1,256 @@
+--- a/src/code/PreRender.c
++++ b/src/code/PreRender.c
+@@ -561,145 +561,80 @@
+  * Expired 2015-10-06
+  * https://patents.google.com/patent/US5742277A/en
+  *
+- * @param this  PreRender instance
+- * @param x     Center pixel x
+- * @param y     Center pixel y
++ * @param pixel   Center pixel, partially covered. Filtered in place
++ * @param cvg     Coverage of the center pixel
++ * @param offsets Offsets of the six neighbors from the center pixel
+  */
+-void PreRender_AntiAliasFilter(PreRender* this, s32 x, s32 y) {
+-    s32 i;
+-    s32 j;
+-    s32 buffCvg[5 * 3];
+-    s32 buffR[5 * 3];
+-    s32 buffG[5 * 3];
+-    s32 buffB[5 * 3];
+-    s32 xi;
+-    s32 yi;
++static void PreRender_AntiAliasFilter(u16* pixel, u8* cvg, s32* offsets) {
++    u32 full[6];
++    s32 nFull = 0;
+     s32 invCvg;
+-    s32 pmaxR;
+-    s32 pmaxG;
+-    s32 pmaxB;
+-    s32 pminR;
+-    s32 pminG;
+-    s32 pminB;
+-    Color_RGBA16 pxIn;
+-    Color_RGBA16 pxOut;
+-    u32 outR;
+-    u32 outG;
+-    u32 outB;
+-
+-    // Extract pixels in the 5x3 neighborhood
+-    for (i = 0; i < 5 * 3; i++) {
+-        xi = x + (i % 5) - 2;
+-        yi = y + (i / 5) - 1;
+-
+-        // Clamp coordinates to the edges of the image
+-        if (xi < 0) {
+-            xi = 0;
+-        } else if (xi > (this->width - 1)) {
+-            xi = this->width - 1;
+-        }
+-        if (yi < 0) {
+-            yi = 0;
+-        } else if (yi > (this->height - 1)) {
+-            yi = this->height - 1;
+-        }
++    s32 shift;
++    s32 i;
++    u32 out;
+ 
+-        // Extract color channels for each pixel, convert 5-bit color channels to 8-bit
+-        pxIn.rgba = this->fbufSave[xi + yi * this->width];
+-        buffR[i] = (pxIn.r << 3) | (pxIn.r >> 2);
+-        buffG[i] = (pxIn.g << 3) | (pxIn.g >> 2);
+-        buffB[i] = (pxIn.b << 3) | (pxIn.b >> 2);
+-        buffCvg[i] = this->cvgSave[xi + yi * this->width] >> 5;
++    // Only sample fully covered pixels
++    for (i = 0; i < 6; i++) {
++        if ((cvg[offsets[i]] >> 5) == 7) {
++            full[nFull++] = pixel[offsets[i]];
++        }
+     }
+ 
+-#if DEBUG_FEATURES
+-    if (buffCvg[7] == 7) {
+-        PRINTF("Error, should not be in here \n");
++    // With fewer than two there is no "penultimate" value: the background is the foreground, and the color stays
++    if (nFull < 2) {
++        *pixel |= 1;
+         return;
+     }
+-#endif
+ 
+-    pmaxR = pminR = buffR[7];
+-    pmaxG = pminG = buffG[7];
+-    pmaxB = pminB = buffB[7];
+-
+-    // For each neighbor
+-    for (i = 1; i < 5 * 3; i += 2) {
+-        // Only sample fully covered pixels
+-        if (buffCvg[i] == 7) {
+-            // Determine "Penultimate Maximum" Value
+-
+-            // If current maximum is less than this neighbor
+-            if (pmaxR < buffR[i]) {
+-                // For each neighbor (again)
+-                for (j = 1; j < 5 * 3; j += 2) {
+-                    // If not the neighbor we were at before, and this neighbor has a larger value and this pixel is
+-                    // fully covered, that means the neighbor at `i` is the "penultimate maximum"
+-                    if ((i != j) && (buffR[j] >= buffR[i]) && (buffCvg[j] == 7)) {
+-                        pmaxR = buffR[i];
+-                    }
+-                }
+-            }
+-            if (pmaxG < buffG[i]) {
+-                for (j = 1; j < 5 * 3; j += 2) {
+-                    if ((i != j) && (buffG[j] >= buffG[i]) && (buffCvg[j] == 7)) {
+-                        pmaxG = buffG[i];
+-                    }
++    invCvg = 7 - (*cvg >> 5);
++    out = 1;
++
++    // For each channel of the RGBA16 pixel: blue, green, red
++    for (shift = 1; shift < 16; shift += 5) {
++        s32 center = (*pixel >> shift) & 0x1F;
++        // The two largest and the two smallest values of the neighbors, none of them past the center's
++        s32 max = center;
++        s32 pmax = center;
++        s32 min = center;
++        s32 pmin = center;
++        s32 fgColor;
++
++        for (i = 0; i < nFull; i++) {
++            s32 value = (full[i] >> shift) & 0x1F;
++
++            if (value > pmax) {
++                if (value > max) {
++                    pmax = max;
++                    max = value;
++                } else {
++                    pmax = value;
+                 }
+-            }
+-            if (pmaxB < buffB[i]) {
+-                for (j = 1; j < 5 * 3; j += 2) {
+-                    if ((i != j) && (buffB[j] >= buffB[i]) && (buffCvg[j] == 7)) {
+-                        pmaxB = buffB[i];
+-                    }
++            } else if (value < pmin) {
++                if (value < min) {
++                    pmin = min;
++                    min = value;
++                } else {
++                    pmin = value;
+                 }
+             }
++        }
+ 
+-            if (1) {}
++        // Convert 5-bit color channels to 8-bit
++        fgColor = (center << 3) | (center >> 2);
++        pmax = (pmax << 3) | (pmax >> 2);
++        pmin = (pmin << 3) | (pmin >> 2);
+ 
+-            // Determine "Penultimate Minimum" Value
++        // The background color is determined by adding the penultimate minimum and maximum pixels, and subtracting the
++        // ForeGround color:
++        //      BackGround = (pMax + pMin) - ForeGround
+ 
+-            // Same as above with inverted conditions
+-            if (pminR > buffR[i]) {
+-                for (j = 1; j < 5 * 3; j += 2) {
+-                    if ((i != j) && (buffR[j] <= buffR[i]) && (buffCvg[j] == 7)) {
+-                        pminR = buffR[i];
+-                    }
+-                }
+-            }
+-            if (pminG > buffG[i]) {
+-                for (j = 1; j < 5 * 3; j += 2) {
+-                    if ((i != j) && (buffG[j] <= buffG[i]) && (buffCvg[j] == 7)) {
+-                        pminG = buffG[i];
+-                    }
+-                }
+-            }
+-            if (pminB > buffB[i]) {
+-                for (j = 1; j < 5 * 3; j += 2) {
+-                    if ((i != j) && (buffB[j] <= buffB[i]) && (buffCvg[j] == 7)) {
+-                        pminB = buffB[i];
+-                    }
+-                }
+-            }
+-        }
++        // OutputColor = cvg * ForeGround + (1.0 - cvg) * BackGround
++        //             = ForeGround + (1.0 - cvg) * (BackGround - ForeGround)
++        fgColor += (invCvg * (pmax + pmin - (fgColor * 2)) + 4) >> 3;
++        out |= ((fgColor >> 3) & 0x1F) << shift;
+     }
+ 
+-    // The background color is determined by adding the penultimate minimum and maximum pixels, and subtracting the
+-    // ForeGround color:
+-    //      BackGround = (pMax + pMin) - ForeGround
+-
+-    // OutputColor = cvg * ForeGround + (1.0 - cvg) * BackGround
+-    //             = ForeGround + (1.0 - cvg) * (BackGround - ForeGround)
+-    invCvg = 7 - buffCvg[7];
+-    outR = buffR[7] + ((s32)(invCvg * (pmaxR + pminR - (buffR[7] * 2)) + 4) >> 3);
+-    outG = buffG[7] + ((s32)(invCvg * (pmaxG + pminG - (buffG[7] * 2)) + 4) >> 3);
+-    outB = buffB[7] + ((s32)(invCvg * (pmaxB + pminB - (buffB[7] * 2)) + 4) >> 3);
+-
+-    pxOut.r = outR >> 3;
+-    pxOut.g = outG >> 3;
+-    pxOut.b = outB >> 3;
+-    pxOut.a = 1;
+-    this->fbufSave[x + y * this->width] = pxOut.rgba;
++    *pixel = out;
+ }
+ 
+ // Selects the median value from a1, a2, a3
+@@ -815,20 +750,39 @@
+  * `this->cvgSave`
+  */
+ void PreRender_ApplyFilters(PreRender* this) {
++    s32 width = this->width;
++    s32 height = this->height;
++    u16* pixel = this->fbufSave;
++    u8* cvg = this->cvgSave;
+     s32 x;
+     s32 y;
++    s32 i;
++
++    if ((cvg != NULL) && (pixel != NULL)) {
++        // The neighbors of a pixel at least 2 columns and 1 row inside the image
++        s32 offsets[6] = { -width - 1, -width + 1, -2, 2, width - 1, width + 1 };
+ 
+-    if ((this->cvgSave != NULL) && (this->fbufSave != NULL)) {
+         // Apply AA filter
+-        for (y = 0; y < this->height; y++) {
+-            for (x = 0; x < this->width; x++) {
+-                s32 cvg = this->cvgSave[x + y * this->width];
+-
+-                cvg >>= 5;
+-                cvg++;
+-                if (cvg != 8) {
+-                    // If this pixel has only partial coverage, perform the Video Filter interpolation on it
+-                    PreRender_AntiAliasFilter(this, x, y);
++        for (y = 0; y < height; y++) {
++            for (x = 0; x < width; x++, pixel++, cvg++) {
++                if ((*cvg >> 5) == 7) {
++                    continue;
++                }
++
++                // If this pixel has only partial coverage, perform the Video Filter interpolation on it
++                if ((x >= 2) && (x < width - 2) && (y >= 1) && (y < height - 1)) {
++                    PreRender_AntiAliasFilter(pixel, cvg, offsets);
++                } else {
++                    static s8 sNeighborX[6] = { -1, 1, -2, 2, -1, 1 };
++                    static s8 sNeighborY[6] = { -1, -1, 0, 0, 1, 1 };
++                    s32 edgeOffsets[6];
++
++                    // Clamp coordinates to the edges of the image
++                    for (i = 0; i < 6; i++) {
++                        edgeOffsets[i] = (CLAMP(y + sNeighborY[i], 0, height - 1) - y) * width +
++                                         CLAMP(x + sNeighborX[i], 0, width - 1) - x;
++                    }
++                    PreRender_AntiAliasFilter(pixel, cvg, edgeOffsets);
+                 }
+             }
+         }

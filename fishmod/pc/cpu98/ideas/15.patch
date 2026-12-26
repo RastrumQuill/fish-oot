@@ -1,0 +1,14 @@
+diff --git a/src/overlays/actors/ovl_En_Fishmod/fishmod_manager.c b/src/overlays/actors/ovl_En_Fishmod/fishmod_manager.c
+--- a/src/overlays/actors/ovl_En_Fishmod/fishmod_manager.c
++++ b/src/overlays/actors/ovl_En_Fishmod/fishmod_manager.c
+@@ -856,7 +856,9 @@
+     f32 dist = Math_Vec3f_DistXZ(&this->actor.world.pos, &shared->camPos);
+ 
+     if (shared->bobberIn) {
+-        dist = CLAMP_MAX(dist, Math_Vec3f_DistXZ(&this->actor.world.pos, &shared->bobberPos));
++        f32 bobberDist = Math_Vec3f_DistXZ(&this->actor.world.pos, &shared->bobberPos);
++
++        dist = CLAMP_MAX(dist, bobberDist);
+     }
+     return dist;
+ }

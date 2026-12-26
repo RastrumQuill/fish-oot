@@ -1,0 +1,47 @@
+diff --git a/src/overlays/actors/ovl_Bg_Sst_Floor/z_bg_sst_floor.h b/src/overlays/actors/ovl_Bg_Sst_Floor/z_bg_sst_floor.h
+--- a/src/overlays/actors/ovl_Bg_Sst_Floor/z_bg_sst_floor.h
++++ b/src/overlays/actors/ovl_Bg_Sst_Floor/z_bg_sst_floor.h
+@@ -11,6 +11,7 @@
+     /* 0x014C */ s16 drumPhase;
+     /* 0x0166 */ s16 drumAmp;
+     /* 0x0168 */ s16 drumHeight;
++    /* 0x016A */ u8 vtxSet; // the collision's vertices have been set once
+ } BgSstFloor; // size = 0x016C
+ 
+ typedef enum BgSstFloorParams {
+diff --git a/src/overlays/actors/ovl_Bg_Sst_Floor/z_bg_sst_floor.c b/src/overlays/actors/ovl_Bg_Sst_Floor/z_bg_sst_floor.c
+--- a/src/overlays/actors/ovl_Bg_Sst_Floor/z_bg_sst_floor.c
++++ b/src/overlays/actors/ovl_Bg_Sst_Floor/z_bg_sst_floor.c
+@@ -68,6 +68,7 @@
+     BgSstFloor* this = (BgSstFloor*)thisx;
+     Player* player = GET_PLAYER(play);
+     CollisionHeader* colHeader = SEGMENTED_TO_VIRTUAL(&gBongoDrumCol);
++    s16 vtxY;
+ 
+     colHeader->vtxList = SEGMENTED_TO_VIRTUAL(colHeader->vtxList);
+ 
+@@ -123,15 +124,20 @@
+     this->drumHeight = sinf(this->drumPhase * (M_PI / 2)) * (-this->drumAmp);
+     Math_StepToS(&this->drumAmp, 0, 5);
+ 
+-    colHeader->vtxList[1].y = colHeader->vtxList[0].y = colHeader->vtxList[2].y = colHeader->vtxList[3].y =
+-        colHeader->vtxList[4].y = colHeader->vtxList[7].y = colHeader->vtxList[9].y = colHeader->vtxList[11].y =
+-            colHeader->vtxList[13].y = this->dyna.actor.home.pos.y + this->drumHeight;
++    // Only a drum that moves needs the moving collision made anew: at rest, last frame's is the same
++    vtxY = this->dyna.actor.home.pos.y + this->drumHeight;
++    if (!this->vtxSet || (colHeader->vtxList[1].y != vtxY)) {
++        colHeader->vtxList[1].y = colHeader->vtxList[0].y = colHeader->vtxList[2].y = colHeader->vtxList[3].y =
++            colHeader->vtxList[4].y = colHeader->vtxList[7].y = colHeader->vtxList[9].y = colHeader->vtxList[11].y =
++                colHeader->vtxList[13].y = vtxY;
++        DynaPoly_InvalidateLookup(play, &play->colCtx.dyna);
++        this->vtxSet = true;
++    }
+ 
+     if (this->drumPhase != 0) {
+         this->drumPhase--;
+     }
+     if (1) {}
+-    DynaPoly_InvalidateLookup(play, &play->colCtx.dyna);
+ }
+ 
+ void BgSstFloor_Draw(Actor* thisx, PlayState* play) {

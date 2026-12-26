@@ -1,0 +1,168 @@
+--- a/src/code/fishmod.c
++++ b/src/code/fishmod.c
+@@ -1877,7 +1877,11 @@
+ 
+ static Vtx* sRelitBuf[FISHMOD_RELIT_BUFS];
+ static const u32* sRelitSrcs; // each vertex's source in the room (its segment address): its normal is read there
+-static s8* sRelitNormal;      // the sources' normals gathered in one array (on load, and when they change)
++static s8* sRelitNormal;      // the sources' normals gathered in one array (on load, and when they change), each once
++static s32 sRelitNormalNum;   // how many
++static u16* sRelitOrder;      // the vertices, each normal's in a row, its last one with RELIT_LAST (NULL: normal n is
++                              // vertex n's)
++#define RELIT_LAST 0x8000
+ static u8* sRelitRoom;        // (the room's segment, for the sources)
+ u32 gFishmodRelitCount;       // (the times the terrain was lit again: a check that it isn't every frame)
+ s32 gFishmodRelitDirty;       // set when a room vertex's normal changes (fishmod_scatter.c's bed shading): light again
+@@ -1921,6 +1925,10 @@
+         ZELDA_ARENA_FREE(sRelitNormal, "../fishmod.c", __LINE__);
+         sRelitNormal = NULL;
+     }
++    if (sRelitOrder != NULL) {
++        ZELDA_ARENA_FREE(sRelitOrder, "../fishmod.c", __LINE__);
++        sRelitOrder = NULL;
++    }
+     sRelitSrcs = NULL;
+     sRelitSrc = NULL;
+     sRelitNoMem = NULL;
+@@ -1941,13 +1949,92 @@
+     }
+     sRelitDepth = NULL;
+     sRelitNormal = NULL;
++    sRelitOrder = NULL;
+     Fishmod_RelitFree(); // (nothing left to free: the rest of its state)
+ }
+ 
++/**
++ * The normals just gathered (one for each vertex) brought down to one of each, and the vertices put in their order: a
++ * vertex's colour depends on its normal and the lights alone, so each normal is lit once for all its vertices (the
++ * lake's 3195 have about a thousand). Not with the depth's darkening (each vertex's own), or without the memory: then
++ * each vertex is lit by itself.
++ */
++static void Fishmod_RelitGroup(void) {
++#define RELIT_HASH 512
++#define RELIT_NONE 0xFFFF
++    s32 count = sRelitCount;
++    u16* head = NULL; // each hash's normals, chained (the chain in sRelitOrder until it's made)
++    u16* first;       // each normal's vertices, chained
++    u16* next;
++    u16* order;
++    s32 num = 0;
++    s32 i;
++    s32 n;
++
++    sRelitNormalNum = count;
++    if (FISHMOD_DEPTH_SHADE || (count > RELIT_LAST)) {
++        return;
++    }
++    if (sRelitOrder == NULL) {
++        sRelitOrder = ZELDA_ARENA_MALLOC(count * sizeof(u16), "../fishmod.c", __LINE__);
++    }
++    if (sRelitOrder != NULL) {
++        head = ZELDA_ARENA_MALLOC((RELIT_HASH + 2 * count) * sizeof(u16), "../fishmod.c", __LINE__);
++    }
++    if (head == NULL) {
++        if (sRelitOrder != NULL) {
++            ZELDA_ARENA_FREE(sRelitOrder, "../fishmod.c", __LINE__);
++            sRelitOrder = NULL;
++        }
++        return;
++    }
++    first = head + RELIT_HASH;
++    next = first + count;
++    order = sRelitOrder;
++    for (i = 0; i < RELIT_HASH; i++) {
++        head[i] = RELIT_NONE;
++    }
++    for (i = 0; i < count; i++) {
++        s8 x = sRelitNormal[i * 3 + 0];
++        s8 y = sRelitNormal[i * 3 + 1];
++        s8 z = sRelitNormal[i * 3 + 2];
++        u16* h = &head[(x * 7 + y * 31 + z * 113) & (RELIT_HASH - 1)];
++
++        for (n = *h; n != RELIT_NONE; n = order[n]) {
++            const s8* nm = &sRelitNormal[n * 3];
++
++            if ((nm[0] == x) && (nm[1] == y) && (nm[2] == z)) {
++                break;
++            }
++        }
++        if (n == RELIT_NONE) {
++            // (over the normals already read: never past this vertex's)
++            n = num++;
++            sRelitNormal[n * 3 + 0] = x;
++            sRelitNormal[n * 3 + 1] = y;
++            sRelitNormal[n * 3 + 2] = z;
++            order[n] = *h;
++            *h = n;
++            first[n] = RELIT_NONE;
++        }
++        next[i] = first[n];
++        first[n] = i;
++    }
++    for (n = 0; n < num; n++) {
++        for (i = first[n]; i != RELIT_NONE; i = next[i]) {
++            *order++ = i;
++        }
++        order[-1] |= RELIT_LAST;
++    }
++    sRelitNormalNum = num;
++    ZELDA_ARENA_FREE(head, "../fishmod.c", __LINE__);
++}
++
+ static void Fishmod_RelitCompute(Vtx* out, Lights* lights) {
+     s32 n = lights->numLights;
+     s32 ar = lights->l.a.l.col[0], ag = lights->l.a.l.col[1], ab = lights->l.a.l.col[2];
+     s32 dx[9], dy[9], dz[9], cr[9], cg[9], cb[9];
++    const u16* order = sRelitOrder;
+     s32 i, k;
+ 
+     if (n > 9) {
+@@ -1965,10 +2052,10 @@
+         cg[k] = l->col[1];
+         cb[k] = l->col[2];
+     }
+-    for (i = 0; i < sRelitCount; i++) {
++    for (i = 0; i < sRelitNormalNum; i++) {
+         const s8* nm = &sRelitNormal[i * 3];
+         s32 r = ar * (128 * 128), g = ag * (128 * 128), b = ab * (128 * 128); // (the dot's scale: both /128, as F3DEX3)
+-        Vtx* v = &out[i];
++        s32 at;
+ 
+         for (k = 0; k < n; k++) {
+             s32 d = nm[0] * dx[k] + nm[1] * dy[k] + nm[2] * dz[k];
+@@ -1988,9 +2075,24 @@
+             g = (g * sRelitDepth[i]) >> 8;
+             b = (b * sRelitDepth[i]) >> 8;
+         }
+-        v->v.cn[0] = (r > 255) ? 255 : r;
+-        v->v.cn[1] = (g > 255) ? 255 : g;
+-        v->v.cn[2] = (b > 255) ? 255 : b;
++        r = (r > 255) ? 255 : r;
++        g = (g > 255) ? 255 : g;
++        b = (b > 255) ? 255 : b;
++        if (order == NULL) {
++            out[i].v.cn[0] = r;
++            out[i].v.cn[1] = g;
++            out[i].v.cn[2] = b;
++            continue;
++        }
++        do { // (all the vertices with this normal)
++            Vtx* v;
++
++            at = *order++;
++            v = &out[at & ~RELIT_LAST];
++            v->v.cn[0] = r;
++            v->v.cn[1] = g;
++            v->v.cn[2] = b;
++        } while (!(at & RELIT_LAST));
+     }
+ }
+ 
+@@ -2426,6 +2528,7 @@
+                 sRelitNormal[i * 3 + 1] = n[1];
+                 sRelitNormal[i * 3 + 2] = n[2];
+             }
++            Fishmod_RelitGroup();
+         }
+         s32 big = (sRelitFront < 0) || gFishmodRelitDirty || (len != sRelitKeyLen);
+         s32 changed = big || !Fishmod_RelitSame(sRelitKey, key, len);

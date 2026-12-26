@@ -1,0 +1,52 @@
+--- a/src/code/z_actor.c
++++ b/src/code/z_actor.c
+@@ -2697,8 +2697,12 @@
+     Fault_Printf("ACTOR NAME %08x:%s", actor, name);
+ }
+ 
++// fish-oot: one crash screen page for whichever actor is being drawn, registered around Actor_DrawAll's draws: each
++// draw only fills it in and clears it (adding and removing one an actor masked the interrupts four times). Without a
++// callback the crash screen skips it, so between draws there's no page, as before.
++static FaultClient sActorDrawFaultClient;
++
+ void Actor_Draw(PlayState* play, Actor* actor) {
+-    FaultClient faultClient;
+     Lights* lights;
+ #if PLATFORM_IQUE
+     ObjectEntry* slots;
+@@ -2716,7 +2720,8 @@
+ #endif
+         return;
+     }
+-    Fault_AddClient(&faultClient, Actor_FaultPrint, actor, "Actor_draw");
++    sActorDrawFaultClient.arg0 = actor;
++    sActorDrawFaultClient.callback = Actor_FaultPrint;
+ #if FISHMOD_DEBUG
+     gFishmodDrawingActor = actor; // (for the crash record: which actor was being drawn)
+ #endif
+@@ -2787,7 +2792,7 @@
+ 
+     CLOSE_DISPS(play->state.gfxCtx, "../z_actor.c", 6119);
+ 
+-    Fault_RemoveClient(&faultClient);
++    sActorDrawFaultClient.callback = NULL;
+ }
+ 
+ void Actor_UpdateFlaggedAudio(Actor* actor) {
+@@ -3039,6 +3044,7 @@
+     s32 i;
+ 
+     invisibleActorCounter = 0;
++    Fault_AddClient(&sActorDrawFaultClient, NULL, NULL, "Actor_draw"); // (see Actor_Draw)
+ 
+     OPEN_DISPS(play->state.gfxCtx, "../z_actor.c", 6336);
+ 
+@@ -3165,6 +3171,8 @@
+ #endif
+ 
+     CLOSE_DISPS(play->state.gfxCtx, "../z_actor.c", 6563);
++
++    Fault_RemoveClient(&sActorDrawFaultClient);
+ }
+ 
+ /**

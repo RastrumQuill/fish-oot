@@ -1,0 +1,55 @@
+--- a/src/overlays/actors/ovl_En_Fishmod/fishmod_scatter.c
++++ b/src/overlays/actors/ovl_En_Fishmod/fishmod_scatter.c
+@@ -567,6 +567,7 @@
+ static ScatterKeep sKeep[2]; // a frame buffer's each
+ static Mtx* sPropMtx;     // each prop's own matrix, kept once made ([sScatter->count]), or NULL: no room
+ static u8* sPropMtxMade;  // [sScatter->count]
++static u8* sPropFogStep;  // each prop's Scatter_PropFogWant, from load ([sScatter->count]), or NULL: no room
+ static s32 sSwayInit[2];     // a frame buffer's sway matrices have their fixed entries
+ static u32 sSetGen; // a new set every Scatter_Build
+ 
+@@ -597,6 +598,7 @@
+ 
+ 
+ static void BedCard_Load(PlayState* play);
++static u32 Scatter_PropFogWant(FishmodProp* prop, FishmodPropKindInfo* info, s32 kind);
+ 
+ void EnFishmod_ScatterLoad(PlayState* play) {
+     EnFishmod_ScatterUnload();
+@@ -717,6 +719,15 @@
+     }
+ #endif
+     Scatter_InitKinds();
++    sPropFogStep = ZeldaArena_Malloc(sScatter->count);
++    if (sPropFogStep != NULL) {
++        // (from the props, the kinds and the boxes they were placed in: none changes after this)
++        s32 i;
++
++        for (i = 0; i < sScatter->count; i++) {
++            sPropFogStep[i] = Scatter_PropFogWant(&sProps[i], &sKinds[sProps[i].kind], sProps[i].kind);
++        }
++    }
+     {
+         // (the kinds that make way for Link: Scatter_Touch)
+         s32 k;
+@@ -949,6 +960,10 @@
+         ZeldaArena_Free(sPropMtxMade);
+         sPropMtxMade = NULL;
+     }
++    if (sPropFogStep != NULL) {
++        ZeldaArena_Free(sPropFogStep);
++        sPropFogStep = NULL;
++    }
+ }
+ 
+ /** One s15.16 entry of a fixed-point Mtx (row r, column c). */
+@@ -2914,7 +2929,8 @@
+             if (((u32)e & 15) == 0) { // (an entry is a line, all of it written here)
+                 SCATTER_CLAIM_LINE(e);
+             }
+-            set->fogStep[set->entryCount - 1] = Scatter_PropFogWant(prop, info, k);
++            set->fogStep[set->entryCount - 1] =
++                (sPropFogStep != NULL) ? sPropFogStep[id] : Scatter_PropFogWant(prop, info, k);
+             e->mtx = set->mtxp[set->count];
+             e->prop = id;
+             e->kind = k;

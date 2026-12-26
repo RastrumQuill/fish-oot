@@ -1,0 +1,108 @@
+diff --git a/src/overlays/actors/ovl_Boss_Ganon2/z_boss_ganon2.c b/src/overlays/actors/ovl_Boss_Ganon2/z_boss_ganon2.c
+--- a/src/overlays/actors/ovl_Boss_Ganon2/z_boss_ganon2.c
++++ b/src/overlays/actors/ovl_Boss_Ganon2/z_boss_ganon2.c
+@@ -3350,12 +3350,53 @@
+ static s16 D_809071CC[] = { 1, -1, 1, 1, 3, 4, 1, 6, 7, 2, 9, 10, 2, 12, 13 };
+ static u8 D_809071EC[] = { 3, 2, 2, 1, 3, 3, 1, 3, 3, 1, 0, 3, 1, 0, 3 };
+ 
++typedef struct {
++    u32 word;
++} __attribute__((packed)) UnalignedWord;
++
++/**
++ * Sets `len` texels of a 64x64 shadow texture from `index` on, without those before or after the texture. The index
++ * wraps at 16 bits as when it was worked out for each texel; `len` is at most 12, so no texel wraps back in.
++ */
++static void BossGanon2_FillShadowRow(u8* tex, s16 index, s32 len) {
++    u8* texel = &tex[CLAMP_MIN(index, 0)];
++    u8* end = &tex[CLAMP_MAX(index + len, 64 * 64)];
++    s32 count = end - texel;
++
++    // No loops: GCC would make them calls to memset. The stores may overlap.
++    if (count >= 4) {
++        ((UnalignedWord*)texel)->word = 0xFFFFFFFF;
++        if (count > 8) {
++            ((UnalignedWord*)(texel + 4))->word = 0xFFFFFFFF;
++        }
++        ((UnalignedWord*)(end - 4))->word = 0xFFFFFFFF;
++    } else if (count > 0) {
++        texel[0] = 255;
++        texel[count >> 1] = 255;
++        end[-1] = 255;
++    }
++}
++
++// The blots that make up the shadow's limbs
++typedef struct ShadowBlot {
++    s16* halfWidths;
++    s16 rows;
++    s16 firstRow; // offset of the first row from the blot's center
++    s16 trim;     // texels left out at the end of each row
++} ShadowBlot;
++
++static ShadowBlot sShadowBlots[] = {
++    { D_80907194, ARRAY_COUNT(D_80907194), -0xC0, 1 },
++    { D_809071A4, ARRAY_COUNT(D_809071A4), -0x100, 0 },
++    { D_809071B4, ARRAY_COUNT(D_809071B4), -0x180, 0 },
++    { D_80907188, ARRAY_COUNT(D_80907188), -0x80, 1 },
++};
++
+ void func_80906538(BossGanon2* this, u8* shadowTexture, f32 arg2) {
+     s16 temp_t0;
+-    s16 temp_v0;
+     s16 temp_a3;
+-    s16 phi_v1;
+-    s16 phi_a1;
++    s32 index;
++    ShadowBlot* blot;
+     s16 i;
+     f32 lerpx;
+     s16 j;
+@@ -3386,42 +3427,11 @@
+             temp_a3 = sp64.x + 32.0f;
+             temp_t0 = (s16)sp64.y * 64;
+ 
+-            if (D_809071EC[i] == 2) {
+-                for (j = 0, phi_a1 = -0x180; j < 12; j++, phi_a1 += 0x40) {
+-                    for (phi_v1 = -D_809071B4[j]; phi_v1 < D_809071B4[j]; phi_v1++) {
+-                        temp_v0 = temp_a3 + phi_v1 + temp_t0 + phi_a1;
+-                        if ((temp_v0 >= 0) && (temp_v0 < 0x1000)) {
+-                            shadowTexture[temp_v0] = 0xFF;
+-                        }
+-                    }
+-                }
+-            } else if (D_809071EC[i] == 1) {
+-                for (j = 0, phi_a1 = -0x100; j < 8; j++, phi_a1 += 0x40) {
+-                    for (phi_v1 = -D_809071A4[j]; phi_v1 < D_809071A4[j]; phi_v1++) {
+-                        temp_v0 = temp_a3 + phi_v1 + temp_t0 + phi_a1;
+-                        if ((temp_v0 >= 0) && (temp_v0 < 0x1000)) {
+-                            shadowTexture[temp_v0] = 0xFF;
+-                        }
+-                    }
+-                }
+-            } else if (D_809071EC[i] == 0) {
+-                for (j = 0, phi_a1 = -0xC0; j < 7; j++, phi_a1 += 0x40) {
+-                    for (phi_v1 = -D_80907194[j]; phi_v1 < D_80907194[j] - 1; phi_v1++) {
+-                        temp_v0 = temp_a3 + phi_v1 + temp_t0 + phi_a1;
+-                        if ((temp_v0 >= 0) && (temp_v0 < 0x1000)) {
+-                            shadowTexture[temp_v0] = 0xFF;
+-                        }
+-                    }
+-                }
+-            } else {
+-                for (j = 0, phi_a1 = -0x80; j < 6; j++, phi_a1 += 0x40) {
+-                    for (phi_v1 = -D_80907188[j]; phi_v1 < D_80907188[j] - 1; phi_v1++) {
+-                        temp_v0 = temp_a3 + phi_v1 + temp_t0 + phi_a1;
+-                        if ((temp_v0 >= 0) && (temp_v0 < 0x1000)) {
+-                            shadowTexture[temp_v0] = 0xFF;
+-                        }
+-                    }
+-                }
++            blot = &sShadowBlots[D_809071EC[i]];
++            index = temp_a3 + temp_t0 + blot->firstRow;
++            for (j = 0; j < blot->rows; j++, index += 0x40) {
++                BossGanon2_FillShadowRow(shadowTexture, index - blot->halfWidths[j],
++                                         blot->halfWidths[j] * 2 - blot->trim);
+             }
+         }
+     }

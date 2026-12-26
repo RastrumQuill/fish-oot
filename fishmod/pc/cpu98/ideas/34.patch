@@ -1,0 +1,99 @@
+diff --git a/src/code/z_collision_check.c b/src/code/z_collision_check.c
+--- a/src/code/z_collision_check.c
++++ b/src/code/z_collision_check.c
+@@ -2927,24 +2927,6 @@
+     return false;
+ }
+ 
+-/**
+- * Checks for OC compatibility. There are three conditions:
+- * First, each collider must have an OC flag corresponding to the other's OC type.
+- * Second, OC2_UNK1 and OC2_UNK2 can't collide with each other (has something to do with horses?)
+- * Third, the colliders can't collide if they belong to the same actor
+- */
+-s32 CollisionCheck_Incompatible(Collider* left, Collider* right) {
+-    if (!((left->ocFlags1 & right->ocFlags2 & OC1_TYPE_ALL) && (left->ocFlags2 & right->ocFlags1 & OC1_TYPE_ALL)) ||
+-        ((left->ocFlags2 & OC2_UNK1) && (right->ocFlags2 & OC2_UNK2)) ||
+-        ((right->ocFlags2 & OC2_UNK1) && (left->ocFlags2 & OC2_UNK2))) {
+-        return true;
+-    }
+-    if (left->actor == right->actor) {
+-        return true;
+-    }
+-    return false;
+-}
+-
+ static ColChkVsFunc sOCVsFuncs[COLSHAPE_MAX][COLSHAPE_MAX] = {
+     // COLSHAPE_JNTSPH
+     {
+@@ -2982,28 +2964,61 @@
+  * The relative amount each collider is pushed is determined by the collider's mass. Only JntSph and Cylinder colliders
+  * can collide, and each collider must have the OC flag corresponding to the other's OC type. Additionally, OC2_UNK1
+  * cannot collide with OC2_UNK2, nor can two colliders that share an actor.
++ *
++ * collision-opt: the compatibility test's left half is made once for each left collider: the bits it asks for, the actor
++ * and the list don't change here (a collision only sets OC1_HIT, OC2_HIT_PLAYER, `oc`, the elements' flags and the
++ * actors' displacement). The same pairs, in the same order.
+  */
+ void CollisionCheck_OC(PlayState* play, CollisionCheckContext* colChkCtx) {
++    Collider** colEnd = colChkCtx->colOC + colChkCtx->colOCCount;
+     Collider** leftColP;
+     Collider** rightColP;
++    Collider* leftCol;
++    Collider* rightCol;
++    Actor* leftActor;
+     ColChkVsFunc vsFunc;
+-
+-    for (leftColP = colChkCtx->colOC; leftColP < colChkCtx->colOC + colChkCtx->colOCCount; leftColP++) {
+-        if (*leftColP == NULL || CollisionCheck_SkipOC(*leftColP) == true) {
++    u32 leftHits;
++    u32 leftTypes;
++    u32 leftExcludes;
++
++    for (leftColP = colChkCtx->colOC; leftColP < colEnd; leftColP++) {
++        leftCol = *leftColP;
++        if (leftCol == NULL || CollisionCheck_SkipOC(leftCol) == true) {
+             continue;
+         }
+-        for (rightColP = leftColP + 1; rightColP < colChkCtx->colOC + colChkCtx->colOCCount; rightColP++) {
+-            if (*rightColP == NULL || CollisionCheck_SkipOC(*rightColP) == true ||
+-                CollisionCheck_Incompatible(*leftColP, *rightColP) == true) {
++        leftActor = leftCol->actor;
++        leftHits = leftCol->ocFlags1 & OC1_TYPE_ALL;  // the types it collides with
++        leftTypes = leftCol->ocFlags2 & OC1_TYPE_ALL; // its own
++        // OC2_UNK1 and OC2_UNK2 can't collide with each other (has something to do with horses?)
++        leftExcludes = 0;
++        if (leftCol->ocFlags2 & OC2_UNK1) {
++            leftExcludes |= OC2_UNK2;
++        }
++        if (leftCol->ocFlags2 & OC2_UNK2) {
++            leftExcludes |= OC2_UNK1;
++        }
++
++        for (rightColP = leftColP + 1; rightColP < colEnd; rightColP++) {
++            rightCol = *rightColP;
++            if (rightCol == NULL || CollisionCheck_SkipOC(rightCol) == true) {
+                 continue;
+             }
+-            vsFunc = sOCVsFuncs[(*leftColP)->shape][(*rightColP)->shape];
++            // each collider must have an OC flag corresponding to the other's OC type
++            if (!(leftHits & rightCol->ocFlags2) || !(leftTypes & rightCol->ocFlags1) ||
++                (leftExcludes & rightCol->ocFlags2)) {
++                continue;
++            }
++            // the colliders can't collide if they belong to the same actor
++            if (leftActor == rightCol->actor) {
++                continue;
++            }
++            vsFunc = sOCVsFuncs[leftCol->shape][rightCol->shape];
+             if (vsFunc == NULL) {
+                 PRINTF(T("CollisionCheck_OC():未対応 %d, %d\n", "CollisionCheck_OC(): Not compatible %d, %d\n"),
+-                       (*leftColP)->shape, (*rightColP)->shape);
++                       leftCol->shape, rightCol->shape);
+                 continue;
+             }
+-            vsFunc(play, colChkCtx, *leftColP, *rightColP);
++            vsFunc(play, colChkCtx, leftCol, rightCol);
+         }
+     }
+ }

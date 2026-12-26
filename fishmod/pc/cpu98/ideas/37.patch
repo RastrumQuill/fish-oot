@@ -1,0 +1,22 @@
+--- a/src/code/z_eff_spark.c
++++ b/src/code/z_eff_spark.c
+@@ -210,18 +210,12 @@
+ 
+         for (i = 0; i < this->numElements; i++) {
+             MtxF sp12C;
+-            MtxF spEC;
+-            MtxF spAC;
+-            MtxF sp6C;
+             EffectSparkElement* elem = &this->elements[i];
+             Mtx* mtx;
+             f32 temp;
+ 
+-            SkinMatrix_SetTranslate(&spEC, elem->position.x, elem->position.y, elem->position.z);
+             temp = ((Rand_ZeroOne() * 2.5f) + 1.5f) / 64.0f;
+-            SkinMatrix_SetScale(&spAC, temp, temp, 1.0f);
+-            SkinMatrix_MtxFMtxFMult(&spEC, &play->billboardMtxF, &sp6C);
+-            SkinMatrix_MtxFMtxFMult(&sp6C, &spAC, &sp12C);
++            SkinMatrix_SetBillboardScale(&sp12C, &play->billboardMtxF, &elem->position, temp, 1.0f);
+ 
+             vertices[j].v.ob[0] = -32;
+             vertices[j].v.ob[1] = -32;

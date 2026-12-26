@@ -1,0 +1,71 @@
+--- a/src/overlays/actors/ovl_Bg_Hidan_Dalm/z_bg_hidan_dalm.c
++++ b/src/overlays/actors/ovl_Bg_Hidan_Dalm/z_bg_hidan_dalm.c
+@@ -117,6 +117,7 @@
+     this->dyna.bgId = DynaPoly_SetBgActor(play, &play->colCtx.dyna, thisx, colHeader);
+     Collider_InitTris(play, &this->collider);
+     Collider_SetTris(play, &this->collider, thisx, &sTrisInit, this->colliderElements);
++    this->isColliderPlaced = false;
+ 
+     this->switchFlag = PARAMS_GET_U(thisx->params, 8, 8);
+     thisx->params &= 0xFF;
+@@ -221,6 +222,33 @@
+     Collider_SetTrisVertices(&this->collider, 3, &pos0, &pos2, &pos1);
+ }
+ 
++#define SAME_BITS(a, b) (*(u32*)&(a) == *(u32*)&(b))
++
++/**
++ * Whether the collider's vertices are already the ones for this draw. The matrix that Actor_Draw makes (no quake offset
++ * without ACTOR_FLAG_IGNORE_QUAKE) comes from the position, the rotation, the scale and the y offset only, so the same
++ * bits in these give the same vertices and planes. If they aren't, remembers the new ones.
++ */
++s32 BgHidanDalm_IsColliderPlaced(BgHidanDalm* this) {
++    Actor* actor = &this->dyna.actor;
++
++    if (this->isColliderPlaced && SAME_BITS(this->colliderPos.x, actor->world.pos.x) &&
++        SAME_BITS(this->colliderPos.y, actor->world.pos.y) && SAME_BITS(this->colliderPos.z, actor->world.pos.z) &&
++        (this->colliderRot.x == actor->shape.rot.x) && (this->colliderRot.y == actor->shape.rot.y) &&
++        (this->colliderRot.z == actor->shape.rot.z) && SAME_BITS(this->colliderScale.x, actor->scale.x) &&
++        SAME_BITS(this->colliderScale.y, actor->scale.y) && SAME_BITS(this->colliderScale.z, actor->scale.z) &&
++        SAME_BITS(this->colliderYOffset, actor->shape.yOffset)) {
++        return true;
++    }
++
++    this->colliderPos = actor->world.pos;
++    this->colliderRot = actor->shape.rot;
++    this->colliderScale = actor->scale;
++    this->colliderYOffset = actor->shape.yOffset;
++    this->isColliderPlaced = true;
++    return false;
++}
++
+ void BgHidanDalm_Draw(Actor* thisx, PlayState* play) {
+     BgHidanDalm* this = (BgHidanDalm*)thisx;
+ 
+@@ -230,7 +258,7 @@
+         Gfx_DrawDListOpa(play, gFireTempleHammerableTotemHeadDL);
+     }
+ 
+-    if (this->actionFunc == BgHidanDalm_Wait) {
++    if ((this->actionFunc == BgHidanDalm_Wait) && !BgHidanDalm_IsColliderPlaced(this)) {
+         BgHidanDalm_UpdateCollider(this);
+     }
+ }
+--- a/src/overlays/actors/ovl_Bg_Hidan_Dalm/z_bg_hidan_dalm.h
++++ b/src/overlays/actors/ovl_Bg_Hidan_Dalm/z_bg_hidan_dalm.h
+@@ -12,8 +12,14 @@
+     /* 0x0000 */ DynaPolyActor dyna;
+     /* 0x0164 */ BgHidanDalmActionFunc actionFunc;
+     /* 0x0168 */ u8 switchFlag;
++    /* 0x0169 */ u8 isColliderPlaced; // the collider's vertices are the ones for the inputs below
+     /* 0x016C */ ColliderTris collider;
+     /* 0x018C */ ColliderTrisElement colliderElements[4];
+-} BgHidanDalm; // size = 0x02FC
++    // What the collider's vertices were last made from
++    /* 0x02FC */ Vec3f colliderPos;
++    /* 0x0308 */ Vec3f colliderScale;
++    /* 0x0314 */ f32 colliderYOffset;
++    /* 0x0318 */ Vec3s colliderRot;
++} BgHidanDalm; // size = 0x0320
+ 
+ #endif

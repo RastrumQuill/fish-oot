@@ -1,0 +1,164 @@
+diff --git a/src/overlays/actors/ovl_Boss_Fd/z_boss_fd.c b/src/overlays/actors/ovl_Boss_Fd/z_boss_fd.c
+--- a/src/overlays/actors/ovl_Boss_Fd/z_boss_fd.c
++++ b/src/overlays/actors/ovl_Boss_Fd/z_boss_fd.c
+@@ -1747,7 +1747,36 @@
+ static s16 sBodyIndex[] = { 0, 95, 90, 85, 80, 75, 70, 65, 60, 55, 50, 45, 40, 35, 30, 25, 20, 15, 10, 5 };
+ UNUSED static s16 sManeIndex[] = { 0, 28, 26, 24, 22, 20, 18, 16, 14, 12, 10 };
+ 
+-void BossFd_DrawMane(PlayState* play, BossFd* this, Vec3f* manePos, Vec3f* maneRot, f32* maneScale, u8 mode) {
++// The sines and cosines the three manes share
++typedef struct BossFdManeTrig {
++    struct {
++        f32 sinY; // of a piece's fireManeRot.y
++        f32 cosY;
++        f32 sinX; // of its -fireManeRot.x
++        f32 cosX;
++    } pieces[10];
++    f32 sinQuarter; // of -M_PI / 2.0f
++    f32 cosQuarter;
++} BossFdManeTrig;
++
++void BossFd_SetManeTrig(BossFd* this, BossFdManeTrig* trig) {
++    s16 maneLength = CLAMP_MAX(this->skinSegments, 10);
++    s16 i;
++
++    for (i = 0; i < maneLength; i++) {
++        Vec3f* rot = &this->fireManeRot[(this->work[BFD_LEAD_MANE_SEG] - (i * 2) + 30) % 30];
++
++        trig->pieces[i].sinY = sinf(rot->y);
++        trig->pieces[i].cosY = cosf(rot->y);
++        trig->pieces[i].sinX = sinf(-rot->x);
++        trig->pieces[i].cosX = cosf(-rot->x);
++    }
++    trig->sinQuarter = sinf(-M_PI / 2.0f);
++    trig->cosQuarter = cosf(-M_PI / 2.0f);
++}
++
++void BossFd_DrawMane(PlayState* play, BossFd* this, Vec3f* manePos, Vec3f* maneRot, BossFdManeTrig* trig,
++                     f32* maneScale, u8 mode) {
+     f32 sp140[] = { 0.0f, 10.0f, 17.0f, 20.0f, 19.5f, 18.0f, 17.0f, 15.0f, 15.0f, 15.0f };
+     f32 sp118[] = { 0.0f, 10.0f, 17.0f, 20.0f, 21.0f, 21.0f, 21.0f, 21.0f, 21.0f, 21.0f };
+     f32 spF0[] = { 0.4636457f, 0.3366129f, 0.14879614f, 0.04995025f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+@@ -1759,15 +1788,26 @@
+     s16 i;
+     s16 maneLength;
+     Vec3f spB4;
+-    Vec3f spA8;
+     f32 phi_f20;
+     f32 phi_f22;
++    MtxF mf;
++    f32 sinY;
++    f32 cosY;
++    f32 sinX;
++    f32 cosX;
++    f32 scale;
++    f32 temp1;
++    f32 temp2;
+ 
+     OPEN_DISPS(play->state.gfxCtx, "../z_boss_fd.c", 4419);
+ 
+     maneLength = this->skinSegments;
+     maneLength = CLAMP_MAX(maneLength, 10);
+ 
++    // The matrices are written out as the products come out, only the zeros' signs can differ: these stay 0, 0, 0, 1
++    mf.wx = mf.wy = mf.wz = 0.0f;
++    mf.ww = 1.0f;
++
+     for (i = 0; i < maneLength; i++) {
+         maneIndex = (this->work[BFD_LEAD_MANE_SEG] - (i * 2) + 30) % 30;
+ 
+@@ -1792,19 +1832,50 @@
+             spB4.z = 0.0f;
+         }
+ 
+-        Matrix_RotateY((maneRot + maneIndex)->y, MTXMODE_NEW);
+-        Matrix_RotateX(-(maneRot + maneIndex)->x, MTXMODE_APPLY);
++        sinY = trig->pieces[i].sinY;
++        cosY = trig->pieces[i].cosY;
++        sinX = trig->pieces[i].sinX;
++        cosX = trig->pieces[i].cosX;
++
++        // Translation: the piece's position, plus spB4 (its z is 0) through RotateY(maneRot.y) and RotateX(-maneRot.x)
++        mf.xw = (manePos + maneIndex)->x + (cosY * spB4.x + (sinY * sinX) * spB4.y);
++        mf.yw = (manePos + maneIndex)->y + cosX * spB4.y;
++        mf.zw = (manePos + maneIndex)->z + (-sinY * spB4.x + (cosY * sinX) * spB4.y);
++
++        // Rotation: RotateY(maneRot.y + phi_f20), RotateX(-(maneRot.x + phi_f22))
++        if (phi_f20 != 0.0f) {
++            sinY = sinf((maneRot + maneIndex)->y + phi_f20);
++            cosY = cosf((maneRot + maneIndex)->y + phi_f20);
++        }
++        if (phi_f22 != 0.0f) {
++            sinX = sinf(-((maneRot + maneIndex)->x + phi_f22));
++            cosX = cosf(-((maneRot + maneIndex)->x + phi_f22));
++        }
++
++        // then Scale(scale, scale, 0.01f) and RotateX(-M_PI / 2.0f)
++        scale = maneScale[maneIndex] * (0.01f - (i * 0.0008f));
+ 
+-        Matrix_MultVec3f(&spB4, &spA8);
++        mf.xx = cosY * scale;
++        mf.yx = 0.0f;
++        mf.zx = -sinY * scale;
++
++        temp1 = (sinY * sinX) * scale;
++        temp2 = (sinY * cosX) * 0.01f;
++        mf.xy = temp1 * trig->cosQuarter + temp2 * trig->sinQuarter;
++        mf.xz = temp2 * trig->cosQuarter - temp1 * trig->sinQuarter;
++
++        temp1 = cosX * scale;
++        temp2 = -sinX * 0.01f;
++        mf.yy = temp1 * trig->cosQuarter + temp2 * trig->sinQuarter;
++        mf.yz = temp2 * trig->cosQuarter - temp1 * trig->sinQuarter;
++
++        temp1 = (cosY * sinX) * scale;
++        temp2 = (cosY * cosX) * 0.01f;
++        mf.zy = temp1 * trig->cosQuarter + temp2 * trig->sinQuarter;
++        mf.zz = temp2 * trig->cosQuarter - temp1 * trig->sinQuarter;
+ 
+-        Matrix_Translate((manePos + maneIndex)->x + spA8.x, (manePos + maneIndex)->y + spA8.y,
+-                         (manePos + maneIndex)->z + spA8.z, MTXMODE_NEW);
+-        Matrix_RotateY((maneRot + maneIndex)->y + phi_f20, MTXMODE_APPLY);
+-        Matrix_RotateX(-((maneRot + maneIndex)->x + phi_f22), MTXMODE_APPLY);
+-        Matrix_Scale(maneScale[maneIndex] * (0.01f - (i * 0.0008f)), maneScale[maneIndex] * (0.01f - (i * 0.0008f)),
+-                     0.01f, MTXMODE_APPLY);
+-        Matrix_RotateX(-M_PI / 2.0f, MTXMODE_APPLY);
+-        MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, play->state.gfxCtx, "../z_boss_fd.c", 4480);
++        gSPMatrix(POLY_XLU_DISP++, Matrix_MtxFToMtx(&mf, GRAPH_ALLOC(play->state.gfxCtx, sizeof(Mtx))),
++                  G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_MODELVIEW);
+         gSPDisplayList(POLY_XLU_DISP++, gVolvagiaManeModelDL);
+     }
+ 
+@@ -1996,24 +2067,29 @@
+     if (1) {
+         Vec3f spB0 = { 0.0f, 1700.0f, 7000.0f };
+         Vec3f spA4 = { -1000.0f, 700.0f, 7000.0f };
++        BossFdManeTrig maneTrig;
+ 
++        BossFd_SetManeTrig(this, &maneTrig);
+         Gfx_SetupDL_25Xlu(play->state.gfxCtx);
+         gSPDisplayList(POLY_XLU_DISP++, gVolvagiaManeMaterialDL);
+         gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 255, this->fwork[BFD_MANE_COLOR_CENTER], 0, 255);
+         Matrix_Push();
+         Matrix_MultVec3f(&spB0, &this->centerMane.head);
+-        BossFd_DrawMane(play, this, this->centerMane.pos, this->fireManeRot, this->centerMane.scale, MANE_CENTER);
++        BossFd_DrawMane(play, this, this->centerMane.pos, this->fireManeRot, &maneTrig, this->centerMane.scale,
++                        MANE_CENTER);
+         Matrix_Pop();
+         gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 255, this->fwork[BFD_MANE_COLOR_RIGHT], 0, 255);
+         Matrix_Push();
+         Matrix_MultVec3f(&spA4, &this->rightMane.head);
+-        BossFd_DrawMane(play, this, this->rightMane.pos, this->fireManeRot, this->rightMane.scale, MANE_RIGHT);
++        BossFd_DrawMane(play, this, this->rightMane.pos, this->fireManeRot, &maneTrig, this->rightMane.scale,
++                        MANE_RIGHT);
+         Matrix_Pop();
+         gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 255, this->fwork[BFD_MANE_COLOR_LEFT], 0, 255);
+         Matrix_Push();
+         spA4.x *= -1.0f;
+         Matrix_MultVec3f(&spA4, &this->leftMane.head);
+-        BossFd_DrawMane(play, this, this->leftMane.pos, this->fireManeRot, this->leftMane.scale, MANE_LEFT);
++        BossFd_DrawMane(play, this, this->leftMane.pos, this->fireManeRot, &maneTrig, this->leftMane.scale,
++                        MANE_LEFT);
+         Matrix_Pop();
+     }
+ 

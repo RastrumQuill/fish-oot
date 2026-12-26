@@ -1,0 +1,67 @@
+--- a/src/code/z_skin.c
++++ b/src/code/z_skin.c
+@@ -19,39 +19,36 @@
+ void Skin_UpdateVertices(MtxF* mtx, SkinVertex* skinVertices, SkinLimbModif* modifEntry, Vtx* vtxBuf, Vec3f* pos) {
+     Vtx* vtx;
+     SkinVertex* vertexEntry;
++    // fish-oot: the position and the matrix's rotation, the same for all these vertices, read once; the normals rotated
++    // here, without the translation (it was zeroed for each vertex's call to SkinMatrix_Vec3fMtxFMultXYZ: adding 0.0f
++    // changes only a -0's sign, gone in the conversion to s8)
++    s16 x = pos->x;
++    s16 y = pos->y;
++    s16 z = pos->z;
++    f32 xx = mtx->xx;
++    f32 xy = mtx->xy;
++    f32 xz = mtx->xz;
++    f32 yx = mtx->yx;
++    f32 yy = mtx->yy;
++    f32 yz = mtx->yz;
++    f32 zx = mtx->zx;
++    f32 zy = mtx->zy;
++    f32 zz = mtx->zz;
+ 
+     for (vertexEntry = skinVertices; vertexEntry < &skinVertices[modifEntry->vtxCount]; vertexEntry++) {
+-        f32 xwTemp;
+-        f32 ywTemp;
+-        f32 zwTemp;
+-        Vec3f normal;
+-        Vec3f sp64;
++        f32 normX = vertexEntry->normX;
++        f32 normY = vertexEntry->normY;
++        f32 normZ = vertexEntry->normZ;
+ 
+         vtx = &vtxBuf[vertexEntry->index];
+ 
+-        vtx->n.ob[0] = pos->x;
+-        vtx->n.ob[1] = pos->y;
+-        vtx->n.ob[2] = pos->z;
+-
+-        xwTemp = mtx->xw;
+-        ywTemp = mtx->yw;
+-        zwTemp = mtx->zw;
+-
+-        mtx->xw = mtx->yw = mtx->zw = 0.0f;
+-
+-        sp64.x = vertexEntry->normX;
+-        sp64.y = vertexEntry->normY;
+-        sp64.z = vertexEntry->normZ;
+-
+-        SkinMatrix_Vec3fMtxFMultXYZ(mtx, &sp64, &normal);
+-
+-        vtx->n.n[0] = normal.x;
+-        vtx->n.n[1] = normal.y;
+-        vtx->n.n[2] = normal.z;
+-
+-        mtx->xw = xwTemp;
+-        mtx->yw = ywTemp;
+-        mtx->zw = zwTemp;
++        vtx->n.ob[0] = x;
++        vtx->n.ob[1] = y;
++        vtx->n.ob[2] = z;
++
++        vtx->n.n[0] = (normX * xx) + (normY * xy) + (normZ * xz);
++        vtx->n.n[1] = (normX * yx) + (normY * yy) + (normZ * yz);
++        vtx->n.n[2] = (normX * zx) + (normY * zy) + (normZ * zz);
+     }
+ }
+ 

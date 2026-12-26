@@ -1,0 +1,370 @@
+--- a/src/overlays/actors/ovl_Boss_Va/z_boss_va.c
++++ b/src/overlays/actors/ovl_Boss_Va/z_boss_va.c
+@@ -3516,6 +3516,9 @@
+         gBarinadeSparkBall5Tex, gBarinadeSparkBall6Tex, gBarinadeSparkBall7Tex, gBarinadeSparkBall8Tex,
+     };
+     s16 i;
++    s16 first[VA_GORE + 1];
++    s16 next[BOSS_VA_EFFECT_COUNT];
++    u8 type;
+     GraphicsContext* gfxCtx = play->state.gfxCtx;
+     u8 materialFlag = 0;
+     BossVaEffect* effectHead = effect;
+@@ -3524,195 +3527,194 @@
+ 
+     OPEN_DISPS(gfxCtx, "../z_boss_va.c", 4953);
+ 
+-    for (i = 0; i < BOSS_VA_EFFECT_COUNT; i++, effect++) {
+-        if (effect->type == VA_LARGE_SPARK) {
+-            if (materialFlag == 0) {
+-                Gfx_SetupDL_25Xlu(play->state.gfxCtx);
+-                gDPSetEnvColor(POLY_XLU_DISP++, 130, 130, 30, 0);
+-                gSPDisplayList(POLY_XLU_DISP++, gBarinadeDL_0156A0);
+-                materialFlag++;
+-            }
+-
+-            gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 230, 230, 230, effect->primColor[3]);
+-            Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
++    // fish-oot: one walk of the effects (most of it cache misses) instead of one for each material: the effects are
++    // chained by type, backwards, so that each chain runs up the indices and the draws come out in the same order
++    for (i = 0; i <= VA_GORE; i++) {
++        first[i] = -1;
++    }
++    for (i = BOSS_VA_EFFECT_COUNT - 1; i >= 0; i--) {
++        type = effectHead[i].type;
++        if (type != VA_NONE) {
++            next[i] = first[type];
++            first[type] = i;
++        }
++    }
++
++    for (i = first[VA_LARGE_SPARK]; i != -1; i = next[i]) {
++        effect = &effectHead[i];
++        if (materialFlag == 0) {
++            Gfx_SetupDL_25Xlu(play->state.gfxCtx);
++            gDPSetEnvColor(POLY_XLU_DISP++, 130, 130, 30, 0);
++            gSPDisplayList(POLY_XLU_DISP++, gBarinadeDL_0156A0);
++            materialFlag++;
++        }
++
++        gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 230, 230, 230, effect->primColor[3]);
++        Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
++        Matrix_ReplaceRotation(&play->billboardMtxF);
++        Matrix_RotateZ((effect->rot.z / (f32)0x8000) * 3.1416f, MTXMODE_APPLY);
++        Matrix_Scale(effect->scale * 0.0185f, effect->scale * 0.0185f, 1.0f, MTXMODE_APPLY);
++        MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_va.c", 4976);
++        gSPDisplayList(POLY_XLU_DISP++, gBarinadeDL_015710);
++    }
++
++    for (i = first[VA_SPARK_BALL], materialFlag = 0; i != -1; i = next[i]) {
++        effect = &effectHead[i];
++        if (materialFlag == 0) {
++            Gfx_SetupDL_25Xlu(play->state.gfxCtx);
++            gSPDisplayList(POLY_XLU_DISP++, gBarinadeDL_011738);
++            materialFlag++;
++        }
++        Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
++        Matrix_ReplaceRotation(&play->billboardMtxF);
++        Matrix_Scale(effect->scale, effect->scale, effect->scale, MTXMODE_APPLY);
++        Matrix_RotateZ((effect->rot.z / (f32)0x8000) * 3.1416f, MTXMODE_APPLY);
++
++        MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_va.c", 5002);
++        gDPPipeSync(POLY_XLU_DISP++);
++        gSPSegment(POLY_XLU_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(sSparkBallTex[effect->mode]));
++        IF_F3DEX3_DONT_SKIP_TEX_HERE(POLY_XLU_DISP++, effect->mode);
++        gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, effect->primColor[0], effect->primColor[1], effect->primColor[2],
++                        effect->primColor[3]);
++        gDPPipeSync(POLY_XLU_DISP++);
++        gDPSetEnvColor(POLY_XLU_DISP++, effect->envColor[0], effect->envColor[1], effect->envColor[2],
++                       effect->envColor[3]);
++        gSPDisplayList(POLY_XLU_DISP++, gBarinadeDL_011768);
++    }
++
++    for (i = first[VA_BLOOD], materialFlag = 0; i != -1; i = next[i]) {
++        effect = &effectHead[i];
++        if (materialFlag == 0) {
++            Gfx_SetupDL_25Xlu(play->state.gfxCtx);
++            gSPDisplayList(POLY_XLU_DISP++, gBarinadeDL_009430);
++            gSPSegment(POLY_XLU_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(gEffBubble1Tex));
++            materialFlag++;
++        }
++
++        gDPPipeSync(POLY_XLU_DISP++);
++        gDPSetEnvColor(POLY_XLU_DISP++, 0, 100, 0, effect->envColor[3]);
++        gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 0, 150, 0, effect->primColor[3]);
++
++        Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
++        if (effect->mode == BLOOD_SPOT) {
++            Matrix_RotateX(M_PI / 2, MTXMODE_APPLY);
++        } else {
+             Matrix_ReplaceRotation(&play->billboardMtxF);
+-            Matrix_RotateZ((effect->rot.z / (f32)0x8000) * 3.1416f, MTXMODE_APPLY);
+-            Matrix_Scale(effect->scale * 0.0185f, effect->scale * 0.0185f, 1.0f, MTXMODE_APPLY);
+-            MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_va.c", 4976);
+-            gSPDisplayList(POLY_XLU_DISP++, gBarinadeDL_015710);
+         }
+-    }
+ 
+-    effect = effectHead;
+-    for (i = 0, materialFlag = 0; i < BOSS_VA_EFFECT_COUNT; i++, effect++) {
+-        if (effect->type == VA_SPARK_BALL) {
+-            if (materialFlag == 0) {
+-                Gfx_SetupDL_25Xlu(play->state.gfxCtx);
+-                gSPDisplayList(POLY_XLU_DISP++, gBarinadeDL_011738);
+-                materialFlag++;
+-            }
+-            Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
+-            Matrix_ReplaceRotation(&play->billboardMtxF);
+-            Matrix_Scale(effect->scale, effect->scale, effect->scale, MTXMODE_APPLY);
+-            Matrix_RotateZ((effect->rot.z / (f32)0x8000) * 3.1416f, MTXMODE_APPLY);
++        Matrix_Scale(effect->scale, effect->scale, 1.0f, MTXMODE_APPLY);
+ 
+-            MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_va.c", 5002);
+-            gDPPipeSync(POLY_XLU_DISP++);
+-            gSPSegment(POLY_XLU_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(sSparkBallTex[effect->mode]));
+-            IF_F3DEX3_DONT_SKIP_TEX_HERE(POLY_XLU_DISP++, effect->mode);
+-            gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, effect->primColor[0], effect->primColor[1], effect->primColor[2],
+-                            effect->primColor[3]);
+-            gDPPipeSync(POLY_XLU_DISP++);
+-            gDPSetEnvColor(POLY_XLU_DISP++, effect->envColor[0], effect->envColor[1], effect->envColor[2],
+-                           effect->envColor[3]);
+-            gSPDisplayList(POLY_XLU_DISP++, gBarinadeDL_011768);
+-        }
++        gDPPipeSync(POLY_XLU_DISP++);
++        MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_va.c", 5052);
++        gSPDisplayList(POLY_XLU_DISP++, gBarinadeDL_009468);
+     }
+ 
+-    effect = effectHead;
+-    for (i = 0, materialFlag = 0; i < BOSS_VA_EFFECT_COUNT; i++, effect++) {
+-        if (effect->type == VA_BLOOD) {
+-            if (materialFlag == 0) {
+-                Gfx_SetupDL_25Xlu(play->state.gfxCtx);
+-                gSPDisplayList(POLY_XLU_DISP++, gBarinadeDL_009430);
+-                gSPSegment(POLY_XLU_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(gEffBubble1Tex));
+-                materialFlag++;
+-            }
+-
+-            gDPPipeSync(POLY_XLU_DISP++);
+-            gDPSetEnvColor(POLY_XLU_DISP++, 0, 100, 0, effect->envColor[3]);
+-            gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 0, 150, 0, effect->primColor[3]);
++    for (i = first[VA_TUMOR], materialFlag = 0; i != -1; i = next[i]) {
++        BossVa* parent;
+ 
++        effect = &effectHead[i];
++        parent = effect->parent;
++        if (materialFlag == 0) {
++            Gfx_SetupDL_25Opa(play->state.gfxCtx);
++            gDPSetEnvColor(POLY_OPA_DISP++, 0, 0, 0, effect->envColor[3]);
++            gSPDisplayList(POLY_OPA_DISP++, gBarinadeDL_0128B8);
++            materialFlag++;
++        }
++
++        if ((effect->mode != TUMOR_BODY) || ((Math_Vec3f_DistXZ(&subCam->eye, &effect->pos) -
++                                              Math_Vec3f_DistXZ(&subCam->eye, &parent->actor.world.pos)) < 10.0f)) {
+             Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
+-            if (effect->mode == BLOOD_SPOT) {
+-                Matrix_RotateX(M_PI / 2, MTXMODE_APPLY);
+-            } else {
+-                Matrix_ReplaceRotation(&play->billboardMtxF);
+-            }
+-
+-            Matrix_Scale(effect->scale, effect->scale, 1.0f, MTXMODE_APPLY);
+-
+-            gDPPipeSync(POLY_XLU_DISP++);
+-            MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_va.c", 5052);
+-            gSPDisplayList(POLY_XLU_DISP++, gBarinadeDL_009468);
++            Matrix_Scale(effect->scale, effect->scale, effect->scale, MTXMODE_APPLY);
++
++            MATRIX_FINALIZE_AND_LOAD(POLY_OPA_DISP++, gfxCtx, "../z_boss_va.c", 5080);
++            gSPDisplayList(POLY_OPA_DISP++, gBarinadeDL_012948);
+         }
+     }
+ 
+-    effect = effectHead;
+-    for (i = 0, materialFlag = 0; i < BOSS_VA_EFFECT_COUNT; i++, effect++) {
+-        if (effect->type == VA_TUMOR) {
+-            BossVa* parent = effect->parent;
+-
+-            if (materialFlag == 0) {
+-                Gfx_SetupDL_25Opa(play->state.gfxCtx);
+-                gDPSetEnvColor(POLY_OPA_DISP++, 0, 0, 0, effect->envColor[3]);
+-                gSPDisplayList(POLY_OPA_DISP++, gBarinadeDL_0128B8);
+-                materialFlag++;
+-            }
+-
+-            if ((effect->mode != TUMOR_BODY) || ((Math_Vec3f_DistXZ(&subCam->eye, &effect->pos) -
+-                                                  Math_Vec3f_DistXZ(&subCam->eye, &parent->actor.world.pos)) < 10.0f)) {
+-                Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
+-                Matrix_Scale(effect->scale, effect->scale, effect->scale, MTXMODE_APPLY);
+-
+-                MATRIX_FINALIZE_AND_LOAD(POLY_OPA_DISP++, gfxCtx, "../z_boss_va.c", 5080);
+-                gSPDisplayList(POLY_OPA_DISP++, gBarinadeDL_012948);
+-            }
++    for (i = first[VA_GORE], materialFlag = 0; i != -1; i = next[i]) {
++        effect = &effectHead[i];
++        if (materialFlag == 0) {
++            Gfx_SetupDL_25Opa(play->state.gfxCtx);
++            gSPDisplayList(POLY_OPA_DISP++, gBarinadeDL_012BA0);
++            materialFlag++;
+         }
+-    }
+ 
+-    effect = effectHead;
+-    for (i = 0, materialFlag = 0; i < BOSS_VA_EFFECT_COUNT; i++, effect++) {
+-        if (effect->type == VA_GORE) {
+-            if (materialFlag == 0) {
+-                Gfx_SetupDL_25Opa(play->state.gfxCtx);
+-                gSPDisplayList(POLY_OPA_DISP++, gBarinadeDL_012BA0);
+-                materialFlag++;
+-            }
+-
+-            gDPPipeSync(POLY_OPA_DISP++);
+-            gDPSetEnvColor(POLY_OPA_DISP++, 255, 255, 255, effect->primColor[3]);
+-            gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, effect->primColor[0], effect->primColor[1], effect->primColor[2],
+-                            effect->primColor[3]);
++        gDPPipeSync(POLY_OPA_DISP++);
++        gDPSetEnvColor(POLY_OPA_DISP++, 255, 255, 255, effect->primColor[3]);
++        gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, effect->primColor[0], effect->primColor[1], effect->primColor[2],
++                        effect->primColor[3]);
+ 
+-            Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
+-            Matrix_RotateZYX(effect->rot.x, effect->rot.y, 0, MTXMODE_APPLY);
+-            Matrix_Scale(effect->scale, effect->scale, effect->scale, MTXMODE_APPLY);
+-            Matrix_RotateX(effect->offset.x * 0.115f, MTXMODE_APPLY);
+-            Matrix_RotateY(effect->offset.x * 0.13f, MTXMODE_APPLY);
+-            Matrix_RotateZ(effect->offset.x * 0.1f, MTXMODE_APPLY);
+-            Matrix_Scale(1.0f - effect->scaleMod, effect->scaleMod + 1.0f, 1.0f - effect->scaleMod, MTXMODE_APPLY);
+-            Matrix_RotateZ(-(effect->offset.x * 0.1f), MTXMODE_APPLY);
+-            Matrix_RotateY(-(effect->offset.x * 0.13f), MTXMODE_APPLY);
+-            Matrix_RotateX(-(effect->offset.x * 0.115f), MTXMODE_APPLY);
+-
+-            MATRIX_FINALIZE_AND_LOAD(POLY_OPA_DISP++, gfxCtx, "../z_boss_va.c", 5124);
+-            gSPDisplayList(POLY_OPA_DISP++, gBarinadeDL_012C50);
+-        }
++        Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
++        Matrix_RotateZYX(effect->rot.x, effect->rot.y, 0, MTXMODE_APPLY);
++        Matrix_Scale(effect->scale, effect->scale, effect->scale, MTXMODE_APPLY);
++        Matrix_RotateX(effect->offset.x * 0.115f, MTXMODE_APPLY);
++        Matrix_RotateY(effect->offset.x * 0.13f, MTXMODE_APPLY);
++        Matrix_RotateZ(effect->offset.x * 0.1f, MTXMODE_APPLY);
++        Matrix_Scale(1.0f - effect->scaleMod, effect->scaleMod + 1.0f, 1.0f - effect->scaleMod, MTXMODE_APPLY);
++        Matrix_RotateZ(-(effect->offset.x * 0.1f), MTXMODE_APPLY);
++        Matrix_RotateY(-(effect->offset.x * 0.13f), MTXMODE_APPLY);
++        Matrix_RotateX(-(effect->offset.x * 0.115f), MTXMODE_APPLY);
++
++        MATRIX_FINALIZE_AND_LOAD(POLY_OPA_DISP++, gfxCtx, "../z_boss_va.c", 5124);
++        gSPDisplayList(POLY_OPA_DISP++, gBarinadeDL_012C50);
+     }
+ 
+-    effect = effectHead;
+-    for (i = 0, materialFlag = 0; i < BOSS_VA_EFFECT_COUNT; i++, effect++) {
+-        if (effect->type == VA_ZAP_CHARGE) {
+-            if (materialFlag == 0) {
+-                Gfx_SetupDL_25Xlu(play->state.gfxCtx);
+-                gSPDisplayList(POLY_XLU_DISP++, gBarinadeDL_0135B0);
+-                materialFlag++;
+-            }
+-
+-            gDPPipeSync(POLY_XLU_DISP++);
+-            gDPSetEnvColor(POLY_XLU_DISP++, 255, 255, 50, effect->primColor[3]);
+-            gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 255, 255, 255, effect->primColor[3]);
++    for (i = first[VA_ZAP_CHARGE], materialFlag = 0; i != -1; i = next[i]) {
++        effect = &effectHead[i];
++        if (materialFlag == 0) {
++            Gfx_SetupDL_25Xlu(play->state.gfxCtx);
++            gSPDisplayList(POLY_XLU_DISP++, gBarinadeDL_0135B0);
++            materialFlag++;
++        }
+ 
+-            Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
+-            Matrix_RotateZYX(effect->rot.x, effect->rot.y, 0, MTXMODE_APPLY);
+-            Matrix_Scale(effect->scale, effect->scale, effect->scale, MTXMODE_APPLY);
++        gDPPipeSync(POLY_XLU_DISP++);
++        gDPSetEnvColor(POLY_XLU_DISP++, 255, 255, 50, effect->primColor[3]);
++        gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 255, 255, 255, effect->primColor[3]);
+ 
+-            MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_va.c", 5152);
+-            gSPDisplayList(POLY_XLU_DISP++, gBarinadeDL_013638);
+-        }
++        Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
++        Matrix_RotateZYX(effect->rot.x, effect->rot.y, 0, MTXMODE_APPLY);
++        Matrix_Scale(effect->scale, effect->scale, effect->scale, MTXMODE_APPLY);
++
++        MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_va.c", 5152);
++        gSPDisplayList(POLY_XLU_DISP++, gBarinadeDL_013638);
+     }
+ 
+-    effect = effectHead;
+-    for (i = 0, materialFlag = 0; i < BOSS_VA_EFFECT_COUNT; i++, effect++) {
+-        if (effect->type == VA_BLAST_SPARK) {
+-            if (materialFlag == 0) {
+-                Gfx_SetupDL_25Xlu2(play->state.gfxCtx);
+-                gDPSetEnvColor(POLY_XLU_DISP++, 130, 130, 30, 0);
+-                gSPDisplayList(POLY_XLU_DISP++, gBarinadeDL_0156A0);
+-                materialFlag++;
+-            }
++    for (i = first[VA_BLAST_SPARK], materialFlag = 0; i != -1; i = next[i]) {
++        effect = &effectHead[i];
++        if (materialFlag == 0) {
++            Gfx_SetupDL_25Xlu2(play->state.gfxCtx);
++            gDPSetEnvColor(POLY_XLU_DISP++, 130, 130, 30, 0);
++            gSPDisplayList(POLY_XLU_DISP++, gBarinadeDL_0156A0);
++            materialFlag++;
++        }
+ 
+-            gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 230, 230, 230, effect->primColor[3]);
+-            Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
+-            Matrix_ReplaceRotation(&play->billboardMtxF);
+-            Matrix_RotateZ((effect->rot.z / (f32)0x8000) * 3.1416f, MTXMODE_APPLY);
+-            Matrix_Scale(effect->scale * 0.02f, effect->scale * 0.02f, 1.0f, MTXMODE_APPLY);
++        gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 230, 230, 230, effect->primColor[3]);
++        Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
++        Matrix_ReplaceRotation(&play->billboardMtxF);
++        Matrix_RotateZ((effect->rot.z / (f32)0x8000) * 3.1416f, MTXMODE_APPLY);
++        Matrix_Scale(effect->scale * 0.02f, effect->scale * 0.02f, 1.0f, MTXMODE_APPLY);
+ 
+-            MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_va.c", 5180);
+-            gSPDisplayList(POLY_XLU_DISP++, gBarinadeDL_015710);
+-        }
++        MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_va.c", 5180);
++        gSPDisplayList(POLY_XLU_DISP++, gBarinadeDL_015710);
+     }
+ 
+-    effect = effectHead;
+-    for (i = 0, materialFlag = 0; i < BOSS_VA_EFFECT_COUNT; i++, effect++) {
+-        if (effect->type == VA_SMALL_SPARK) {
+-            if (materialFlag == 0) {
+-                Gfx_SetupDL_25Xlu(play->state.gfxCtx);
+-                gDPSetEnvColor(POLY_XLU_DISP++, 255, 255, 100, 0);
+-                gSPDisplayList(POLY_XLU_DISP++, gBarinadeDL_008F08);
+-                materialFlag++;
+-            }
++    for (i = first[VA_SMALL_SPARK], materialFlag = 0; i != -1; i = next[i]) {
++        effect = &effectHead[i];
++        if (materialFlag == 0) {
++            Gfx_SetupDL_25Xlu(play->state.gfxCtx);
++            gDPSetEnvColor(POLY_XLU_DISP++, 255, 255, 100, 0);
++            gSPDisplayList(POLY_XLU_DISP++, gBarinadeDL_008F08);
++            materialFlag++;
++        }
+ 
+-            gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 255, 255, 255, effect->primColor[3]);
+-            Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
+-            Matrix_RotateZ((effect->rot.z / (f32)0x8000) * 3.1416f, MTXMODE_APPLY);
+-            Matrix_RotateY((effect->rot.y / (f32)0x8000) * 3.1416f, MTXMODE_APPLY);
+-            Matrix_Scale(effect->scale, effect->scale, 1.0f, MTXMODE_APPLY);
++        gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 255, 255, 255, effect->primColor[3]);
++        Matrix_Translate(effect->pos.x, effect->pos.y, effect->pos.z, MTXMODE_NEW);
++        Matrix_RotateZ((effect->rot.z / (f32)0x8000) * 3.1416f, MTXMODE_APPLY);
++        Matrix_RotateY((effect->rot.y / (f32)0x8000) * 3.1416f, MTXMODE_APPLY);
++        Matrix_Scale(effect->scale, effect->scale, 1.0f, MTXMODE_APPLY);
+ 
+-            MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_va.c", 5208);
+-            gSPDisplayList(POLY_XLU_DISP++, gBarinadeDL_008F70);
+-        }
++        MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_va.c", 5208);
++        gSPDisplayList(POLY_XLU_DISP++, gBarinadeDL_008F70);
+     }
+ 
+     CLOSE_DISPS(gfxCtx, "../z_boss_va.c", 5215);

@@ -1,0 +1,307 @@
+--- a/src/overlays/actors/ovl_Boss_Tw/z_boss_tw.c
++++ b/src/overlays/actors/ovl_Boss_Tw/z_boss_tw.c
+@@ -4981,6 +4981,9 @@
+ void BossTw_DrawEffects(PlayState* play) {
+     u8 materialFlag = 0;
+     s16 i;
++    u8 first[TWEFF_FLAME + 1];
++    u8 next[BOSS_TW_EFFECT_COUNT];
++    u8 type;
+     s16 j;
+     STACK_PAD(s32);
+     Player* player = GET_PLAYER(play);
+@@ -4996,172 +4999,160 @@
+ 
+     Gfx_SetupDL_25Xlu(play->state.gfxCtx);
+ 
+-    for (i = 0; i < BOSS_TW_EFFECT_COUNT; i++) {
+-        if (currentEffect->type == TWEFF_DOT) {
+-            if (materialFlag == 0) {
+-                gSPDisplayList(POLY_XLU_DISP++, gTwinrovaMagicParticleMaterialDL);
+-                materialFlag++;
+-            }
+-
+-            gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, currentEffect->color.r, currentEffect->color.g,
+-                            currentEffect->color.b, currentEffect->alpha);
+-            BossTw_SetBillboardMatrix(&play->billboardMtxF, &currentEffect->pos, currentEffect->workf[EFF_SCALE]);
+-            MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_tw.c", 9617);
+-            gSPDisplayList(POLY_XLU_DISP++, gTwinrovaMagicParticleModelDL);
++    // fish-oot: one walk of the effects (most of it cache misses) instead of one for each material: the effects are
++    // chained by type, backwards, so that each chain runs up the indices and the draws come out in the same order
++    for (i = 0; i <= TWEFF_FLAME; i++) {
++        first[i] = 0xFF;
++    }
++    for (i = BOSS_TW_EFFECT_COUNT - 1; i >= 0; i--) {
++        type = effectHead[i].type;
++        if (type != TWEFF_NONE) {
++            if (type > TWEFF_FLAME) {
++                type = TWEFF_FLAME; // (this and every type after it are drawn together)
++            }
++            next[i] = first[type];
++            first[type] = i;
+         }
++    }
+ 
+-        currentEffect++;
++    for (i = first[TWEFF_DOT]; i != 0xFF; i = next[i]) {
++        currentEffect = &effectHead[i];
++        if (materialFlag == 0) {
++            gSPDisplayList(POLY_XLU_DISP++, gTwinrovaMagicParticleMaterialDL);
++            materialFlag++;
++        }
++
++        gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, currentEffect->color.r, currentEffect->color.g, currentEffect->color.b,
++                        currentEffect->alpha);
++        BossTw_SetBillboardMatrix(&play->billboardMtxF, &currentEffect->pos, currentEffect->workf[EFF_SCALE]);
++        MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_tw.c", 9617);
++        gSPDisplayList(POLY_XLU_DISP++, gTwinrovaMagicParticleModelDL);
+     }
+ 
+     materialFlag = 0;
+-    currentEffect = effectHead;
+-
+-    for (i = 0; i < BOSS_TW_EFFECT_COUNT; i++) {
+-        if (currentEffect->type == TWEFF_3) {
+-            if (materialFlag == 0) {
+-                gSPDisplayList(POLY_XLU_DISP++, SEGMENTED_TO_VIRTUAL(gTwinrovaIceMaterialDL));
+-                materialFlag++;
+-            }
+-
+-            gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 195, 225, 235, currentEffect->alpha);
+-            gSPSegment(POLY_XLU_DISP++, 8,
+-                       Gfx_TwoTexScroll(play->state.gfxCtx, G_TX_RENDERTILE, (currentEffect->frame * 3) & 0x7F,
+-                                        (currentEffect->frame * 15) & 0xFF, 0x20, 0x40, 1, 0, 0, 0x20, 0x20));
+-            BossTw_SetBillboardMatrix(&play->billboardMtxF, &currentEffect->pos, currentEffect->workf[EFF_SCALE]);
+-            MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_tw.c", 9660);
+-            gSPDisplayList(POLY_XLU_DISP++, SEGMENTED_TO_VIRTUAL(gTwinrovaIceModelDL));
++    for (i = first[TWEFF_3]; i != 0xFF; i = next[i]) {
++        currentEffect = &effectHead[i];
++        if (materialFlag == 0) {
++            gSPDisplayList(POLY_XLU_DISP++, SEGMENTED_TO_VIRTUAL(gTwinrovaIceMaterialDL));
++            materialFlag++;
+         }
+-        currentEffect++;
++
++        gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 195, 225, 235, currentEffect->alpha);
++        gSPSegment(POLY_XLU_DISP++, 8,
++                   Gfx_TwoTexScroll(play->state.gfxCtx, G_TX_RENDERTILE, (currentEffect->frame * 3) & 0x7F,
++                                    (currentEffect->frame * 15) & 0xFF, 0x20, 0x40, 1, 0, 0, 0x20, 0x20));
++        BossTw_SetBillboardMatrix(&play->billboardMtxF, &currentEffect->pos, currentEffect->workf[EFF_SCALE]);
++        MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_tw.c", 9660);
++        gSPDisplayList(POLY_XLU_DISP++, SEGMENTED_TO_VIRTUAL(gTwinrovaIceModelDL));
+     }
+ 
+     materialFlag = 0;
+-    currentEffect = effectHead;
+-
+-    for (i = 0; i < BOSS_TW_EFFECT_COUNT; i++) {
+-        if (currentEffect->type == TWEFF_2) {
+-            if (materialFlag == 0) {
+-                gDPPipeSync(POLY_XLU_DISP++);
+-                gDPSetEnvColor(POLY_XLU_DISP++, 255, 215, 255, 128);
+-                materialFlag++;
+-            }
+-
+-            gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 200, 20, 0, currentEffect->alpha);
+-            gSPSegment(POLY_XLU_DISP++, 8,
+-                       Gfx_TwoTexScroll(play->state.gfxCtx, G_TX_RENDERTILE, (currentEffect->frame * 3) & 0x7F,
+-                                        (currentEffect->frame * 15) & 0xFF, 0x20, 0x40, 1, 0, 0, 0x20, 0x20));
+-            BossTw_SetBillboardMatrix(&play->billboardMtxF, &currentEffect->pos, currentEffect->workf[EFF_SCALE]);
+-            MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_tw.c", 9709);
+-            gSPDisplayList(POLY_XLU_DISP++, SEGMENTED_TO_VIRTUAL(gTwinrovaFireDL));
++    for (i = first[TWEFF_2]; i != 0xFF; i = next[i]) {
++        currentEffect = &effectHead[i];
++        if (materialFlag == 0) {
++            gDPPipeSync(POLY_XLU_DISP++);
++            gDPSetEnvColor(POLY_XLU_DISP++, 255, 215, 255, 128);
++            materialFlag++;
+         }
+ 
+-        currentEffect++;
++        gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 200, 20, 0, currentEffect->alpha);
++        gSPSegment(POLY_XLU_DISP++, 8,
++                   Gfx_TwoTexScroll(play->state.gfxCtx, G_TX_RENDERTILE, (currentEffect->frame * 3) & 0x7F,
++                                    (currentEffect->frame * 15) & 0xFF, 0x20, 0x40, 1, 0, 0, 0x20, 0x20));
++        BossTw_SetBillboardMatrix(&play->billboardMtxF, &currentEffect->pos, currentEffect->workf[EFF_SCALE]);
++        MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_tw.c", 9709);
++        gSPDisplayList(POLY_XLU_DISP++, SEGMENTED_TO_VIRTUAL(gTwinrovaFireDL));
+     }
+ 
+     materialFlag = 0;
+-    currentEffect = effectHead;
+-
+-    for (i = 0; i < BOSS_TW_EFFECT_COUNT; i++) {
+-        if (currentEffect->type == TWEFF_RING) {
+-            if (materialFlag == 0) {
+-                materialFlag++;
+-            }
+-
+-            gSPSegment(POLY_XLU_DISP++, 0xD,
+-                       Gfx_TwoTexScroll(play->state.gfxCtx, G_TX_RENDERTILE, currentEffect->frame & 0x7F,
+-                                        (currentEffect->frame * 8) & 0xFF, 0x20, 0x40, 1,
+-                                        (currentEffect->frame * -2) & 0x7F, 0, 0x10, 0x10));
+-
+-            if (currentEffect->work[EFF_ARGS] == 1) {
+-                gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 255, 65, 0, currentEffect->alpha);
+-                gDPPipeSync(POLY_XLU_DISP++);
+-                gDPSetEnvColor(POLY_XLU_DISP++, 255, 255, 0, 128);
+-            } else {
+-                gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 195, 225, 235, currentEffect->alpha);
+-                gDPSetEnvColor(POLY_XLU_DISP++, 255, 255, 255, 128);
+-            }
+-
+-            Matrix_Translate(currentEffect->pos.x, currentEffect->pos.y, currentEffect->pos.z, MTXMODE_NEW);
+-            Matrix_ReplaceRotation(&play->billboardMtxF);
++    for (i = first[TWEFF_RING]; i != 0xFF; i = next[i]) {
++        currentEffect = &effectHead[i];
++        if (materialFlag == 0) {
++            materialFlag++;
++        }
++
++        gSPSegment(POLY_XLU_DISP++, 0xD,
++                   Gfx_TwoTexScroll(play->state.gfxCtx, G_TX_RENDERTILE, currentEffect->frame & 0x7F,
++                                    (currentEffect->frame * 8) & 0xFF, 0x20, 0x40, 1,
++                                    (currentEffect->frame * -2) & 0x7F, 0, 0x10, 0x10));
++
++        if (currentEffect->work[EFF_ARGS] == 1) {
++            gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 255, 65, 0, currentEffect->alpha);
++            gDPPipeSync(POLY_XLU_DISP++);
++            gDPSetEnvColor(POLY_XLU_DISP++, 255, 255, 0, 128);
++        } else {
++            gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 195, 225, 235, currentEffect->alpha);
++            gDPSetEnvColor(POLY_XLU_DISP++, 255, 255, 255, 128);
++        }
+ 
+-            if (currentEffect->work[EFF_UNKS1] == 0) {
+-                Matrix_Translate(0.0f, 0.0f, 60.0f, MTXMODE_APPLY);
+-            } else {
+-                Matrix_Translate(0.0f, 0.0f, 0.0f, MTXMODE_APPLY);
+-            }
++        Matrix_Translate(currentEffect->pos.x, currentEffect->pos.y, currentEffect->pos.z, MTXMODE_NEW);
++        Matrix_ReplaceRotation(&play->billboardMtxF);
+ 
+-            Matrix_RotateZ(currentEffect->workf[EFF_ROLL], MTXMODE_APPLY);
+-            Matrix_RotateX(M_PI / 2.0f, MTXMODE_APPLY);
+-            Matrix_Scale(currentEffect->workf[EFF_SCALE], 1.0f, currentEffect->workf[EFF_SCALE], MTXMODE_APPLY);
+-            MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_tw.c", 9775);
+-            gDPSetRenderMode(POLY_XLU_DISP++, G_RM_PASS, G_RM_AA_ZB_XLU_SURF2);
+-            gSPClearGeometryMode(POLY_XLU_DISP++, G_CULL_BACK | G_FOG);
+-            gSPDisplayList(POLY_XLU_DISP++, SEGMENTED_TO_VIRTUAL(gTwinrovaEffectHaloDL));
++        if (currentEffect->work[EFF_UNKS1] == 0) {
++            Matrix_Translate(0.0f, 0.0f, 60.0f, MTXMODE_APPLY);
++        } else {
++            Matrix_Translate(0.0f, 0.0f, 0.0f, MTXMODE_APPLY);
+         }
+ 
+-        currentEffect++;
++        Matrix_RotateZ(currentEffect->workf[EFF_ROLL], MTXMODE_APPLY);
++        Matrix_RotateX(M_PI / 2.0f, MTXMODE_APPLY);
++        Matrix_Scale(currentEffect->workf[EFF_SCALE], 1.0f, currentEffect->workf[EFF_SCALE], MTXMODE_APPLY);
++        MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_tw.c", 9775);
++        gDPSetRenderMode(POLY_XLU_DISP++, G_RM_PASS, G_RM_AA_ZB_XLU_SURF2);
++        gSPClearGeometryMode(POLY_XLU_DISP++, G_CULL_BACK | G_FOG);
++        gSPDisplayList(POLY_XLU_DISP++, SEGMENTED_TO_VIRTUAL(gTwinrovaEffectHaloDL));
+     }
+ 
+     materialFlag = 0;
+-    currentEffect = effectHead;
++    for (i = first[TWEFF_PLYR_FRZ]; i != 0xFF; i = next[i]) {
++        Actor* actor;
+ 
+-    for (i = 0; i < BOSS_TW_EFFECT_COUNT; i++) {
+-        if (currentEffect->type == TWEFF_PLYR_FRZ) {
+-            Actor* actor;
+-
+-            if (materialFlag == 0) {
+-                gSPDisplayList(POLY_XLU_DISP++, SEGMENTED_TO_VIRTUAL(gTwinrovaIceSurroundingPlayerMaterialDL));
+-                gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 195, 225, 235, 255);
+-                gSPSegment(
+-                    POLY_XLU_DISP++, 8,
+-                    Gfx_TwoTexScroll(play->state.gfxCtx, G_TX_RENDERTILE, 0, 0, 0x20, 0x40, 1, 0, 0, 0x20, 0x20));
+-                materialFlag++;
+-                if (!sIceShardsMade) {
+-                    BossTw_MakeIceShards();
+-                }
++        currentEffect = &effectHead[i];
++        if (materialFlag == 0) {
++            gSPDisplayList(POLY_XLU_DISP++, SEGMENTED_TO_VIRTUAL(gTwinrovaIceSurroundingPlayerMaterialDL));
++            gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 195, 225, 235, 255);
++            gSPSegment(POLY_XLU_DISP++, 8,
++                       Gfx_TwoTexScroll(play->state.gfxCtx, G_TX_RENDERTILE, 0, 0, 0x20, 0x40, 1, 0, 0, 0x20, 0x20));
++            materialFlag++;
++            if (!sIceShardsMade) {
++                BossTw_MakeIceShards();
+             }
++        }
+ 
+-            actor = currentEffect->target;
+-            phi_s4 = actor == NULL ? BOSS_TW_ICE_SHARD_COUNT : 20;
++        actor = currentEffect->target;
++        phi_s4 = actor == NULL ? BOSS_TW_ICE_SHARD_COUNT : 20;
+ 
+-            for (j = 0; j < phi_s4; j++) {
+-                BossTw_SetIceShardMatrix(&sIceShards[j], actor != NULL ? &actor->world.pos : &player->actor.world.pos,
+-                                         currentEffect->workf[EFF_DIST] * j, currentEffect->workf[EFF_SCALE]);
+-                MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_tw.c", 9855);
+-                gSPDisplayList(POLY_XLU_DISP++, SEGMENTED_TO_VIRTUAL(gTwinrovaIceModelDL));
+-            }
++        for (j = 0; j < phi_s4; j++) {
++            BossTw_SetIceShardMatrix(&sIceShards[j], actor != NULL ? &actor->world.pos : &player->actor.world.pos,
++                                     currentEffect->workf[EFF_DIST] * j, currentEffect->workf[EFF_SCALE]);
++            MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_tw.c", 9855);
++            gSPDisplayList(POLY_XLU_DISP++, SEGMENTED_TO_VIRTUAL(gTwinrovaIceModelDL));
+         }
+-
+-        currentEffect++;
+     }
+ 
+     materialFlag = 0;
+-    currentEffect = effectHead;
++    for (i = first[TWEFF_FLAME]; i != 0xFF; i = next[i]) {
++        currentEffect = &effectHead[i];
++        if (currentEffect->work[EFF_ARGS] == 0) {
++            gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 195, 225, 235, currentEffect->alpha);
++            gSPDisplayList(POLY_XLU_DISP++, SEGMENTED_TO_VIRTUAL(gTwinrovaIceMaterialDL));
++        } else {
++            gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 200, 20, 0, currentEffect->alpha);
++            gDPPipeSync(POLY_XLU_DISP++);
++            gDPSetEnvColor(POLY_XLU_DISP++, 255, 215, 255, 128);
++        }
+ 
+-    for (i = 0; i < BOSS_TW_EFFECT_COUNT; i++) {
+-        if (currentEffect->type >= TWEFF_FLAME) {
+-            if (currentEffect->work[EFF_ARGS] == 0) {
+-                gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 195, 225, 235, currentEffect->alpha);
+-                gSPDisplayList(POLY_XLU_DISP++, SEGMENTED_TO_VIRTUAL(gTwinrovaIceMaterialDL));
+-            } else {
+-                gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, 200, 20, 0, currentEffect->alpha);
+-                gDPPipeSync(POLY_XLU_DISP++);
+-                gDPSetEnvColor(POLY_XLU_DISP++, 255, 215, 255, 128);
+-            }
++        gSPSegment(POLY_XLU_DISP++, 8,
++                   Gfx_TwoTexScroll(play->state.gfxCtx, G_TX_RENDERTILE, (currentEffect->frame * 3) & 0x7F,
++                                    (-currentEffect->frame * 15) & 0xFF, 0x20, 0x40, 1, 0, 0, 0x20, 0x20));
++        BossTw_SetBillboardMatrix(&play->billboardMtxF, &currentEffect->pos, currentEffect->workf[EFF_SCALE]);
++        MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_tw.c", 9911);
+ 
+-            gSPSegment(POLY_XLU_DISP++, 8,
+-                       Gfx_TwoTexScroll(play->state.gfxCtx, G_TX_RENDERTILE, (currentEffect->frame * 3) & 0x7F,
+-                                        (-currentEffect->frame * 15) & 0xFF, 0x20, 0x40, 1, 0, 0, 0x20, 0x20));
+-            BossTw_SetBillboardMatrix(&play->billboardMtxF, &currentEffect->pos, currentEffect->workf[EFF_SCALE]);
+-            MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_tw.c", 9911);
+-
+-            if (currentEffect->work[EFF_ARGS] == 0) {
+-                gSPDisplayList(POLY_XLU_DISP++, SEGMENTED_TO_VIRTUAL(gTwinrovaIceModelDL));
+-            } else {
+-                gSPDisplayList(POLY_XLU_DISP++, SEGMENTED_TO_VIRTUAL(gTwinrovaFireDL));
+-            }
++        if (currentEffect->work[EFF_ARGS] == 0) {
++            gSPDisplayList(POLY_XLU_DISP++, SEGMENTED_TO_VIRTUAL(gTwinrovaIceModelDL));
++        } else {
++            gSPDisplayList(POLY_XLU_DISP++, SEGMENTED_TO_VIRTUAL(gTwinrovaFireDL));
+         }
+-
+-        currentEffect++;
+     }
+ 
+     CLOSE_DISPS(gfxCtx, "../z_boss_tw.c", 9920);

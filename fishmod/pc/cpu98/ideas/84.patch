@@ -1,0 +1,97 @@
+diff --git a/src/overlays/actors/ovl_En_Ganon_Mant/z_en_ganon_mant.c b/src/overlays/actors/ovl_En_Ganon_Mant/z_en_ganon_mant.c
+--- a/src/overlays/actors/ovl_En_Ganon_Mant/z_en_ganon_mant.c
++++ b/src/overlays/actors/ovl_En_Ganon_Mant/z_en_ganon_mant.c
+@@ -190,9 +190,10 @@
+ 
+ /**
+  * Updates the dynamic strands that control the shape and motion of the cloak
++ * (sinBaseYaw, cosBaseYaw: of this->baseYaw, the same for every strand)
+  */
+ void EnGanonMant_UpdateStrand(PlayState* play, EnGanonMant* this, Vec3f* root, Vec3f* pos, Vec3f* nextPos, Vec3f* rot,
+-                              Vec3f* vel, s16 strandNum) {
++                              Vec3f* vel, s16 strandNum, f32 sinBaseYaw, f32 cosBaseYaw) {
+     f32 xDiff;
+     f32 zDiff;
+     f32 gravity;
+@@ -205,8 +206,10 @@
+     f32 jointLength;
+     Vec3f delta;
+     Vec3f posStep;
+-    Vec3f backSwayOffset;
+-    Vec3f sideSwayOffset;
++    f32 backSway;
++    f32 sideSway;
++    f32 strandBackSway;
++    f32 strandSideSway;
+ 
+     delta.y = 0;
+     if (this->actor.params == 0x23) {
+@@ -225,6 +228,11 @@
+         jointLength = 9.5f;
+     }
+ 
++    // Push the cloak away from attached actor, plus oscillations
++    strandBackSway = this->backPush + (sinf((strandNum * (2 * M_PI)) / 2.1f) * this->backSwayMagnitude);
++    // Push the cloak out to either side, in a swaying manner
++    strandSideSway = cosf((strandNum * M_PI) / (GANON_MANT_NUM_STRANDS - 1.0f)) * this->sideSwayMagnitude;
++
+     for (i = 0; i < GANON_MANT_NUM_JOINTS; i++, pos++, vel++, rot++, nextPos++) {
+         if (i == 0) {
+             // Constraint: first position is always root
+@@ -237,24 +245,15 @@
+             Math_ApproachZeroF(&vel->y, 1.0f, 0.1f);
+             Math_ApproachZeroF(&vel->z, 1.0f, 0.1f);
+ 
+-            // Push the cloak away from attached actor, plus oscillations
+-            delta.x = 0;
+-            delta.z = (this->backPush + (sinf((strandNum * (2 * M_PI)) / 2.1f) * this->backSwayMagnitude)) *
+-                      sBackSwayCoefficients[i];
+-            Matrix_RotateY(this->baseYaw, MTXMODE_NEW);
+-            Matrix_MultVec3f(&delta, &backSwayOffset);
+-
+-            // Push the cloak out to either side, in a swaying manner
+-            delta.x = cosf((strandNum * M_PI) / (GANON_MANT_NUM_STRANDS - 1.0f)) * this->sideSwayMagnitude *
+-                      sSideSwayCoefficients[i];
+-            delta.z = 0;
+-            Matrix_MultVec3f(&delta, &sideSwayOffset);
++            // The back sway is along z and the side sway along x, both turned by baseYaw
++            backSway = strandBackSway * sBackSwayCoefficients[i];
++            sideSway = strandSideSway * sSideSwayCoefficients[i];
+ 
+             // Calculate position difference
+             gravity = this->gravity;
+-            x = ((pos->x + vel->x) - (pos - 1)->x) + (backSwayOffset.x + sideSwayOffset.x);
++            x = ((pos->x + vel->x) - (pos - 1)->x) + (sinBaseYaw * backSway + cosBaseYaw * sideSway);
+             y = ((pos->y + vel->y) - (pos - 1)->y) + gravity;
+-            z = ((pos->z + vel->z) - (pos - 1)->z) + (backSwayOffset.z + sideSwayOffset.z);
++            z = ((pos->z + vel->z) - (pos - 1)->z) + (cosBaseYaw * backSway - sinBaseYaw * sideSway);
+ 
+             // Calculate rotations in the direction of the position difference
+             yaw = Math_Atan2F(z, x);
+@@ -430,6 +429,8 @@
+     f32 diffHalfDist;
+     f32 yDiff;
+     f32 yaw;
++    f32 sinBaseYaw;
++    f32 cosBaseYaw;
+ 
+     if (this->updateHasRun) {
+         // Only run this if update has run since last draw
+@@ -473,6 +474,8 @@
+         Matrix_RotateY(yaw, MTXMODE_NEW);
+         Matrix_RotateX(pitch, MTXMODE_APPLY);
+         this->baseYaw = yaw - M_PI / 2.0f;
++        sinBaseYaw = sinf(this->baseYaw);
++        cosBaseYaw = cosf(this->baseYaw);
+ 
+         for (strandIdx = 0; strandIdx < GANON_MANT_NUM_STRANDS; strandIdx++) {
+             Matrix_Push();
+@@ -494,7 +497,7 @@
+             // Update the strand joints
+             EnGanonMant_UpdateStrand(play, this, &this->strands[strandIdx].root, this->strands[strandIdx].joints,
+                                      this->strands[nextStrandIdx].joints, this->strands[strandIdx].rotations,
+-                                     this->strands[strandIdx].velocities, strandIdx);
++                                     this->strands[strandIdx].velocities, strandIdx, sinBaseYaw, cosBaseYaw);
+             Matrix_Pop();
+         }
+         EnGanonMant_UpdateVertices(this);

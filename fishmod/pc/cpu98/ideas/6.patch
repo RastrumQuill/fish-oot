@@ -1,0 +1,56 @@
+diff --git a/src/overlays/actors/ovl_En_Fishmod/fishmod_manager.c b/src/overlays/actors/ovl_En_Fishmod/fishmod_manager.c
+--- a/src/overlays/actors/ovl_En_Fishmod/fishmod_manager.c
++++ b/src/overlays/actors/ovl_En_Fishmod/fishmod_manager.c
+@@ -36,7 +36,6 @@
+ #define HOME_CROWD_DIST 300.0f    // a fish's home by cover is skipped if this close to
+ #define HOME_CROWD_MAX 6          // this many other homes already (dense weed drew too many fish to one spot)
+ #define THINK_BUDGET 16           // full AI updates per frame for fish cruising far from Link and the bobber
+-#define THINK_FAR_DIST 300.0f
+ // closer than this: lit, the model's own material; farther, flat (EnFishmod_RigDraw). (Comparisons: every fish lit as
+ // before, or every fish flat even up close: FISHMOD_FLAT_TEST)
+ #define LIT_DIST ((FISHMOD_FLAT_TEST == FISHMOD_FLAT_TEST_ALL_LIT)    ? 1e9f \
+@@ -863,13 +862,14 @@
+     return dist;
+ }
+ 
+-/** May this fish run its full AI this frame? Cruising fish far from Link and the bobber share a budget. */
++/**
++ * May this fish run its full AI this frame? Cruising fish far from Link and the bobber share a budget. (One nearer
++ * than THINK_FAR_DIST always may: EnFishmod_Update, which has just measured that, doesn't ask.)
++ */
+ s32 EnFishmod_ThinkAllowed(EnFishmod* this, PlayState* play) {
+     EnFishmodShared* shared = EnFishmod_Shared(play);
+ 
+-    if ((this->fishState != FISH_STATE_WANDER) || FISHMOD_PHOTO_ON ||
+-        (Math_Vec3f_DistXZ(&this->actor.world.pos, &shared->camPos) < THINK_FAR_DIST) ||
+-        (shared->bobberIn && (Math_Vec3f_DistXZ(&this->actor.world.pos, &shared->bobberPos) < THINK_FAR_DIST))) {
++    if ((this->fishState != FISH_STATE_WANDER) || FISHMOD_PHOTO_ON) {
+         return true;
+     }
+     // nobody waits more than a few frames, whatever the budget says
+diff --git a/src/overlays/actors/ovl_En_Fishmod/z_en_fishmod.c b/src/overlays/actors/ovl_En_Fishmod/z_en_fishmod.c
+--- a/src/overlays/actors/ovl_En_Fishmod/z_en_fishmod.c
++++ b/src/overlays/actors/ovl_En_Fishmod/z_en_fishmod.c
+@@ -53,6 +53,9 @@
+     /**/ EnFishmod_Update,
+     /**/ EnFishmod_Draw,
+ };
++
++// a wandering fish this far from attention or farther shares the thinking budget (EnFishmod_ThinkAllowed)
++#define THINK_FAR_DIST 300.0f
+ 
+ // a fish's mood as 0-1
+ #define MOOD_HUNGER(this) ((this)->mood.hunger * (1.0f / 255.0f))
+@@ -2544,7 +2547,11 @@
+         FISHMOD_PROF(FISHMOD_PROF_U_GLIDE, EnFishmod_Glide(this));
+         return;
+     }
+-    if ((this->type == FISHMOD_TYPE_FISH) && !EnFishmod_ThinkAllowed(this, play)) {
++    // (attnDist is only measured for a wandering fish: any other still asks, which may be the frame's first
++    // EnFishmod_Shared)
++    if ((this->type == FISHMOD_TYPE_FISH) &&
++        ((attnDist >= THINK_FAR_DIST) || (this->fishState != FISH_STATE_WANDER) || FISHMOD_PHOTO_ON) &&
++        !EnFishmod_ThinkAllowed(this, play)) {
+         FISHMOD_PROF(FISHMOD_PROF_U_GLIDE, EnFishmod_Glide(this));
+         return;
+     }

@@ -1,0 +1,385 @@
+--- a/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c
++++ b/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c
+@@ -199,9 +199,6 @@
+     f32 dx;
+     f32 dy;
+     f32 dz;
+-    f32 viewForwardsX;
+-    f32 viewForwardsY;
+-    f32 viewForwardsZ;
+     f32 maxDist;
+     f32 baseX;
+     f32 baseY;
+@@ -210,7 +207,8 @@
+     UNUSED Vec3f vec2 = { 0.0f, 0.0f, 0.0f };
+     f32 random;
+     s16 i;
+-    Vec3f viewForwards;
++    s16 count;
++    ObjectKankyoEffect* effect;
+ 
+     player = GET_PLAYER(play);
+ 
+@@ -255,76 +253,77 @@
+         play->envCtx.precipitation[PRECIP_SNOW_MAX] += 16;
+     }
+ 
+-    for (i = 0; i < play->envCtx.precipitation[PRECIP_SNOW_MAX]; i++) {
+-        // spawn in front of the camera
+-        dx = play->view.at.x - play->view.eye.x;
+-        dy = play->view.at.y - play->view.eye.y;
+-        dz = play->view.at.z - play->view.eye.z;
+-        dist = sqrtf(SQ(dx) + SQ(dy) + SQ(dz));
+-
+-        viewForwards.x = dx / dist;
+-        viewForwards.y = dy / dist;
+-        viewForwards.z = dz / dist;
+-
+-        viewForwardsX = viewForwards.x;
+-        viewForwardsY = viewForwards.y;
+-        viewForwardsZ = viewForwards.z;
+-
+-        switch (this->effects[i].state) {
++    count = play->envCtx.precipitation[PRECIP_SNOW_MAX];
++    if (count == 0) {
++        return;
++    }
++
++    // The camera and the player don't move during the loop: the point in front of the camera (where the fairies spawn,
++    // and which they stay around) and whether the player moved are the same for all of them.
++    dx = play->view.at.x - play->view.eye.x;
++    dy = play->view.at.y - play->view.eye.y;
++    dz = play->view.at.z - play->view.eye.z;
++    dist = sqrtf(SQ(dx) + SQ(dy) + SQ(dz));
++
++    baseX = play->view.eye.x + dx / dist * 80.0f;
++    baseY = play->view.eye.y + dy / dist * 80.0f;
++    baseZ = play->view.eye.z + dz / dist * 80.0f;
++
++    // y velocity is set to -4 when the player is on the ground
++    playerMoved = !(player->actor.velocity.x + player->actor.velocity.y + player->actor.velocity.z == -4.0f);
++
++    for (i = 0; i < count; i++) {
++        effect = &this->effects[i];
++
++        switch (effect->state) {
+             case 0: // init
+-                this->effects[i].base.x = play->view.eye.x + viewForwardsX * 80.0f;
+-                this->effects[i].base.y = play->view.eye.y + viewForwardsY * 80.0f;
+-                this->effects[i].base.z = play->view.eye.z + viewForwardsZ * 80.0f;
+-
+-                this->effects[i].pos.x = (Rand_ZeroOne() - 0.5f) * 160.0f;
+-                this->effects[i].pos.y = 30.0f;
+-                this->effects[i].pos.z = (Rand_ZeroOne() - 0.5f) * 160.0f;
+-                this->effects[i].targetSpeed = Rand_ZeroOne() * 1.6f + 0.5f;
+-                this->effects[i].alpha = 0;
+-                this->effects[i].alphaTimer = Rand_ZeroOne() * 65535.0f;
+-                this->effects[i].size = 0.1f;
+-                this->effects[i].dirPhase.x = Rand_ZeroOne() * 360.0f;
+-                this->effects[i].dirPhase.y = Rand_ZeroOne() * 360.0f;
+-                this->effects[i].dirPhase.z = Rand_ZeroOne() * 360.0f;
+-                this->effects[i].state++;
+-                this->effects[i].timer = 0;
++                effect->base.x = baseX;
++                effect->base.y = baseY;
++                effect->base.z = baseZ;
++
++                effect->pos.x = (Rand_ZeroOne() - 0.5f) * 160.0f;
++                effect->pos.y = 30.0f;
++                effect->pos.z = (Rand_ZeroOne() - 0.5f) * 160.0f;
++                effect->targetSpeed = Rand_ZeroOne() * 1.6f + 0.5f;
++                effect->alpha = 0;
++                effect->alphaTimer = Rand_ZeroOne() * 65535.0f;
++                effect->size = 0.1f;
++                effect->dirPhase.x = Rand_ZeroOne() * 360.0f;
++                effect->dirPhase.y = Rand_ZeroOne() * 360.0f;
++                effect->dirPhase.z = Rand_ZeroOne() * 360.0f;
++                effect->state++;
++                effect->timer = 0;
+                 break;
+ 
+             case 1: // blinking fairies / inactive fairy trails
+             case 2: // fairy trails
+-                this->effects[i].alphaTimer++;
+-                baseX = play->view.eye.x + viewForwards.x * 80.0f;
+-                baseY = play->view.eye.y + viewForwards.y * 80.0f;
+-                baseZ = play->view.eye.z + viewForwards.z * 80.0f;
+-
+-                this->effects[i].prevPos.x = this->effects[i].pos.x;
+-                this->effects[i].prevPos.y = this->effects[i].pos.y;
+-                this->effects[i].prevPos.z = this->effects[i].pos.z;
+-
+-                playerMoved = true;
+-                // y velocity is set to -4 when the player is on the ground
+-                if (player->actor.velocity.x + player->actor.velocity.y + player->actor.velocity.z == -4.0f) {
+-                    playerMoved = false;
+-                    this->effects[i].timer++;
++                effect->alphaTimer++;
++
++                effect->prevPos.x = effect->pos.x;
++                effect->prevPos.y = effect->pos.y;
++                effect->prevPos.z = effect->pos.z;
++
++                if (!playerMoved) {
++                    effect->timer++;
+                 } else {
+-                    this->effects[i].timer = 0;
+-                }
+-
+-                if (this->effects[i].state == 1) {
++                    effect->timer = 0;
++                }
++
++                if (effect->state == 1) {
+                     // the first 32 fairies are invisible until the player stands still
+-                    if (i < 32 && !playerMoved && this->effects[i].timer > 256) {
+-                        this->effects[i].timer = 0;
++                    if (i < 32 && !playerMoved && effect->timer > 256) {
++                        effect->timer = 0;
+                         if (Rand_ZeroOne() < 0.5f) {
+-                            this->effects[i].angleVel = (s16)(Rand_ZeroOne() * 200.0f) + 200;
++                            effect->angleVel = (s16)(Rand_ZeroOne() * 200.0f) + 200;
+                         } else {
+-                            this->effects[i].angleVel = -((s16)(Rand_ZeroOne() * 200.0f) + 200);
+-                        }
+-
+-                        this->effects[i].flightRadius = (s16)(Rand_ZeroOne() * 50.0f) + 15;
++                            effect->angleVel = -((s16)(Rand_ZeroOne() * 200.0f) + 200);
++                        }
++
++                        effect->flightRadius = (s16)(Rand_ZeroOne() * 50.0f) + 15;
+ 
+                         // uniformly scales the length and height of the wave that the lead fairy flies in
+                         // lower numbers have a larger amplitude and period
+-                        this->effects[i].amplitude = (Rand_ZeroOne() * 10.0f + 10.0f) * 0.01f;
++                        effect->amplitude = (Rand_ZeroOne() * 10.0f + 10.0f) * 0.01f;
+ 
+                         random = Rand_ZeroOne();
+                         if (random < 0.2f) {
+@@ -339,142 +338,134 @@
+                         }
+ 
+                         if ((i & sTrailingFairies) == 0) {
+-                            this->effects[i].pos.y = 0.0f;
+-                        }
+-
+-                        this->effects[i].state = 2;
+-                        this->effects[i].targetSpeed = 0.0f;
+-                    }
+-
+-                    Math_SmoothStepToF(&this->effects[i].size, 0.1f, 0.10f, 0.001f, 0.00001f);
+-                    Math_SmoothStepToF(&this->effects[i].speed, this->effects[i].targetSpeed, 0.5f, 0.2f, 0.02f);
+-
+-                    this->effects[i].pos.x += sinf(this->effects[i].dirPhase.x) * this->effects[i].speed;
+-                    this->effects[i].pos.y += sinf(this->effects[i].dirPhase.y) * this->effects[i].speed;
+-                    this->effects[i].pos.z += sinf(this->effects[i].dirPhase.z) * this->effects[i].speed;
++                            effect->pos.y = 0.0f;
++                        }
++
++                        effect->state = 2;
++                        effect->targetSpeed = 0.0f;
++                    }
++
++                    Math_SmoothStepToF(&effect->size, 0.1f, 0.10f, 0.001f, 0.00001f);
++                    Math_SmoothStepToF(&effect->speed, effect->targetSpeed, 0.5f, 0.2f, 0.02f);
++
++                    effect->pos.x += sinf(effect->dirPhase.x) * effect->speed;
++                    effect->pos.y += sinf(effect->dirPhase.y) * effect->speed;
++                    effect->pos.z += sinf(effect->dirPhase.z) * effect->speed;
+ 
+                     switch ((i >> 1) & 3) {
+                         case 0:
+-                            this->effects[i].dirPhase.x += 0.008f;
+-                            this->effects[i].dirPhase.y += 0.05f * Rand_ZeroOne();
+-                            this->effects[i].dirPhase.z += 0.015f;
++                            effect->dirPhase.x += 0.008f;
++                            effect->dirPhase.y += 0.05f * Rand_ZeroOne();
++                            effect->dirPhase.z += 0.015f;
+                             break;
+ 
+                         case 1:
+-                            this->effects[i].dirPhase.x += 0.01f * Rand_ZeroOne();
+-                            this->effects[i].dirPhase.y += 0.05f * Rand_ZeroOne();
+-                            this->effects[i].dirPhase.z += 0.005f * Rand_ZeroOne();
++                            effect->dirPhase.x += 0.01f * Rand_ZeroOne();
++                            effect->dirPhase.y += 0.05f * Rand_ZeroOne();
++                            effect->dirPhase.z += 0.005f * Rand_ZeroOne();
+                             break;
+ 
+                         case 2:
+-                            this->effects[i].dirPhase.x += 0.01f * Rand_ZeroOne();
+-                            this->effects[i].dirPhase.y += 0.4f * Rand_ZeroOne();
+-                            this->effects[i].dirPhase.z += 0.004f * Rand_ZeroOne();
++                            effect->dirPhase.x += 0.01f * Rand_ZeroOne();
++                            effect->dirPhase.y += 0.4f * Rand_ZeroOne();
++                            effect->dirPhase.z += 0.004f * Rand_ZeroOne();
+                             break;
+ 
+                         case 3:
+-                            this->effects[i].dirPhase.x += 0.01 * Rand_ZeroOne();
+-                            this->effects[i].dirPhase.y += 0.08f * Rand_ZeroOne();
+-                            this->effects[i].dirPhase.z += 0.05f * Rand_ZeroOne();
++                            effect->dirPhase.x += 0.01 * Rand_ZeroOne();
++                            effect->dirPhase.y += 0.08f * Rand_ZeroOne();
++                            effect->dirPhase.z += 0.05f * Rand_ZeroOne();
+                             break;
+ 
+                         default:
+                             break;
+                     }
+-                } else if (this->effects[i].state == 2) {
++                } else if (effect->state == 2) {
+                     // scatter when the player moves or after a long enough time
+-                    if (playerMoved || this->effects[i].timer > 1280) {
+-                        this->effects[i].timer = 0;
+-                        this->effects[i].state = 1;
+-                        this->effects[i].speed = 1.5f;
+-                        this->effects[i].targetSpeed = Rand_ZeroOne() * 1.6f + 0.5f;
++                    if (playerMoved || effect->timer > 1280) {
++                        effect->timer = 0;
++                        effect->state = 1;
++                        effect->speed = 1.5f;
++                        effect->targetSpeed = Rand_ZeroOne() * 1.6f + 0.5f;
+                     }
+ 
+                     if ((i & sTrailingFairies) == 0) { // leader fairy
+-                        Math_SmoothStepToF(&this->effects[i].size, 0.25f, 0.1f, 0.001f, 0.00001f);
++                        Math_SmoothStepToF(&effect->size, 0.25f, 0.1f, 0.001f, 0.00001f);
+ 
+                         // move the center of the flight path to player's position
+-                        Math_SmoothStepToF(&this->effects[i].base.x, player->actor.world.pos.x, 0.5f, 1.0f, 0.2f);
+-                        Math_SmoothStepToF(&this->effects[i].base.y, player->actor.world.pos.y + 50.0f, 0.5f, 1.0f,
+-                                           0.2f);
+-                        Math_SmoothStepToF(&this->effects[i].base.z, player->actor.world.pos.z, 0.5f, 1.0f, 0.2f);
++                        Math_SmoothStepToF(&effect->base.x, player->actor.world.pos.x, 0.5f, 1.0f, 0.2f);
++                        Math_SmoothStepToF(&effect->base.y, player->actor.world.pos.y + 50.0f, 0.5f, 1.0f, 0.2f);
++                        Math_SmoothStepToF(&effect->base.z, player->actor.world.pos.z, 0.5f, 1.0f, 0.2f);
+ 
+                         // results unused
+-                        Math_SmoothStepToF(&this->effects[i].pos.x,
+-                                           Math_SinS(this->effects[i].angle - 0x8000) * this->effects[i].flightRadius,
++                        Math_SmoothStepToF(&effect->pos.x, Math_SinS(effect->angle - 0x8000) * effect->flightRadius,
+                                            0.5f, 2.0f, 0.2f);
+-                        Math_SmoothStepToF(&this->effects[i].pos.z,
+-                                           Math_CosS(this->effects[i].angle - 0x8000) * this->effects[i].flightRadius,
++                        Math_SmoothStepToF(&effect->pos.z, Math_CosS(effect->angle - 0x8000) * effect->flightRadius,
+                                            0.5f, 2.0f, 0.2f);
+ 
+                         // the lead fairy's y position approximately follows a sine wave with `amplitude` as angular
+                         // frequency and `1 / amplitude` as amplitude
+-                        this->effects[i].angle += this->effects[i].angleVel;
+-                        this->effects[i].pos.y += sinf(this->effects[i].dirPhase.y);
+-
+-                        this->effects[i].dirPhase.x += 0.2f * Rand_ZeroOne();
+-                        this->effects[i].dirPhase.y += this->effects[i].amplitude;
+-                        this->effects[i].dirPhase.z += 0.1f * Rand_ZeroOne();
++                        effect->angle += effect->angleVel;
++                        effect->pos.y += sinf(effect->dirPhase.y);
++
++                        effect->dirPhase.x += 0.2f * Rand_ZeroOne();
++                        effect->dirPhase.y += effect->amplitude;
++                        effect->dirPhase.z += 0.1f * Rand_ZeroOne();
+ 
+                         // circle around the player
+-                        this->effects[i].pos.x =
+-                            Math_SinS(this->effects[i].angle - 0x8000) * this->effects[i].flightRadius;
+-                        this->effects[i].pos.z =
+-                            Math_CosS(this->effects[i].angle - 0x8000) * this->effects[i].flightRadius;
++                        effect->pos.x = Math_SinS(effect->angle - 0x8000) * effect->flightRadius;
++                        effect->pos.z = Math_CosS(effect->angle - 0x8000) * effect->flightRadius;
+                     } else { // trailing fairy
+-                        Math_SmoothStepToF(&this->effects[i].size, 0.1f, 0.10f, 0.001f, 0.00001f);
+-                        Math_SmoothStepToF(&this->effects[i].speed, 1.5f, 0.5f, 0.1f, 0.0002f);
++                        Math_SmoothStepToF(&effect->size, 0.1f, 0.10f, 0.001f, 0.00001f);
++                        Math_SmoothStepToF(&effect->speed, 1.5f, 0.5f, 0.1f, 0.0002f);
+ 
+                         // follow previous fairy, translate their position to be relative to our home
+-                        this->effects[i].pos.x =
+-                            this->effects[i - 1].prevPos.x + (this->effects[i - 1].base.x - this->effects[i].base.x);
+-                        this->effects[i].pos.y =
+-                            this->effects[i - 1].prevPos.y + (this->effects[i - 1].base.y - this->effects[i].base.y);
+-                        this->effects[i].pos.z =
+-                            this->effects[i - 1].prevPos.z + (this->effects[i - 1].base.z - this->effects[i].base.z);
+-                    }
+-                }
+-
+-                if (this->effects[i].state != 2) {
++                        effect->pos.x = (effect - 1)->prevPos.x + ((effect - 1)->base.x - effect->base.x);
++                        effect->pos.y = (effect - 1)->prevPos.y + ((effect - 1)->base.y - effect->base.y);
++                        effect->pos.z = (effect - 1)->prevPos.z + ((effect - 1)->base.z - effect->base.z);
++                    }
++                }
++
++                if (effect->state != 2) {
+                     maxDist = 130.0f;
+-                    if (this->effects[i].base.x + this->effects[i].pos.x - baseX > maxDist ||
+-                        this->effects[i].base.x + this->effects[i].pos.x - baseX < -maxDist ||
+-                        this->effects[i].base.y + this->effects[i].pos.y - baseY > maxDist ||
+-                        this->effects[i].base.y + this->effects[i].pos.y - baseY < -maxDist ||
+-                        this->effects[i].base.z + this->effects[i].pos.z - baseZ > maxDist ||
+-                        this->effects[i].base.z + this->effects[i].pos.z - baseZ < -maxDist) {
++                    if (effect->base.x + effect->pos.x - baseX > maxDist ||
++                        effect->base.x + effect->pos.x - baseX < -maxDist ||
++                        effect->base.y + effect->pos.y - baseY > maxDist ||
++                        effect->base.y + effect->pos.y - baseY < -maxDist ||
++                        effect->base.z + effect->pos.z - baseZ > maxDist ||
++                        effect->base.z + effect->pos.z - baseZ < -maxDist) {
+ 
+                         // when a fairy moves off screen, wrap around to the other side
+-                        if (this->effects[i].base.x + this->effects[i].pos.x - baseX > maxDist) {
+-                            this->effects[i].base.x = baseX - maxDist;
+-                            this->effects[i].pos.x = 0.0f;
+-                        }
+-                        if (this->effects[i].base.x + this->effects[i].pos.x - baseX < -maxDist) {
+-                            this->effects[i].base.x = baseX + maxDist;
+-                            this->effects[i].pos.x = 0.0f;
+-                        }
+-                        if (this->effects[i].base.y + this->effects[i].pos.y - baseY > 50.0f) {
+-                            this->effects[i].base.y = baseY - 50.0f;
+-                            this->effects[i].pos.y = 0.0f;
+-                        }
+-                        if (this->effects[i].base.y + this->effects[i].pos.y - baseY < -50.0f) {
+-                            this->effects[i].base.y = baseY + 50.0f;
+-                            this->effects[i].pos.y = 0.0f;
+-                        }
+-                        if (this->effects[i].base.z + this->effects[i].pos.z - baseZ > maxDist) {
+-                            this->effects[i].base.z = baseZ - maxDist;
+-                            this->effects[i].pos.z = 0.0f;
+-                        }
+-                        if (this->effects[i].base.z + this->effects[i].pos.z - baseZ < -maxDist) {
+-                            this->effects[i].base.z = baseZ + maxDist;
+-                            this->effects[i].pos.z = 0.0f;
++                        if (effect->base.x + effect->pos.x - baseX > maxDist) {
++                            effect->base.x = baseX - maxDist;
++                            effect->pos.x = 0.0f;
++                        }
++                        if (effect->base.x + effect->pos.x - baseX < -maxDist) {
++                            effect->base.x = baseX + maxDist;
++                            effect->pos.x = 0.0f;
++                        }
++                        if (effect->base.y + effect->pos.y - baseY > 50.0f) {
++                            effect->base.y = baseY - 50.0f;
++                            effect->pos.y = 0.0f;
++                        }
++                        if (effect->base.y + effect->pos.y - baseY < -50.0f) {
++                            effect->base.y = baseY + 50.0f;
++                            effect->pos.y = 0.0f;
++                        }
++                        if (effect->base.z + effect->pos.z - baseZ > maxDist) {
++                            effect->base.z = baseZ - maxDist;
++                            effect->pos.z = 0.0f;
++                        }
++                        if (effect->base.z + effect->pos.z - baseZ < -maxDist) {
++                            effect->base.z = baseZ + maxDist;
++                            effect->pos.z = 0.0f;
+                         }
+                     }
+                 }
+                 break;
+ 
+             case 3: // reset, never reached
+-                this->effects[i].state = 0;
++                effect->state = 0;
+                 break;
+ 
+             default:

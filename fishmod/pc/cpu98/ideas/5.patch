@@ -1,0 +1,24 @@
+diff --git a/src/overlays/actors/ovl_En_Fishmod/fishmod_particles.c b/src/overlays/actors/ovl_En_Fishmod/fishmod_particles.c
+--- a/src/overlays/actors/ovl_En_Fishmod/fishmod_particles.c
++++ b/src/overlays/actors/ovl_En_Fishmod/fishmod_particles.c
+@@ -137,6 +137,7 @@
+ 
+ void EnFishmod_ParticlesUpdate(PlayState* play) {
+     Vec3f eye = play->view.eye;
++    s32 wasUnder = sUnder;
+     s32 i;
+ 
+     if (!EnFishmod_EyeIsSet(play)) {
+@@ -175,8 +176,10 @@
+ 
+     // specks (under water only): drift slowly; those that leave the ball round the camera come back elsewhere in it
+     if (!sUnder) {
+-        for (i = 0; i < SPECK_MAX; i++) {
+-            sSpecks[i].alive = false;
++        if (wasUnder) { // (just come up; above the water none are placed)
++            for (i = 0; i < SPECK_MAX; i++) {
++                sSpecks[i].alive = false;
++            }
+         }
+         return;
+     }

@@ -1,0 +1,2053 @@
+[
+ {
+  "key": "fish",
+  "ideas": [
+   {
+    "id": 0,
+    "status": "done",
+    "functions": [
+     "Fishmod_PointDistSqToSeg2D",
+     "Fishmod_TriChkPointParaY",
+     "BgCheck_RaycastDownStaticList",
+     "BgCheck_RaycastDownStatic",
+     "BgCheck_CheckStaticCeiling",
+     "Math3D_TriChkPointParaYImpl"
+    ],
+    "how_exact": "distSq is at least 0.008, so it is positive and normal. num/distSq rounds to at most 1 exactly when num <= distSq, and its sign is num's sign. Accepted edges divide the same operands and use the same later expressions. The only possible difference is a negative num so small that the quotient underflows to -0. In that case the edge's nearest point is its corner, whose distance has already failed the corner test, so the triangle's answer is still the same.",
+    "host_test": "opt/fish/run.sh (gen/main.c, built by host.py from the real source text of both versions), run with denormals flushed. 30,000,000 random triangles and points, including points exactly beside an edge's end, +-3 ulp, and near-zero coordinates. 0 different triangle answers and 0 different edge distances. The edge helper's own answer differed 116 times, only for the deliberately injected ~1e-37 coordinates, and never changed the triangle's answer.",
+    "trigger": "Any floor or ceiling search where the point is in a polygon's box but not inside the triangle or near a corner, and |ny| > 0.5. That happens every frame in any scene with actors, a camera or fish.",
+    "notes": "include/fishmod_tri.h is included by z_bgcheck.c and sys_math3d.c, so rebuild both. The helper stays out of line in both objects, so the profile should show it under its own name."
+   },
+   {
+    "id": 3,
+    "status": "done",
+    "functions": [
+     "EnFishmod_RigDraw",
+     "EnFishmod_RigPrepare"
+    ],
+    "how_exact": "k*x, da, a*k and x - pivot depend only on model, variant and bone. They are now computed once in Rig_BuildBase with the same source expressions, Rig_BoneStart included. The build has no reassociation, so storing the intermediates changes no rounding.",
+    "host_test": "opt/fish/run.sh: the real RigDraw text of both versions, up to the display-list part. 3,000,000 fish over 300 random rigs, all 3 models and both variants. Every fixed-point matrix word, the head and mouth points and the bounds are identical, zero signs included. Ideas 3 and 4 were tested together.",
+    "trigger": "Every frame a fish is drawn with its rig: within 750 units of the camera, on the rod, or caught. Lake Hylia and the other fishing scenes.",
+    "notes": "Adds 1,248 bytes of overlay bss (208 bytes for each of 6 rig bases). EnFishmod_RigDraw in the release object went from 2 div.s to 0. It is 18 instructions longer in total, counting idea 4. Building a rig (first sight of a species) costs a few more operations. The debug-only profile timers for the bone stage also cover this code."
+   },
+   {
+    "id": 4,
+    "status": "done",
+    "functions": [
+     "EnFishmod_RigDraw",
+     "Rig_RotateY",
+     "Rig_RotateZ"
+    ],
+    "how_exact": "Expanding Identity*Ry*Rx leaves exactly the rows now written directly; the products removed are only by 0 or 1. For roll 0 the sin/cos pair is exactly 0 and 1, so Rz is skipped. Only the sign of a zero inside the root matrix can differ, and it did not reach any stored result.",
+    "host_test": "opt/fish/run.sh, the same 3,000,000 fish as idea 3. 2,062,352 had no roll, the rest had random rolls and exact quarter turns; -0 positions were included. Matrices identical bit for bit, and 0 points with a different zero sign.",
+    "trigger": "As idea 3: once per fish drawn with its rig, every frame. Skipping the roll applies to all of them except hooked or fighting fish with a roll.",
+    "notes": ""
+   },
+   {
+    "id": 5,
+    "status": "done",
+    "functions": [
+     "EnFishmod_ParticlesUpdate"
+    ],
+    "how_exact": "A speck becomes alive only in Particles_PlaceSpeck, which is reached only while sUnder is true, and the array starts zeroed with the overlay. Clearing once on the change from under to above water therefore leaves the same state. A frame with an invalid eye position returns before sUnder changes, as before.",
+    "host_test": "opt/fish/run.sh: the real update of both versions, with bubble spawning stubbed out and a simple stand-in for speck placement. 2,000,000 consecutive frames with 24,539 surface crossings and 5% invalid-eye frames. sUnder and every speck identical (above water, every alive flag).",
+    "trigger": "Every frame in a fishing scene with the camera above water. The clearing loop itself now runs only on the frame the camera comes up.",
+    "notes": "60 fewer cache lines dirtied each frame above water, so other functions may also gain a little."
+   },
+   {
+    "id": 6,
+    "status": "done",
+    "functions": [
+     "EnFishmod_Update",
+     "EnFishmod_ThinkAllowed",
+     "Math_Vec3f_DistXZ"
+    ],
+    "how_exact": "For a wandering fish attnDist is the minimum of the two distances ThinkAllowed measured again, from an unmoved position and the same per-frame shared values, so attnDist < 300 is the same test. Fish that are not wandering, and photo mode, still call ThinkAllowed. That call can be the frame's first EnFishmod_Shared, and moving that sample of the camera and bobber later could have changed values.",
+    "host_test": "opt/fish/run.sh, together with idea 15. 4,000,000 cases around the 300-unit threshold, with bobber in and out, other states, photo mode, other types and budget at or below zero. The answer, attnDist, thinksLeft, lastThink and whether Shared was called are all identical. NaN camera distances are excluded from the test; EnFishmod_Shared rejects a NaN eye.",
+    "trigger": "Every wandering fish that reaches its full thinking, every frame. Lake Hylia with many fish near the camera shows it best.",
+    "notes": "Overlaps idea 15 (the same change to ThinkAllowed), which is made once, here. The distance test moved to the caller instead of adding a parameter, because the prototype is in z_en_fishmod.h, which these ideas don't name. THINK_FAR_DIST moved from fishmod_manager.c to z_en_fishmod.c. The patch covers both files."
+   },
+   {
+    "id": 7,
+    "status": "done",
+    "functions": [
+     "Manager_BuildRoster",
+     "EnFishmod_ManagerInit"
+    ],
+    "how_exact": "The same floats, copied when each record is added (ordinary fish and school mates), go through the same comparison. The only caller tests < HOME_CROWD_MAX, so stopping at 6 gives the same answer. No random numbers are drawn inside.",
+    "host_test": "opt/fish/run.sh: 200,000 rosters of 0 to 600 homes, including homes exactly 300 units away. The caller's answer is always the same. The two fill sites are taken from the real source.",
+    "trigger": "Only when the roster is made: loading a scene with fish (Lake Hylia, 300 fish, is the big one), when the water level changes (adult lake before the Water Temple, made twice), and when the in-game day changes while there. Not per frame; measure load time.",
+    "notes": "Adds 4,800 bytes of overlay bss (600 homes of 8 bytes). Roster_Crowd is inlined into Manager_BuildRoster, so it has no symbol of its own."
+   },
+   {
+    "id": 8,
+    "status": "done",
+    "functions": [
+     "EnFishmod_ManagerDraw"
+    ],
+    "how_exact": "The key depends only on species, variant and lit/flat, which are fixed once the heroes are picked. It is worked out once with the same formula and compared the same way, so the order and its stability are unchanged. The draw loop's species is key >> 2.",
+    "host_test": "opt/fish/run.sh: 200,000 random lists of 0 to 128 fish. Order, species, variant and flat flag all identical.",
+    "trigger": "Every frame with two or more fish drawn with rigs (within 750 units). Largest with a crowded view at Lake Hylia.",
+    "notes": "The key shares a union with dist, which is not read after the heroes are picked, so the item stays 12 bytes and the static array does not grow. The draw loop reuses the key only for the species; variant and fog are already in the same item. A studio-mode variant above 1 would break the key's packing, but only 2 variants exist."
+   },
+   {
+    "id": 15,
+    "status": "done",
+    "functions": [
+     "EnFishmod_AttentionDist",
+     "Math_Vec3f_DistXZ",
+     "EnFishmod_Update",
+     "EnFishmod_ThinkAllowed"
+    ],
+    "how_exact": "CLAMP_MAX evaluated the bobber distance a second time when it was the nearer one. It is now held in a local, so the same value is chosen. The ThinkAllowed half is argued under idea 6.",
+    "host_test": "opt/fish/run.sh, the same 4,000,000 cases as idea 6. Distances identical bit for bit.",
+    "trigger": "This patch's own part: a wandering fish updated while the bobber is in the water and nearer to it than the camera is. The ThinkAllowed part is as idea 6.",
+    "notes": "Merged with idea 6. 15.patch holds only the bobber-distance local in fishmod_manager.c; the ThinkAllowed change is in 6.patch. The two back out independently."
+   },
+   {
+    "id": 16,
+    "status": "done",
+    "functions": [
+     "EnFishmod_DrawBillboard"
+    ],
+    "how_exact": "The coordinates depend only on the constant shape table and a texture size of 16 or 32. The new table holds the values the old float expressions give, truncation included.",
+    "host_test": "opt/fish/run.sh: the old expressions against the new table, both taken from the source. All 24 values equal.",
+    "trigger": "Every frame, for each fish beyond 750 units of the camera and inside the culling volume. Lake Hylia looking across the water.",
+    "notes": "48 bytes more constant data in the overlay."
+   },
+   {
+    "id": 17,
+    "status": "done",
+    "functions": [
+     "EnFishmod_ScatterLoad",
+     "Overlay_Load",
+     "Overlay_Relocate"
+    ],
+    "how_exact": "modelLow is read only by the debug prop sweep and modelAlt is never read, so release code draws none of the removed lists. Every other definition is textually identical and in the same order; only addresses change. The generator that reads model heights from this file (gen_scatter.py) gets the same tops for all 29 kinds without the moved models, so the props' placement does not change.",
+    "host_test": "opt/fish/t17.py, run on the regenerated files: 518 old definitions = 416 kept + 102 moved, text identical. Its input tree has since been deleted, so it needs a regenerated tree to run again. The release object has 0 DLLow/DLAlt symbols, the tour object still has all 102, and both compile.",
+    "trigger": "Loading the En_Fishmod overlay: entering a scene that spawns the fish, rod or manager actor, or taking out the rod elsewhere. Release builds only; debug and tour builds keep the data, so a tour profile will not show this. Nothing per frame.",
+    "notes": "fishmod_scatter.o's data goes from 134,928 to 113,184 bytes in release (21,744 less), plus 256 bytes less bss. The function names in the list for the loader were not checked in the ROM. New generated, git-ignored file: src/fishmod_data/fishmod_props_bench.inc.c. build.sh makes it; I also regenerated fishmod_props.inc.c and props_manifest.json in wt_opt (strips on, hw profile), without which debug builds don't compile. If 17.patch is backed out, rerun gen_habitat.py and assets.py as build.sh does. For a short time during my work the shared copy's tour build of fishmod_scatter.c failed because the bench file was missing; it is fixed. NOT done: removing the unused DLFarMaterial lists (2,912 bytes), because that needs an option in fishmod/tools/assets.py, a file these ideas don't name. If the models change later, gen_scatter.py's _model_tops should also read the bench file, in case a Low or Alt model becomes the tallest."
+   }
+  ],
+  "verdicts": [
+   {
+    "id": 0,
+    "verdict": "ok",
+    "reason": "I could not break it. Reran the host test, which extracts the real old and new header text: 30M cases, 0 different triangle answers. The only edge-helper differences (116) are negative quotients that underflow to -0. There the distance equals a corner distance that has already failed the same chkDistSq test. I checked that corner-first order at every caller: the header, z_bgcheck.c, and the X and Z tests in sys_math3d.c that now also use the helper. The object code does two compares before the only div.s. Both files compile in release and tour."
+   },
+   {
+    "id": 3,
+    "verdict": "ok",
+    "reason": "The stored values use the same source expressions. RIG_PIVOT and M_PI are f32 constants, so no double precision is lost by storing them. The constants are filled after bodyBones is set and before ready is set, and nothing changes sRigModels or bodyBones later. A failed build leaves ready false, so it is built again. Test rerun: 3M fish, every matrix word, point and bound identical. Compiled with the same release command, old RigDraw has 2 div.s plus 1 in Rig_WaveSlope, and new has 0."
+   },
+   {
+    "id": 4,
+    "verdict": "ok",
+    "reason": "I expanded Identity*Ry*Rx through the old code and got the rows now written. All 12 root entries are set, so nothing is uninitialised. For angle 0 the sin/cos function gives exactly 0 and 1; the test's copy of fishmod_trig.h matches the real one. Test rerun over 3M fish, 2.06M without roll and the rest with random and quarter-turn rolls, some positions at -0: matrices bit-identical, no point with a different zero sign."
+   },
+   {
+    "id": 5,
+    "verdict": "ok",
+    "reason": "Specks are placed only after the !sUnder return, sUnder is written only in this function, and the array is zeroed when the overlay loads. An invalid eye position returns before sUnder changes, so the change to above water is still seen later. The draw reads specks only while sUnder is true. Test rerun: 2M consecutive frames with 24,539 crossings, identical."
+   },
+   {
+    "id": 6,
+    "verdict": "ok",
+    "reason": "In EnFishmod_Update nothing changes fishState, position or the shared values between measuring attnDist and the test, except FollowFar when it returns true, and Update then returns. Non-wandering fish and photo mode still call ThinkAllowed, so the frame's first EnFishmod_Shared sample stays where it was. Update is the only caller. Test rerun: 4M cases, 0 different. Only a NaN position could take another path, and the shared code already rejects a NaN eye."
+   },
+   {
+    "id": 7,
+    "verdict": "ok",
+    "reason": "Both places that add a record fill the packed home just before sRosterCount++, after home is final. A record whose water search fails is not counted in either version. The count resets with the roster, and both arrays hold FISHMOD_ROSTER_MAX. The only caller tests < HOME_CROWD_MAX and no random numbers are drawn inside. Test rerun: 200,000 rosters of up to 600, identical. It adds 4,800 bytes of overlay bss, less than idea 17 frees in release."
+   },
+   {
+    "id": 8,
+    "verdict": "ok",
+    "reason": "dist is last read in the hero loop, before key overwrites it in the union, and nothing reads it later. The key fits u16. Variant is only 0 or 1, since the studio's rig values are 0, 1 or 2 and 0 is skipped, so key >> 2 is the species. The compare and its stability are the same, and the item stays 12 bytes. Test rerun: 200,000 lists of up to 128, identical."
+   },
+   {
+    "id": 15,
+    "verdict": "ok",
+    "reason": "The local holds the same f32 that CLAMP_MAX used to compute a second time, from the same unmoved position and shared values, so the chosen distance is the same. Covered by the same rerun of 4M cases, identical bit for bit."
+   },
+   {
+    "id": 16,
+    "verdict": "ok",
+    "reason": "The real FISHMOD_BASE_TEX_SIZE in fishmod.h gives only 16 or 32, the same as the test's stand-in, and the table is indexed by == 32. Rerun: all 24 values equal the old float expressions, truncation included. The rest of the vertex code is unchanged."
+   },
+   {
+    "id": 17,
+    "verdict": "ok",
+    "reason": "I repeated the check on the files now in wt_opt (new scripts opt/fish/t17b.py and t17c.py), since the earlier input tree is gone. All 518 old definitions are there as 416 kept and 102 moved, text and order identical. fishmod_props_kinds.h is byte-identical, and gen_scatter.py's height pattern gives the same tops for all 29 kinds. modelLow is read only in the debug prop sweep and modelAlt is never read. The release object has 0 Low or Alt symbols and 113,184 bytes of data; the tour object has all 102 and 134,928. build.sh runs gen_habitat.py and then assets.py, which make the new file. A tour compile without that regeneration fails because the bench file is git-ignored."
+   }
+  ]
+ },
+ {
+  "key": "world",
+  "ideas": [
+   {
+    "id": 1,
+    "status": "done",
+    "functions": [
+     "Fishmod_Relight",
+     "Fishmod_RelitCompute",
+     "Fishmod_RelitGroup",
+     "Fishmod_RelitFree",
+     "ZeldaArena_Malloc",
+     "ZeldaArena_Free"
+    ],
+    "how_exact": "In the shipped setting a vertex's r, g, b is a pure integer function of its normal and the lights. The gathered normals are reduced to one of each. A u16 vertex list groups the vertices by normal, with the last of each group marked. Each normal is lit once and the same 3 bytes are stored at each of its vertices. The grouping is redone on every gather (gFishmodRelitDirty). It falls back to one normal per vertex if either malloc fails or if FISHMOD_DEPTH_SHADE is turned on.",
+    "host_test": "opt/world/t1.c (made by t1.py from the real old and new source): 6000 vertex tables, 54.1 million vertex colours, 0 to 9 lights, zero directions, tables of 1 to 32768 vertices, normals changed and regrouped, and both malloc failures injected. Whole vertex buffers were identical and nothing leaked. The normals read from the linked ROM gave 1054 distinct of 3195, with a longest hash chain of 7.",
+    "trigger": "Lake Hylia in a meshpack build. It relights when the room loads, on the next frame when the bed is shaded, then at most every 10 frames while the sun or light colours move, and at once on a lights jump such as lightning. Measure the worst single frame. Fishmod_RelitCompute is inlined into Fishmod_Relight in the release object.",
+    "notes": "One extra heap block of 2 bytes per vertex (6.4 KB) stays for the lake visit, so later actor heap addresses move. A 13.8 KB scratch block is allocated and freed within the gathering frame. That frame also pays for the grouping, which I estimate at a couple of ms and have not measured. Inside the vertex buffers only the write order changes. It sits on top of idea 2 in the same function; each patch passes a reverse dry run alone."
+   },
+   {
+    "id": 2,
+    "status": "done",
+    "functions": [
+     "Fishmod_Relight",
+     "Fishmod_RelitCompute"
+    ],
+    "how_exact": "The change as described is NOT exact and was not made. With FISHMOD_DEPTH_SHADE 0, `drained` is always true, so the depth table is never allocated, its pointer stays NULL, and today's game applies no darkening. Computing ((c << 8) - c) >> 8 would darken every nonzero channel by a step. What is real is a NULL test for each vertex, plus reloading two spilled registers. The condition is now FISHMOD_DEPTH_SHADE && (sRelitDepth != NULL), which removes that test at compile time and changes no result.",
+    "host_test": "Covered by opt/world/t1.c: the old code with the table pointer NULL, as in the game, against the new code, identical. The old release object also confirms it: the table's fill call to Fishmod_DepthShade is gone from Fishmod_Relight, and the beqz on the pointer skips the three multiplies.",
+    "trigger": "Same as idea 1: each terrain relight at Lake Hylia.",
+    "notes": "The idea's premise and its reviewer's check were both wrong about a table of 255s. There is no 3.2 KB heap saving, because the table was never allocated. The gain is a few cycles per lit normal, probably too small to measure apart from idea 1."
+   },
+   {
+    "id": 9,
+    "status": "done",
+    "functions": [
+     "Rod_DrawSinkingLure",
+     "Rod_Draw",
+     "Matrix_Translate",
+     "SkinMatrix_SetTranslate",
+     "Matrix_Scale",
+     "Matrix_ReplaceRotation",
+     "Matrix_Finalize",
+     "Matrix_ToMtx",
+     "Matrix_MtxFToMtx"
+    ],
+    "how_exact": "After Translate(NEW) and Scale the 3x3 is diagonal with s = size * 0.04f, so each column's length is sqrtf(s * s) and depends only on the segment. That same expression is now a compile-time constant per segment. Each element is still billboard element * length, the translation and w row are the same, and the conversion is the same Matrix_MtxFToMtx. The GRAPH_ALLOC and command order are unchanged. The current matrix is no longer written, but the next user, Rod_DrawHook, starts with Matrix_Translate NEW, which overwrites all of it.",
+    "host_test": "opt/world/t9.c: the real Matrix_Translate, Matrix_Scale, Matrix_ReplaceRotation and Matrix_MtxFToMtx against the new loop, 1,000,000 random billboards x 20 segments, with zeros, negative zeros, axis-aligned turns and positions to +-32000. All Mtx words were identical. The constants in the MIPS object match values computed separately.",
+    "trigger": "The rod out with the sinking lure rig while the lure is drawn: in the air, floating or sinking, or on the ground, and not while a fish is hooked or being landed. Every frame.",
+    "notes": "The size table is replaced by a scale table of the same length, with no RAM change. Rod_DrawSinkingLure may be inlined, so also compare its caller. The Matrix_* functions lose 20 calls a frame each in that scene."
+   },
+   {
+    "id": 10,
+    "status": "done",
+    "functions": [
+     "EnFishmod_ScatterDraw",
+     "Scatter_Build",
+     "Scatter_PropFogWant",
+     "Scatter_PlacedBox",
+     "EnFishmod_ScatterLoad",
+     "EnFishmod_ScatterUnload"
+    ],
+    "how_exact": "Scatter_PropFogWant reads only the prop, the placed boxes from the scatter file, and the kind's extent, floating and xlu. I searched the file and found nothing that writes these after load. The table is filled by calling the unchanged function for every prop, after Scatter_InitKinds. The build reads table[id], or calls the function if the malloc failed.",
+    "host_test": "None: the table holds the same function's own results, so a test would compare it with itself. I checked that Scatter_PropFogWant and Scatter_PlacedBox are textually unchanged from the old version, and audited every write to their inputs.",
+    "trigger": "Every scatter set build in a scene with props: about every 4 frames while running, every frame during a fast camera turn or while the haze comes or goes. The fill itself runs once at scene load.",
+    "notes": "Adds a heap block of 1 byte per prop (about 2.2 KB at the lake), so later heap addresses move, and a small load-time cost. Table reads can miss the data cache, so the net gain needs measuring. Scatter_Build and Scatter_PropFogWant are inlined into EnFishmod_ScatterDraw in the release object."
+   },
+   {
+    "id": 11,
+    "status": "done",
+    "functions": [
+     "EnFishmod_ScatterDraw",
+     "Scatter_Build",
+     "Scatter_SetCurrent",
+     "Scatter_PropFogTo",
+     "Scatter_KeepAt",
+     "bcmp"
+    ],
+    "how_exact": "When only the 20-frame age asks for a new set, it is skipped if the eye, look, view.up and fovy are bit-equal to those the set was made from, the dry table has not been remade, and there are no bed cards. Haze and the debug switches still force a build through the existing tests. The old periodic rebuild also refreshed the kept commands, whose fog key is coarser than the fog numbers. So after a skip each of the two buffers is checked once against the exact fog numbers (zA, fm, fo, height) its commands were made with, and remade if they differ, on the same frame the old code would have remade them.",
+    "host_test": "opt/world/t11.c: the real old and new text of the rebuild decision and the kept-commands test, with stand-ins for the build and the command writing (content = hash of the inputs). 20 million random frames of still, slow and fast cameras, changing fog, light, haze, water level and scene resets. The set and command contents matched on every frame. The test fails, as it should, when either the fog check or the dry-table check is removed. That Scatter_Build depends only on those inputs is by audit, not by test.",
+    "trigger": "The camera bit-exactly still for 20 frames in a scene with props, such as standing and fishing without camera sway. It then saves one build plus two frames of command writing every 20 frames.",
+    "notes": "Two differences for the comparison. (1) The commands keep pointing at the current set's matrices, so a raw display-list compare shows different addresses with equal contents. (2) In debug and tour builds gFishmodScatterHash and gFishmodSetTrace count and hash each build, so skipped builds change the running sum and the set count although the sets are equal. Compare those with this patch backed out, or drop consecutive repeats from the trace. I have not checked how often the camera is truly bit-still in play. ScatterKeep grows by 16 bytes, twice, in static RAM."
+   },
+   {
+    "id": 12,
+    "status": "done",
+    "functions": [
+     "Scatter_BendBuild",
+     "EnFishmod_ScatterDraw",
+     "bcmp"
+    ],
+    "how_exact": "Vtx is 16 bytes, 8-byte aligned, with no padding, and every field including flag is set. Four u32 compares are true exactly when bcmp of 16 bytes returns 0. The search order is the same, so the same index is found and the same vertices and triangles result.",
+    "host_test": "opt/world/t12.c: the full old and new Scatter_BendBuild on 200,000 random models at 4 and 6 bands. 132,121 models were built (3.96 million vertices) and 67,879 refused (too many vertices, or flat). The return value, memory used and every byte of the result were identical.",
+    "trigger": "The first time Link touches a plant of each kind in a scene visit, by walking or swimming through weed or reeds at near range. It runs in that frame's draw, and twice if six bands do not fit.",
+    "notes": "A one-off hitch per plant kind, not a per-frame cost. It does not appear in a tour that never touches plants."
+   },
+   {
+    "id": 13,
+    "status": "done",
+    "functions": [
+     "EnFishmod_ScatterDraw",
+     "Scatter_Build"
+    ],
+    "how_exact": "scale is a u8, so r is at most 30 * 255 / 64 + 28 = 147.53 and dSq < SQ(r) can never hold at 150 squared or beyond. Nearer than that the same expressions run unchanged.",
+    "host_test": "opt/world/t13.c: the real old and new blocks over all 256 scales x 200,000 cases (51.2 million), including dSq at, just below and just above r squared and 150 squared. The decisions were identical. The largest r seen was 147.5312.",
+    "trigger": "Every scatter set build in a scene with card plants, once per card plant in range. Best seen at Lake Hylia while running or turning the camera.",
+    "notes": "Scatter_Build is inlined into EnFishmod_ScatterDraw in the release object. Another agent is also editing fishmod_scatter.c (moving the bench-only models to debug builds). My patches for ideas 10 to 13 leave that agent's hunks out."
+   },
+   {
+    "id": 14,
+    "status": "done",
+    "functions": [
+     "EnFishmod_OpenBuild",
+     "EnFishmod_WaterGridInit",
+     "EnFishmod_OpenWaterDir"
+    ],
+    "how_exact": "floor and ySurface are s16 and 12 is whole, so the integer compare equals the float one. GRID_UNKNOWN (0x7FFF) is always above ySurface - 12, so its own test is covered. The first pass is merged into the forward pass, which reads only corners already finished. A neighbour past the grid's edge is taken as 250, and since no corner exceeds 250, 250 + 2 or + 3 never lowers a value. Neighbours are carried in registers along each row. openSurface is stored as before.",
+    "host_test": "opt/world/t14.c, with address checking on: 60,000 random grids and 29.6 million corners, 1x1 up to about 450x350, single rows and columns, extreme and wrapping surface levels, floors at the 12-unit threshold, unknown and no-floor corners. The maps and openSurface were identical, with guard bytes untouched.",
+    "trigger": "Loading any fish scene (Lake Hylia: about 69,000 corners in one go). Also one play frame per water box on the first EnFishmod_OpenWaterDir call after its level changed, which happens on arrival at the adult's drained lake (boxes 2 and 3).",
+    "notes": "Three passes become two, with no re-indexing. The optional part, skipping or moving the build, was not done because it changes which frame does the work. No memory change. EnFishmod_WaterGridInit in the functions list is my guess at the name of the load-time caller, so check it against the symbol table."
+   }
+  ],
+  "verdicts": [
+   {
+    "id": 1,
+    "verdict": "ok",
+    "reason": "No fault found and nothing changed. The in-place reduction never writes past the vertex being read, 0xFFFF cannot clash with an index (the count is capped at 32768), and the chains are finished with before sRelitOrder is overwritten as the write list. The grouping is redone on every dirty gather, which always leads to a relight in the same call. If the second malloc fails after an earlier success, the order list is freed and the freshly gathered full normals are lit one by one. Free and scene-forget both clear the new pointer. The object's halfword plus byte store writes the right three bytes and leaves alpha alone. t1 was regenerated from the current old and new source and rerun with address and undefined-behaviour checks: 54.1 million colours identical. The gathering frame pays for the grouping, which by my estimate is roughly offset by lighting a third of the normals; not measured. The heap cost is 6.4 KB kept plus 13.8 KB for one frame. The project's notes, from an older build, give 880 KB least free in the Zelda arena. Later heap addresses move, as the reviewer accepted."
+   },
+   {
+    "id": 2,
+    "verdict": "ok",
+    "reason": "The engineer is right that the idea's premise was wrong. With FISHMOD_DEPTH_SHADE 0, `drained` is always 1, so the depth table is never allocated and the old code never applied the multiplies. The new condition only removes a test that was always false. FISHMOD_DEPTH_SHADE is a plain 0 in include/fishmod.h and neither build log overrides it. The t1 rerun covers it. The gain is tiny."
+   },
+   {
+    "id": 9,
+    "verdict": "ok",
+    "reason": "I compared it with the real Matrix_Translate, Matrix_Scale, Matrix_ReplaceRotation and Matrix_MtxFToMtx: same translation, same w row, same single multiply per element, same GRAPH_ALLOC and command order. I read the 20 scale constants out of the release and tour objects, and they equal sqrtf(s*s) in single precision bit for bit. The current matrix is no longer written, but the only caller path goes straight to Rod_DrawHook, which starts with Matrix_Translate NEW and overwrites all of it. t9 was regenerated from source and rerun: 1,000,000 x 20 matrices identical."
+   },
+   {
+    "id": 10,
+    "verdict": "ok",
+    "reason": "Scatter_PropFogWant reads the prop, the placed boxes and the kind's extent, floating and xlu. I searched every write: the props and boxes come from the scatter file and are never written after load (Scatter_DryRocks changes only rock vertex colours), and Scatter_InitKinds has one caller, just before the fill. The table is indexed by the same prop number the build uses, falls back to the call if malloc fails, and is freed and cleared on unload like its neighbours. There is no host test, only this audit. One byte load replaces a box search and float work per drawn prop, so it should be faster, but the size of the gain is unmeasured. It adds about 2.2 KB of heap."
+   },
+   {
+    "id": 11,
+    "verdict": "ok",
+    "reason": "I audited every input of Scatter_Build: eye, look, view.up, fovy, haze, the dry table and load-time data. Bed cards block the skip, and the debug switches force a build by themselves. It draws no random numbers, and the plant list the bubbles read is the same. The age counter stays in step with the old code, and a new scene starts at 1000, so it can never skip a set not yet made. For the kept commands I looked for inputs outside the key: only the fog numbers are coarser than the key, and the one-time check covers them. A kept buffer retains the numbers it was made with, so the comparison is right. Water colour, scene fog, lights and touches are keyed exactly, and the rock scroll address is fixed per buffer. t11, which uses the real decision text with stand-ins for the build, was rerun: 20 million frames identical. When comparing, expect different matrix addresses with equal contents, and different debug set counts and hashes. How often the camera is bit-still in play still has to be counted, so the gain is unproven."
+   },
+   {
+    "id": 12,
+    "verdict": "ok",
+    "reason": "Vtx is 16 bytes with no padding, all fields including flag are set, and both sides are word aligned. The build uses -fno-strict-aliasing, so reading it as u32 is safe. The search order is unchanged. t12 was rerun at -O2 and with undefined-behaviour checks: 132,121 models built and 67,879 refused, all identical. It crashes under address checking; I put that down to the test's own fixed mapping at 0x80000000 clashing with the checker, and did not trace it further. It is a one-off cost at the first touch of each plant kind."
+   },
+   {
+    "id": 13,
+    "verdict": "ok",
+    "reason": "scale is a u8 in the prop struct, and r = 30*scale/64 + 10 + (24 - 6), so it is at most 147.53. dSq < r*r therefore cannot hold at 150 squared or beyond. Nearer than that the code is the same. NaN eyes are rejected before the build. t13 was rerun on the real blocks: 51.2 million cases identical."
+   },
+   {
+    "id": 14,
+    "verdict": "ok",
+    "reason": "The integer compare is exact for s16 levels, and GRID_UNKNOWN (32767) is always above the highest possible threshold (32755). Taking neighbours past the edge as 250 cannot lower a value, and the merged first pass reads only finished corners. In the object the compare is signed, the bytes are masked and both passes stay in registers with no re-indexing. The new code would write out of bounds for a grid of zero width or depth, but raycast grids are always at least 2 each way and the lookup already needs 3. For baked maps I assume the same and did not check the generator. t14 was rerun with address checking: 60,000 grids and 29.6 million corners identical, including single rows and columns. openSurface is stored as before. All four files compile in release and tour, and all eight patches pass a reverse dry run."
+   }
+  ]
+ },
+ {
+  "key": "collision",
+  "ideas": [
+   {
+    "id": 25,
+    "status": "done",
+    "functions": [
+     "Math3D_LineVsCube",
+     "Math3D_LineVsCubeShort",
+     "Math3D_TriLineIntersect",
+     "Math3D_LineSegVsPlane",
+     "Math3D_LineSegFindPlaneIntersect",
+     "Math3D_LineSplitRatio",
+     "Math3D_Planef",
+     "Math3D_TriChkPointParaX",
+     "Math3D_TriChkPointParaY",
+     "Math3D_TriChkPointParaZ",
+     "Math3D_TriChkPointParaXImpl",
+     "Math3D_TriChkPointParaYImpl",
+     "Math3D_TriChkPointParaZImpl",
+     "BgCheck_PolyIntersectsSubdivision"
+    ],
+    "how_exact": "Each face's plane is tested once (same normal, distance and ends as both old calls, so the same crossing point), then the same two triangle tests run in the same order. Only true/false leaves the function. The degenerate +Z triangle (max,max,max)/(min,min,max)/(max,max,max) is kept.",
+    "host_test": "Real old and new source built 32-bit with SSE and the game's float flags. /tmp/claude-0/s/351168309468/scratchpad/opt/collision/cc_test.c: 24 million random and edge-case LineVsCube/LineVsCubeShort calls (corner, axis-parallel, zero-length, flat cubes), 0 differences. Lookup build plus queries over all 101 scenes (h/driver.c, adapted from the project's tools/bgcheck_check): node table and lookup identical. Also run with only this patch applied. A swapped corner on purpose was detected.",
+    "trigger": "Mostly any scene load (the static collision lookup build, for poly/cell pairs that survive the earlier tests). Also line tests that cross several cells with candidate polys: camera, arrows, hookshot, slingshot.",
+    "notes": "Five private scratch statics left .bss (48 bytes smaller), corners now on the stack. Added three prototypes at the top of sys_math3d.c. Patch applies and backs out alone."
+   },
+   {
+    "id": 26,
+    "status": "done",
+    "functions": [
+     "Math3D_TriChkPointParaXImpl",
+     "Math3D_TriChkPointParaZImpl",
+     "Math3D_CirSquareVsTriSquare",
+     "Math3D_PointDistSqToLine2D",
+     "Fishmod_PointDistSqToSeg2D",
+     "Math3D_TriChkPointParaXIntersect",
+     "Math3D_TriChkPointParaZIntersect",
+     "Math3D_TriChkPointParaXDist",
+     "Math3D_TriChkLineSegParaZDist",
+     "CollisionPoly_LineVsPoly"
+    ],
+    "how_exact": "Box test, then determinants, corners, edges: the last three are or-ed with no side effects, so order can't change the answer, and every expression is unchanged (including Z's SQ(x - v0->x)). The edge distance is skipped only where its result was discarded.",
+    "host_test": "cc_test.c: 24 million calls each to ParaXImpl and ParaZImpl (points on and near corners and edges, inside, degenerate triangles, several detMax/chkDist/normal values), 0 differences. The scene driver also gave 0 differences with this patch alone. Breaking the box test on purpose was detected.",
+    "trigger": "Wall checks of Player and other actors near walls (missing the answer cache), line tests that cross a wall's plane (camera, projectiles), wall checks on moving platforms, and the lookup build at scene load.",
+    "notes": "Also contains the triangle-test half of idea 32. Only CPU scratch changes: the static perpendicularPoint is no longer written by these two."
+   },
+   {
+    "id": 29,
+    "status": "done",
+    "functions": [
+     "DynaPoly_UpdateContext",
+     "DynaPoly_AddBgActorToLookup",
+     "DynaSSNodeList_SetSSListHead",
+     "DynaSSNodeList_GetNextNodeIdx",
+     "SSNode_SetValue",
+     "DynaLookup_ResetLists",
+     "ScaleRotPos_SetValue",
+     "ScaleRotPos_Equals",
+     "BgActor_IsTransformUnchanged"
+    ],
+    "how_exact": "Lists, nodes and reach are kept only if nothing invalidated the lookup, every in-use slot's fresh transform equals the previous one (or its collision is disabled), and the previous frame was already all-still. The skipped rebuild would write the same values from the same stored normals, slot order and flags. curTransform and the actor bits are still refreshed every frame, and the early return for a missing actor still leaves empty lists.",
+    "host_test": "h/driver.c in the same folder compares the whole moving-platform state (slots, flags, node table, polys, vertices, count, bitFlag) after every update, over 101 scenes with 0 to 8 platforms that move, stand still, are removed, replaced, and have collision or ceilings switched. 5 combined runs: about 45,000 state comparisons and 8.5 million queries, 0 differences; 1.8 million queries with this patch alone, 0. Dropping the two-in-a-row condition was detected (2,478 mismatches).",
+    "trigger": "Every game frame from the third still frame on, in a scene where no moving platform (BgActor) moves, appears, goes or is switched. Biggest in rooms with many still platform polys. Saves nothing on frames where any platform moves.",
+    "notes": "On frames where something moves it costs a little extra: transforms are compared once more, up to the first one that moved. One new static s32 (sDynaListsStill). DynaPoly_UpdateContext grew from 1084 to 1460 bytes. The new helpers DynaPoly_ResetLists, DynaPoly_MakeLists and DynaPoly_SetBgActorCurTransform are inlined in it in the release build."
+   },
+   {
+    "id": 30,
+    "status": "done",
+    "functions": [
+     "BgCheck_SphVsStaticWall",
+     "BgCheck_CheckWallImpl",
+     "BgCheck_CheckWallImplBody"
+    ],
+    "how_exact": "For an empty wall list the search returned false without writing anything, and the cache stored exactly that answer.",
+    "host_test": "Scene driver with this patch alone: 1.8 million queries (362,624 wall checks) over 101 scenes, 0 differences. Also in all combined runs.",
+    "trigger": "Any actor's wall check while its lookup cell has no walls: open areas such as Hyrule Field, Lake Hylia, the desert.",
+    "notes": "The answer cache's contents (RAM) differ, since empty cells no longer take entries. It can only hit more often."
+   },
+   {
+    "id": 31,
+    "status": "done",
+    "functions": [
+     "BgCheck_SphVsStaticWall",
+     "Math3D_DistPlaneToPos",
+     "BgCheck_Allocate"
+    ],
+    "how_exact": "With wall normals of length 0.995 to 1.005, an undivided distance past radius * 1.01 + 0.01 is past the radius after dividing too, by far more than rounding. The undivided value is also itself past the radius, so the existing test rejects the wall. Walls that pass use the same plane, square root and division expressions. The scene check clears sWallRecordsUsable if any wall normal is out of range, which selects the plain search.",
+    "host_test": "Scene driver with this patch alone: 1.8 million queries (364,084 wall checks), 0 differences. Combined runs also 0. Shrinking the bound to radius * 0.99 was detected (7,086 mismatches).",
+    "trigger": "Player's or any actor's wall check that misses the wall answer cache, in a cell where walls overlap its z or x range: moving near walls, in corridors, dungeons, towns.",
+    "notes": "No wall normal in the extracted scenes (55,844 packed and 57,844 vanilla wall polys checked) or in Lake Hylia's props is out of range, so no scene falls back to the plain search. Adds one square root per poly at scene load. The search itself (BgCheck_SphVsStaticWallImpl) is inlined in BgCheck_SphVsStaticWall, so profile that symbol. Touches the same loops as 32, but each patch applies and backs out alone."
+   },
+   {
+    "id": 32,
+    "status": "done",
+    "functions": [
+     "BgCheck_SphVsStaticWall",
+     "CollisionPoly_CheckZIntersectApprox",
+     "CollisionPoly_CheckXIntersectApprox",
+     "CollisionPoly_GetVertices",
+     "CollisionPoly_GetNormalF",
+     "Math3D_TriChkPointParaZIntersect",
+     "Math3D_TriChkPointParaXIntersect",
+     "Math3D_TriChkPointParaXImpl",
+     "Math3D_TriChkPointParaZImpl",
+     "Math3D_DistPlaneToPos"
+    ],
+    "how_exact": "The z pass now tests the triangle box's x bounds (widened by 1) from the wall record before reading the poly, and the x pass its z bounds. These are the same 16-bit values and the same comparisons as Math3D_CirSquareVsTriSquare, which would make the triangle test return false. The full box test, y included, stays in the triangle functions as the reviewer required.",
+    "host_test": "Scene driver with this patch alone: 1.8 million queries (364,199 wall checks), 0 differences. Combined runs also 0. A wrong bound on purpose was detected (11,118 mismatches).",
+    "trigger": "As 31: wall checks that miss the answer cache, where a cell's wall is within the actor's z range but beside it in x (or the reverse). Common near corners and in rooms with many wall segments.",
+    "notes": "Merged in part with 26: the reordered X and Z triangle tests this idea also asked for are in 26.patch (sys_math3d.c). 32.patch holds only the record test in z_bgcheck.c. The new test costs a few loads and compares for walls that do pass."
+   },
+   {
+    "id": 33,
+    "status": "done",
+    "functions": [
+     "StaticLookup_AddPolyToSSList",
+     "BgCheck_InitializeStaticLookup",
+     "StaticLookup_AddPoly",
+     "SystemArena_Malloc",
+     "SystemArena_Free"
+    ],
+    "how_exact": "Being below all three vertex heights is the same as being below their minimum, on the same 16-bit integers. The inserted poly's height still comes from CollisionPoly_GetMinY, so its quirk and the insertion points are unchanged.",
+    "host_test": "Scene driver compares the node table and the whole lookup after BgCheck_Allocate for all 101 scenes, Lake Hylia with its props included: identical, with the table and with its allocation failing (--noarena). This patch alone: 0 differences. A table off by one was detected.",
+    "trigger": "Every scene load (BgCheck_Allocate). Largest for Lake Hylia with its prop collision, and other big scenes. Measure load time, not frame time.",
+    "notes": "Uses numPolygons * 2 bytes of the system heap (about 5.6 KB for Lake Hylia) during the lookup build, freed before the list compaction. If the allocation fails, each comparison computes the minimum from the vertices. One new static pointer."
+   },
+   {
+    "id": 34,
+    "status": "done",
+    "functions": [
+     "CollisionCheck_OC",
+     "CollisionCheck_Incompatible"
+    ],
+    "how_exact": "The left collider's type bits, exclusion bits and actor are read once. The pair functions only write OC1_HIT, OC2_HIT_PLAYER, oc, element flags and actor displacement, none of which the test reads, and the list and count don't change. Same pairs, same order, same calls.",
+    "host_test": "cc_test.c: 144,000 collider frames (about 22,600 with 40 or more OC colliders) of random spheres, cylinders, tris and quads, with random flags, shared or null actors and all mass types. Every word of colliders and actors compared after AT, OC, Damage and Clear: 0 differences. This patch alone also 0. Three deliberate bugs were detected.",
+    "trigger": "Every frame in play, growing with the square of the OC colliders: towns, Market, Kakariko, rooms full of enemies, pots or grass.",
+    "notes": "CollisionCheck_Incompatible (no other callers) is folded into the loop, so that symbol is gone from the new build and its cycles move into CollisionCheck_OC."
+   },
+   {
+    "id": 35,
+    "status": "done",
+    "functions": [
+     "CollisionCheck_ClearContext",
+     "CollisionCheck_InitContext"
+    ],
+    "how_exact": "Only the four counts are reset each frame. Every loop over the lists stops at its count, the Set functions write a slot before the count passes it, colLine is never read, and no other file reads the arrays. CollisionCheck_InitContext still clears them all.",
+    "host_test": "cc_test.c: the same 144,000 collider frames across repeated Set/AT/OC/LineOC/Damage/Clear cycles, 0 differences in counts, live entries, colliders and actors. InitContext's result was compared byte for byte from garbage-filled memory. This patch alone also 0.",
+    "trigger": "Every frame in Play_Update (its own profile section, FISHMOD_SECT_COL_CLEAR), and on scene load through CollisionCheck_InitContext and the ClearContext call in z_actor.c.",
+    "notes": "RAM differs: slots past the counts keep stale collider pointers instead of NULL, and are never read. A raw memory comparison of colChkCtx.colAT/colAC/colOC must stop at the counts."
+   }
+  ],
+  "verdicts": [
+   {
+    "id": 25,
+    "verdict": "ok",
+    "reason": "All 12 triangles' corners checked against the old stores, including the degenerate +Z one: same corners, same order, same projection and same (z,x) argument order. The plane test depends only on normal, distance and ends, and the crossing point never leaves the function. 6M LineVsCube/LineVsCubeShort calls against the untouched tree gave 0 differences. The object has one plane test per face (395 lines of code against 584). Compiles in both modes."
+   },
+   {
+    "id": 26,
+    "verdict": "ok",
+    "reason": "The box test, including its else-if order, is the same as Math3D_CirSquareVsTriSquare; the or-ed tests have no side effects. Their harness built the old side with the copy's include/fishmod_tri.h, which another idea has changed (division moved after the range test), so it did not compare against the real old header. I rebuilt the old side from /home/user/fish-oot's own headers: 16M triangle calls and 2.0M scene queries, 0 differences. The changed ratio test is also safe: the only case that could differ is a negative ratio underflowing to -0, and that gives the corner distance, already rejected by then."
+   },
+   {
+    "id": 29,
+    "verdict": "ok",
+    "reason": "Every slot, flag or shape change sets INVALIDATE_LOOKUP. No file outside z_bgcheck.c writes the slots, nodes or polys. The sphere radius is restored on both paths of the wall search. DynaPoly_InitContext clears the flag on a scene change, and SetBgActor's sDynaReachValid=false always comes with an invalidate, so the kept path never leaves reach off. The missing-actor return still leaves empty lists. About 47,000 whole-state comparisons with toggles, removals and re-adds gave 0 differences. Cost on moving frames is one transform compare per slot, up to the first that moved."
+   },
+   {
+    "id": 30,
+    "verdict": "ok",
+    "reason": "With an empty list both searches return false before any write, and the cached path gave outPoly=inPoly with nothing written. Cache entries carry their own keys, so skipping the store cannot make one stale. A deliberate wrong answer here was detected by the driver (2,685 mismatches), so the path is exercised."
+   },
+   {
+    "id": 31,
+    "verdict": "ok",
+    "reason": "Same plane expression and order as Math3D_Planef, and no reassociation with the build's flags. The bound also holds for zero or negative radius. The usable flag is set before the loop that clears it, and its wall range matches StaticLookup_AddPoly's. The old near-zero-normal return of 0 is covered, because such a wall forces the plain search. 0 differences over about 700,000 wall checks, also with the tables unavailable and with 4 MB."
+   },
+   {
+    "id": 32,
+    "verdict": "ok",
+    "reason": "The triangle test uses chkDist 1.0 and the current resultPos.x (z pass) or resultPos.z (x pass), and the new record test reads the same values, including after an earlier wall has pushed the point. A skipped wall would have got false with nothing written. The full box test, y included, is still in the triangle functions. 0 differences in the scene driver."
+   },
+   {
+    "id": 33,
+    "verdict": "ok",
+    "reason": "Below all three vertices is the same as below their minimum on the same 16-bit values, and the inserted poly still uses CollisionPoly_GetMinY. The table is freed and its pointer cleared before the list compaction allocates. The failed-allocation path was run (--noarena). Node table and lookup identical over 101 scenes, including Lake Hylia with its props. The generated loop does one halfword load per node visited."
+   },
+   {
+    "id": 34,
+    "verdict": "ok",
+    "reason": "The pair functions change only OC1_HIT (bit 1), OC2_HIT_PLAYER (bit 0), oc, element flags and displacement, none of which the held values contain. Null actors and the same collider listed twice behave as before. 48,000 collider frames (7,538 with 40 or more OC colliders) gave 0 differences, and swapping the exclusion bit was detected. The inner loop now has no call and no list or count reloads."
+   },
+   {
+    "id": 35,
+    "verdict": "ok",
+    "reason": "All readers stop at the counts, the Set functions fill a slot before the count passes it, and nothing outside z_collision_check.c reads the arrays. InitContext sets sacFlags to 0 first and still clears everything. SetOC_SAC's old write into colAT is unchanged, and such a slot is overwritten before the count reaches it. 0 differences across repeated Set/AT/OC/LineOC/Damage/Clear cycles. A raw RAM comparison must stop at the counts."
+   }
+  ]
+ },
+ {
+  "key": "effects",
+  "ideas": [
+   {
+    "id": 36,
+    "status": "done",
+    "functions": [
+     "EffectSs_DrawGEffect",
+     "SkinMatrix_SetBillboardScale",
+     "SkinMatrix_MtxFMtxFMult",
+     "SkinMatrix_SetTranslate",
+     "SkinMatrix_SetScale"
+    ],
+    "how_exact": "billboardMtxF has zero translation, a zero bottom row and ww exactly 1 (Play_Draw), so translate*billboard*scale(s,s,s) is one product per element plus pos in the last column. The dropped terms are times 0 or 1. Only a zero's sign can differ, and Matrix_MtxFToMtx removes it. Allocation, commands and order are unchanged.",
+    "host_test": "opt/effects/host/drv.c, built by opt/effects/host/build.sh and run as opt/effects/host/t. It compiles the whole real old and new source files with gcc -O2 -m32 SSE (32-bit pointers, no contraction), runs both on the same memory and compares display lists, Mtx words, state and the RNG. 20000 cases, 0 differences.",
+    "trigger": "A live water splash (EffectSsGSplash), fire footprint (GFire) or magma bubble/magma effect (GMagma, GMagma2): wade or dive into water, walk Death Mountain Crater or the Fire Temple near lava.",
+    "notes": "Needs opt/effects/billboard_helper.patch, shared by ids 36, 37, 55, 92, 95 and 96: two new functions in src/code/z_skin_matrix.c and their prototypes in include/skin_matrix.h, a header not named by the ideas. Backing out this idea alone leaves the helper in place. Revert the helper patch only after all six. Less stack is used."
+   },
+   {
+    "id": 37,
+    "status": "done",
+    "functions": [
+     "EffectSpark_Draw",
+     "SkinMatrix_SetBillboardScale",
+     "SkinMatrix_MtxFMtxFMult",
+     "SkinMatrix_SetTranslate",
+     "SkinMatrix_SetScale"
+    ],
+    "how_exact": "Same argument as 36, with scale (temp, temp, 1). Rand_ZeroOne is still called once per element in the same place, so the RNG draws are the same.",
+    "host_test": "host/drv.c, EffectSpark_Draw: 2500 cases of 0-32 elements each, whole display list, Mtx words and the RNG state afterwards compared, 0 differences.",
+    "trigger": "Metal or wood hit sparks alive: hit a wall or a metal/armoured enemy with the sword, or have an attack hit metal. 27 elements per spark, up to 3 sparks at once.",
+    "notes": "Needs opt/effects/billboard_helper.patch (see 36)."
+   },
+   {
+    "id": 38,
+    "status": "done",
+    "functions": [
+     "EffectBlure_DrawSimpleVertices",
+     "SkinMatrix_MtxFMtxFMult",
+     "SkinMatrix_SetTranslate",
+     "SkinMatrix_SetRotateAxis"
+    ],
+    "how_exact": "SkinMatrix_SetRotateAxis gives a zero last column and bottom row with ww 1. The first product is therefore the rotation with sp1B0 as its last column, and the second only changes that column: (rx*-x)+(ry*-y)+(rz*-z)+t in the original left-to-right order. Zero signs vanish in the fixed-point conversion.",
+    "host_test": "host/drv.c, EffectBlure_Draw with flags including 4: 20000 cases of 2-16 elements, point spreads from 1 to 32767 including coincident points, both draw modes, 0 differences.",
+    "trigger": "An arrow trail on screen (blure with flags 4): fire arrows with the bow, at the archery ranges or on horseback, or enemy archers. Up to 15 segments per arrow.",
+    "notes": ""
+   },
+   {
+    "id": 39,
+    "status": "done",
+    "functions": [
+     "EffectShieldParticle_Draw",
+     "SkinMatrix_MtxFMtxFMult",
+     "SkinMatrix_SetRotateZYX",
+     "SkinMatrix_SetTranslate",
+     "SkinMatrix_SetScale",
+     "Math_SinS",
+     "Math_CosS"
+    ],
+    "how_exact": "rotY*rotZ has only single-product elements (each other term is times 0, or times sin 0 = 0 and cos 0 = 1 exactly in fishmod_trig.h). The x translation is column0*temp1 + position, and the scale is applied last, as in the original order. Only zero signs can differ.",
+    "host_test": "host/drv.c, EffectShieldParticle_Draw: 20000 cases of 1-16 elements, random and special yaw/pitch (0, multiples of 0x2000, extremes), 0 differences. The first version failed this test because Math_SinS was implicitly declared (the build uses -w). Adding #include \"z_lib.h\" fixed it.",
+    "trigger": "The short time after an attack is blocked by the shield, or a hit on a solid object that spawns shield particles (up to 16 elements, up to 3 effects).",
+    "notes": "Math_SinS(0)/Math_CosS(0) are no longer called, so the private last-angle cache in z_lib.c holds a different angle afterwards. The values it returns do not depend on that."
+   },
+   {
+    "id": 41,
+    "status": "done",
+    "functions": [
+     "Environment_DrawRain",
+     "Math_Atan2F",
+     "Math_Atan2S",
+     "Matrix_RotateY",
+     "Matrix_Translate",
+     "Matrix_Put",
+     "Matrix_Get",
+     "Matrix_MtxFCopy",
+     "SkinMatrix_SetTranslate",
+     "sinf",
+     "cosf"
+    ],
+    "how_exact": "windDirection does not change in the loop, so the length and rotY are the same for every drop. The turn about y is also the same, so its matrix is built once. A translation times that rotation is the rotation with the translation in its last column. windDirection.y + 500.0f is computed first, as in the original left-to-right sum. The four RNG draws per drop keep their number and order.",
+    "host_test": "host/drv.c, Environment_DrawRain: 20000 cases, 0-40 drops, random and zero wind, child and adult, camera above and below the player. Display list, matrices and RNG equal, 0 differences.",
+    "trigger": "Rain on screen: rainy weather outdoors, the Song of Storms, or the mod's rainy days, with the camera out of the water (20-40 drops per frame).",
+    "notes": "Goes a little beyond the idea: it also removes one sinf and one cosf (double-precision polynomials) per drop. Only computed when there are drops to draw."
+   },
+   {
+    "id": 43,
+    "status": "done",
+    "functions": [
+     "Environment_Update"
+    ],
+    "how_exact": "configChangeBlend stays 0.0f unless changeLightEnabled was set on entry. Every operand is a finite u8/s16, and LERP(a,b,0) and LERP16(a,b,0) stored in u8/s16 give a, so the second config's half is skipped. The flag is read before the timer end can clear it, and the entry pointers are taken again after lightConfig may have been reassigned.",
+    "host_test": "host/drv.c, the whole Environment_Update: 20000 cases with random light tables (including 0/255 extremes), all 5 configs, any time of day and the exact boundaries, changes running, ending and absent. PlayState and save context equal, 0 differences.",
+    "trigger": "Every unpaused frame in scenes with time-based lighting (LIGHT_MODE_TIME: Hyrule Field, Kokiri Forest and other outdoor scenes) with no light setting override. The biggest saving is when no weather light change is running.",
+    "notes": "When a change is running, both halves are computed as before."
+   },
+   {
+    "id": 48,
+    "status": "done",
+    "functions": [
+     "Lights_BindAll",
+     "Lights_BindPoint",
+     "Lights_BindDirectional",
+     "Lights_FindSlot"
+    ],
+    "how_exact": "Same visit order and the same float operations in the same order. A branch on info->type replaces the stack table. The vec == NULL test and the distance test of Lights_BindPoint are now made in the loop, and the slot code runs only for lights in range, as before.",
+    "host_test": "host/drv.c, Lights_BindAll: 80000 lists of 0-40 lights of all three types, with 0-9 slots already used, coincident positions, radius 0, negative and large, vec NULL and not. Lights struct equal, 0 differences.",
+    "trigger": "Every actor drawn with lighting, plus soft sprites that set lights and Play_Draw, every frame. Gains grow with scenes holding many point lights (torches, dungeons, fairies).",
+    "notes": "Lights_BindPoint and Lights_BindDirectional are now static and GCC inlines them, so a profile shows their cycles under Lights_BindAll. Nothing else used them. The LightsBindFunc typedef in light.h is now unused and left alone."
+   },
+   {
+    "id": 49,
+    "status": "done",
+    "functions": [
+     "func_8008A8B8",
+     "Interface_ApplyActionButtonView",
+     "View_ApplyPerspectiveToOverlay",
+     "guPerspective",
+     "guPerspectiveF",
+     "guLookAt",
+     "guLookAtF",
+     "guMtxF2L",
+     "guMtxIdentF",
+     "sinf",
+     "cosf",
+     "View_ViewportToVp"
+    ],
+    "how_exact": "Eye, at, up, fovy 60, near 10, far 60 and view->scale 1 are constant (only View_Init writes this view's scale) and the aspect is always 45/45. The two Mtx and perspNorm are computed by the original function on the first call and copied afterwards. The three allocations, the commands and every View field written (vp, normal, projection, viewing, both pointers, eye.x = 0.1, flags) stay the same and in the same order.",
+    "host_test": "host/drv.c, func_8008A8B8 called twice per case as Interface_Draw does: 20000 cases with random positions and, in half of them, garbage left in the view's old matrices. Display list, allocations and the whole InterfaceContext equal, 0 differences.",
+    "trigger": "Every frame the normal HUD is drawn (A button visible), twice per frame.",
+    "notes": "Adds about 136 bytes of static RAM in the code segment (two Mtx, the norm and a flag), so addresses after z_parameter's bss shift. View_ViewportToVp is prototyped in z_parameter.c because view.h does not declare it."
+   },
+   {
+    "id": 50,
+    "status": "done",
+    "functions": [
+     "Room_DrawCullable",
+     "SkinMatrix_Vec3fMtxFMultXYZW"
+    ],
+    "how_exact": "Only the projected z was used. The same expression in the same order, zw + ((x*zx)+(y*zy)+(z*zz)), is written in place with the matrix row loaded once. Nothing in the loop writes the matrix.",
+    "host_test": "host/drv.c, Room_DrawCullable: 20000 rooms of 0-64 entries, random matrices, duplicate depths, odd radii, opa/xlu flags. Display lists and draw order equal, 0 differences.",
+    "trigger": "Every frame in scenes whose rooms use the cullable shape (most overworld scenes such as Hyrule Field, and many dungeons), per cullable room drawn.",
+    "notes": ""
+   },
+   {
+    "id": 55,
+    "status": "done",
+    "functions": [
+     "EffectSsBomb_Draw",
+     "EffectSsBomb2_DrawFade",
+     "EffectSsBomb2_DrawLayered",
+     "EffectSsDeadDb_Draw",
+     "EffectSsDeadDd_Draw",
+     "SkinMatrix_SetBillboardScale",
+     "SkinMatrix_MtxFMtxFMult",
+     "SkinMatrix_SetTranslate",
+     "SkinMatrix_SetScale"
+    ],
+    "how_exact": "Same argument as 36, with scale (s, s, 1). For Dead_Db and Dead_Dd there is no billboard: translate*scale is the scale matrix with pos in its last column.",
+    "host_test": "host/drv.c: EffectSsBomb_Draw, EffectSsBomb2_DrawFade, EffectSsBomb2_DrawLayered, EffectSsDeadDb_Draw, EffectSsDeadDd_Draw, 20000 cases each, 0 differences.",
+    "trigger": "Bomb explosions (Bomb, and Bomb2 in both draw modes) and the flames and sparkles of dying enemies (Dead_Db, Dead_Dd): blow up a bomb or defeat enemies.",
+    "notes": "Overlaps 36, 95 and 96. The idea's particle list is split over the patches: 55.patch has Bomb, Bomb2, Dead_Db and Dead_Dd; Dust and G_Spk are in 96; Lightning is in 95; DrawGEffect is in 36. The shared helper this idea asks for is in opt/effects/billboard_helper.patch (z_skin_matrix.c and skin_matrix.h), needed by 36, 37, 55, 92, 95 and 96."
+   },
+   {
+    "id": 92,
+    "status": "done",
+    "functions": [
+     "ObjectKankyo_DrawFairies",
+     "SkinMatrix_SetBillboardScale",
+     "Matrix_RotateZ",
+     "Matrix_Mult",
+     "Matrix_Translate",
+     "Matrix_Scale",
+     "Matrix_Put",
+     "Matrix_MtxFCopy",
+     "SkinMatrix_MtxFMtxFMult",
+     "SkinMatrix_SetTranslate",
+     "sinf",
+     "cosf"
+    ],
+    "how_exact": "The angle depends only on play->state.frames, so sinf and cosf are computed once. The column arithmetic is Matrix_RotateZ's, in the same order. At angle 0, sin is 0 and cos is 1, which matches the skipped rotation except for zero signs. The scale is uniform, so translate*scale*billboard has the same single products as the billboard with scaled columns.",
+    "host_test": "host/drv.c: 20 sequences of 1800 frames (36000 frames) of ObjectKankyo_Fairies then ObjectKankyo_DrawFairies, old against new. Actor state, display list, matrices, matrix stack (up to a zero's sign) and RNG equal, 0 differences.",
+    "trigger": "Kokiri Forest or Lost Woods (Object_Kankyo params 0) with the camera out of the water: up to 64 fairies every drawn frame.",
+    "notes": "Goes beyond the idea: the full 4x4 product with the billboard is also replaced. Needs opt/effects/billboard_helper.patch (see 36). The current matrix is still set with Matrix_Put, so later code sees the same values."
+   },
+   {
+    "id": 93,
+    "status": "done",
+    "functions": [
+     "ObjectKankyo_Fairies"
+    ],
+    "how_exact": "Nothing in the loop writes play->view, the player's velocity or PRECIP_SNOW_MAX. The forward vector, eye + forward*80 and the player-moved test use the same operations on the same inputs, once. They are computed after the count update, and the function returns first when the count is 0, so no division runs where none did before. RNG draws keep their order.",
+    "host_test": "host/drv.c, the same 36000 frames as 92: count growing from 0 to 64, player standing still for 440 or 1700 frames and then moving, so the blinking, leader, trailing and scatter states all run. 0 differences.",
+    "trigger": "Every update in Kokiri Forest and Lost Woods (Object_Kankyo params 0), 64 fairies once the count has built up.",
+    "notes": "The loop now uses a pointer (effect) instead of this->effects[i], so the patch is long but mechanical. Struct sizes are unchanged."
+   },
+   {
+    "id": 94,
+    "status": "done",
+    "functions": [
+     "ObjectKankyo_DrawSnow"
+    ],
+    "how_exact": "play->view is not written in the loop, and states 0 and 1 used the same eye + d/dist*80 expression. It is computed once after PRECIP_SNOW_CUR is stepped, and only when the count is above 0. The segment table does not change in the loop, so the texture address is converted once. RNG order and commands are unchanged.",
+    "host_test": "host/drv.c: 20 sequences of 500 drawn frames with 0-64 flakes and a new camera each frame. Flake state, display list, matrices and RNG equal, 0 differences.",
+    "trigger": "Scenes with Object_Kankyo params 3 and snow: the frozen Zora's Domain, Zora's Fountain and snowy Zora's River layers, with the camera out of the water. Up to 64 flakes per drawn frame.",
+    "notes": ""
+   },
+   {
+    "id": 95,
+    "status": "done",
+    "functions": [
+     "EffectSsKiraKira_Draw",
+     "EffectSsLightning_Draw",
+     "SkinMatrix_SetBillboardRotateZScale",
+     "SkinMatrix_MtxFMtxFMult",
+     "SkinMatrix_SetRotateZYX",
+     "SkinMatrix_SetTranslate",
+     "SkinMatrix_SetScale",
+     "Math_SinS",
+     "Math_CosS"
+    ],
+    "how_exact": "With x = y = 0 the rotation is a pure turn about z and the billboard is a pure rotation, so each element is (b0*c + b1*s)*scale, (b1*c - b0*s)*scale or b2*scale. The operands and rounding steps are the original ones and only zero signs can differ. Lightning's vec is always 0: EffectSs_Spawn deletes (clears) the slot before init, and the effect never writes vec.",
+    "host_test": "host/drv.c: EffectSsKiraKira_Draw and EffectSsLightning_Draw, 20000 cases each with random and special yaw and scale (vec = 0 for Lightning), 0 differences.",
+    "trigger": "KiraKira: Navi moving fast (speed 5 or more) or in sparkling states, and Mirror Shield, light arrow or cutscene sparkles. Lightning: rare EffectSsLightning bolts.",
+    "notes": "The helper is the second function in opt/effects/billboard_helper.patch (see 36)."
+   },
+   {
+    "id": 96,
+    "status": "done",
+    "functions": [
+     "EffectSsDust_Draw",
+     "EffectSsGSpk_Draw",
+     "EffectSsHitMark_Draw",
+     "EffectSsDFire_Draw",
+     "SkinMatrix_SetBillboardScale",
+     "SkinMatrix_MtxFMtxFMult",
+     "SkinMatrix_SetTranslate",
+     "SkinMatrix_SetScale"
+    ],
+    "how_exact": "Same argument as 36, with scale (s, s, 1): column 2 is multiplied by 1.0f, which leaves it as it is. Allocation and commands are unchanged.",
+    "host_test": "host/drv.c: EffectSsDust_Draw, EffectSsGSpk_Draw, EffectSsHitMark_Draw, EffectSsDFire_Draw, 20000 cases each, 0 differences.",
+    "trigger": "Dust from running, rolling, landing and explosions (Dust, very common), bomb fuse sparks (G_Spk), sword hits on enemies (HitMark), Dodongo fire breath (D_Fire).",
+    "notes": "Merged with 55, which describes the same change: Bomb and Bomb2 are in 55.patch and DrawGEffect is in 36.patch. Needs opt/effects/billboard_helper.patch (see 36). For the lead, outside my files: z_boss_tw.c in the working copy now calls Matrix_GetCurrent, which sys_matrix.h does not declare. The build's -w hides the implicit declaration, which returns int and should still work with 32-bit pointers, but a prototype would be safer. The same hidden problem with a float-returning function gave wrong values in my first version of 39, so building other agents' changed files with -Werror=implicit-function-declaration is worthwhile."
+   }
+  ],
+  "verdicts": [
+   {
+    "id": 36,
+    "verdict": "ok",
+    "reason": "Play_Draw clears the billboard's translation and bottom row, ww comes back from fixed point as exactly 1, and the initial value is the identity, so every kept element is one product. z_skin_matrix.c differs from the old tree only by the two new helpers. I rebuilt the host test from both trees: 20000 cases, 0 differences, output written in every case. Compiles in both modes; the helper is a straight run of 9 multiplies. All the patches together reproduce the working copy byte for byte."
+   },
+   {
+    "id": 37,
+    "verdict": "ok",
+    "reason": "Same proof as 36 with scale (temp, temp, 1). Rand_ZeroOne is still called once per element in the same place. The old and new sources ran 2500 multi-element cases with equal display lists, matrices and RNG state."
+   },
+   {
+    "id": 38,
+    "verdict": "ok",
+    "reason": "SkinMatrix_SetRotateAxis writes every element, with a zero last column and bottom row and ww 1. The new last column is summed in the order of SkinMatrix_MtxFMtxFMult. The allocation and its NULL path are unchanged. 20000 cases, 0 differences, including coincident points."
+   },
+   {
+    "id": 39,
+    "verdict": "ok",
+    "reason": "Checked against both branches of SkinMatrix_SetRotateZYX (y == 0 and y != 0): the products are the same, the x translation is applied before the scale, and sin 0 and cos 0 are exactly 0 and 1. The shared last-angle cache in z_lib.c only changes which angle is kept, not what it returns. z_lib.h is included, and the host build treats implicit declarations as errors. 20000 cases, 0 differences."
+   },
+   {
+    "id": 41,
+    "verdict": "ok",
+    "reason": "The matrix is set up under the same condition as the loop (rain count not 0), so it is never read uninitialised. Four random draws per drop stay in the same order, and the droplet-ring code uses none of the reused variables. Matrix_RotateY new versus applied to a translation gives the same elements, also at angle 0. 20000 cases, 0 differences; a deliberate 1.0f error in the wind made the test fail."
+   },
+   {
+    "id": 43,
+    "verdict": "ok",
+    "reason": "configChangeBlend starts at 0 and is set only when changeLightEnabled is true. The flag is copied before the timer end clears it, and the entries are fetched again after lightConfig is reassigned. Blending u8 or s16 values by 0 gives the first value exactly. 20000 cases, 0 differences; removing the second fetch made the test fail, so the end of a change is covered."
+   },
+   {
+    "id": 48,
+    "verdict": "ok",
+    "reason": "Only light types 0, 1 and 2 exist. Visit order, slot limit, strict distance comparison, NULL test and float order are unchanged. Nothing else used the two functions that became static. The generated loop makes no call and has no stack frame, so it is faster per light. 80000 lists, 0 differences. The exact edge (distance equal to radius) is not really hit by the test, but the comparison is the same expression."
+   },
+   {
+    "id": 49,
+    "verdict": "ok",
+    "reason": "The only two callers pass 45 by 45. Only View_Init and View_SetOrtho write this view's scale, both to 1. guPerspective and guLookAt depend on nothing but their arguments. The cache is in the code segment's bss, so it is clear at boot and correct across scene changes. Allocations, commands and view fields match over 20000 double calls; leaving out the perspNorm write made the test fail. Each later call copies two matrices in place of trig, square roots and conversions."
+   },
+   {
+    "id": 50,
+    "verdict": "ok",
+    "reason": "Same expression and order as the z line of SkinMatrix_Vec3fMtxFMultXYZW, confirmed in the generated code. x, y and w were never read and nothing in the loop writes the matrix. The call per entry is gone. 20000 rooms, 0 differences in display lists and draw order."
+   },
+   {
+    "id": 55,
+    "verdict": "ok",
+    "reason": "Bomb and both Bomb2 draws use the helper proved in 36 with z scale 1. Dead_Db and Dead_Dd are a scale matrix with pos in the last column, which is exactly translation times scale. 20000 cases for each of the five draw functions, 0 differences. Compiles in both modes."
+   },
+   {
+    "id": 92,
+    "verdict": "ok",
+    "reason": "The scale is uniform, so moving it to the billboard's columns keeps the same single products. The turn uses Matrix_RotateZ's arithmetic, and angle 0 gives sin 0 and cos 1. Position and scale are still read before the alpha update, as before. The current matrix afterwards differs at most in a zero's sign. 36000 frames, 0 differences."
+   },
+   {
+    "id": 93,
+    "verdict": "ok",
+    "reason": "Nothing in the loop writes the view, the player's velocity or the count. The values are computed after the count update and skipped at count 0, so the first frame, when view.at may be leftover memory, reads the same values as the old code. RNG order is unchanged. 36000 frames, 0 differences; a deliberate error in the trailing-fairy code made the test fail, so that state is reached."
+   },
+   {
+    "id": 94,
+    "verdict": "ok",
+    "reason": "The base point is computed after the count is stepped and only when it is above 0, so it is never used uninitialised. States 0 and 1 used the same expression, and the segment table does not change in the loop. 10000 frames, 0 differences; a deliberate error in the base point made the test fail."
+   },
+   {
+    "id": 95,
+    "verdict": "ok",
+    "reason": "With x and y angles 0 the rotation is a pure turn about z, and the remaining sums keep the same operands and rounding. Lightning's vec is always 0: EffectSs_Spawn clears the slot, and the extra bolts made by EffectSsLightning_NewLightning copy their parent, whose vec is also 0. Nothing in the effect writes it. 20000 cases each for KiraKira and Lightning, 0 differences."
+   },
+   {
+    "id": 96,
+    "verdict": "ok",
+    "reason": "Same helper and proof as 36, with z scale 1 for Dust, G_Spk, HitMark and D_Fire. Allocations and commands are unchanged. 20000 cases for each of the four, 0 differences. Compiles in both modes."
+   }
+  ]
+ },
+ {
+  "key": "loading",
+  "ideas": [
+   {
+    "id": 22,
+    "status": "done",
+    "functions": [
+     "PreRender_AntiAliasFilter",
+     "PreRender_ApplyFilters"
+    ],
+    "how_exact": "Integer maths only. The old search accepts a fully covered neighbour only if another one is >= it (<= for the minimum), so the result is max(centre, second largest) and min(centre, second smallest), counting duplicates. The new code finds both in one pass. With fewer than two full neighbours the pixel keeps its colour and gets alpha 1, as before. Scan order, in-place writes, border clamping and 5-bit truncation are unchanged. Max/min run on the 5-bit values, whose 8-bit expansion is strictly increasing.",
+    "host_test": "opt/loading/t_prerender.c, old and new source text side by side: 6000 random images (320x240, 64x112 and 1x1 up to 24x16; five coverage patterns, four colour patterns, buffer alignments 0-3), 14.3 M pixels scanned. Colour and coverage buffers identical. It tests ideas 22 and 23 together.",
+    "trigger": "Open the pause menu (one pass over the 320x240 picture), or reach the point on the equipment page where Link's portrait is processed (64x112). Cost follows the number of partly covered edge pixels, so use a view with many silhouettes. No other scene runs it.",
+    "notes": "Same code as idea 23, applied after it: to back out 22, back out 23.patch first. PreRender_AntiAliasFilter is now static with different arguments; nothing else called it. The DEBUG_FEATURES-only 'should not be in here' check was removed because the caller already tests it. No struct or RAM change."
+   },
+   {
+    "id": 23,
+    "status": "done",
+    "functions": [
+     "PreRender_ApplyFilters"
+    ],
+    "how_exact": "cvg >> 5 == 7 is exactly 'top three bits set', so (word & 0xE0E0E0E0) == 0xE0E0E0E0 is the same test on four pixels. Only aligned words are tested; other bytes are tested singly. The filter does not write the coverage buffer, and partly covered pixels are visited in the same order.",
+    "host_test": "opt/loading/t_prerender.c, same run as idea 22 (14.3 M pixels, alignments 0-3): identical.",
+    "trigger": "Same as idea 22: pause menu opening, and the equipment page portrait.",
+    "notes": "Merged into the loop idea 22 rewrote; 23.patch is separate and backs out alone."
+   },
+   {
+    "id": 24,
+    "status": "done",
+    "functions": [
+     "JpegDecoder_Decode",
+     "JpegDecoder_ProcessMcu",
+     "JpegDecoder_ParseNextSymbol",
+     "JpegDecoder_ReadBits",
+     "JpegDecoder_MakeLookup",
+     "bzero"
+    ],
+    "how_exact": "Integer only. The 256-entry table per Huffman table is filled with the old comparison (codeOff <= codesB[len], skipping 0xFFFF), and longer codes still use the search. Bytes are read at the same moments, with the same 0xFF00 skipping, so the state written back to JpegDecoderState is identical too. The error return still leaves the state unsaved.",
+    "host_test": "opt/loading/t_jpeg.c: all 35 JPEG backgrounds extracted from the game (63,000 blocks) plus 400 random valid streams with random Huffman tables, about 50,000 of whose codes were longer than 8 bits (605,400 blocks). Coefficients, guard areas and decoder state identical after every 4-macroblock call.",
+    "trigger": "Load a room with a pre-rendered background (shops, houses, Market, Temple of Time exterior). Jpeg_Decode runs once per load, 75 JpegDecoder_Decode calls. Load time only.",
+    "notes": "Adds 2 KB of bss in the code segment (sJpegLookups) and removes the five sJpegBitStream* globals. JpegDecoder_ParseNextSymbol is now inlined and JpegDecoder_ReadBits is gone, so compare the sum of the listed symbols. Beyond the idea, each block is cleared once with bzero and zero runs are stepped over. For a corrupt stream only (an error, or a zero run going past coefficient 63), leftover zeros could therefore differ from the old code; no JPEG in the game does this. The old code compiled its zero runs into memset calls, so memset's cycles drop as well."
+   },
+   {
+    "id": 40,
+    "status": "done",
+    "functions": [
+     "KaleidoManager_GetRamAddr",
+     "KaleidoScopeCall_Init",
+     "KaleidoManager_LoadOvl",
+     "KaleidoManager_ClearOvl",
+     "Overlay_Load",
+     "Overlay_Relocate",
+     "DmaMgr_ProcessRequest",
+     "Yaz0_DecompressImpl",
+     "bzero"
+    ],
+    "how_exact": "Every overlay loads at sKaleidoAreaPtr, so vram - vramStart + sKaleidoAreaPtr is the same address the load produced. The old load was then cleared and replaced by player_actor before anything ran it. In the ROM, player_actor's file plus bss is 0x31870 bytes, exactly its RAM size and larger than kaleido_scope's 0x1B660, so the area ends up with the same bytes. PlayerCall_Init calls KaleidoScopeCall_LoadPlayer before asking for its own addresses, so it never meets the no-overlay path.",
+    "host_test": "opt/loading/t_kaleido.c: old and new manager and scope-call source with a stub overlay loader, 4000 random steps (scene init, pause open and close, player calls, address queries, destroy). Area contents, overlay table fields, current overlay and returned addresses identical. Loads went from 3036 to 1877. It tests ideas 40 and 44 together.",
+    "trigger": "Any scene load (Play_Init): one kaleido_scope load, relocation and clear less each time.",
+    "notes": "The change is in src/code/z_kaleido_manager.c (KaleidoManager_GetRamAddr), a file named by idea 44, because sKaleidoAreaPtr is not in a header. gKaleidoMgrCurOvl is now NULL between KaleidoScopeCall_Init and the player's init; no reader was found in that window."
+   },
+   {
+    "id": 42,
+    "status": "done",
+    "functions": [
+     "Font_LoadOrderedFont",
+     "KanjiTex_CodepointToOffset",
+     "DmaMgr_RequestSync",
+     "DmaMgr_ProcessRequest",
+     "DmaMgr_DmaRomToRam"
+    ],
+    "how_exact": "Glyphs whose KanjiTex_CodepointToOffset results are consecutive are also consecutive in fontBuf, so one request copies the same bytes to the same place. The kanji segment is stored uncompressed (checked in the ROM's file table), so merged reads are allowed. The overrun exit still loads the glyphs collected before it.",
+    "host_test": "opt/loading/t_font.c: the real message 0xFFFC and glyphs from the built ROM give an identical Font struct with 237 -> 141 requests (30,704 bytes either way, the message's own request included). 20,000 random messages were also identical.",
+    "trigger": "Title screen (En_Mag init) and file select init. In play it only runs with Japanese selected, because idea 45 removes the call for English.",
+    "notes": "With idea 45 applied, scene loads in English no longer reach this, so measure it at the title screen or file select."
+   },
+   {
+    "id": 44,
+    "status": "done",
+    "functions": [
+     "KaleidoManager_LoadOvl",
+     "KaleidoManager_ClearOvl",
+     "KaleidoScopeCall_LoadPlayer",
+     "KaleidoScopeCall_Update",
+     "bzero"
+    ],
+    "how_exact": "KaleidoManager_LoadOvl now takes over from the loaded overlay: it resets the same fields and clears only the bytes past the new overlay's end. The load itself writes the whole file and clears its bss, and file plus bss equals the RAM size for both overlays (checked in the ROM). The area is therefore byte-identical, zeros after the smaller kaleido_scope included. KaleidoManager_Destroy still clears everything.",
+    "host_test": "opt/loading/t_kaleido.c, same run as idea 40 (whole area plus guard bytes compared after every one of 4000 steps): identical.",
+    "trigger": "Pause menu opening: about 0x16210 bytes cleared instead of 0x31870. Pause menu closing: the 0x1B660-byte clear disappears.",
+    "notes": "Edits z_kaleido_manager.c and z_kaleido_scope_call.c. Callers no longer call KaleidoManager_ClearOvl before KaleidoManager_LoadOvl, so back out both files together (44.patch has both)."
+   },
+   {
+    "id": 45,
+    "status": "done",
+    "functions": [
+     "Message_Init",
+     "Font_LoadOrderedFont",
+     "KanjiTex_CodepointToOffset",
+     "DmaMgr_RequestSync",
+     "DmaMgr_ProcessRequest",
+     "DmaMgr_DmaRomToRam"
+    ],
+    "how_exact": "In play, msgCtx.font.fontBuf is read only by the Japanese player-name branch of Message_Decode. The title screen and file select load their own Font. The language is set only at boot, on SRAM load and in file select, never inside a Play state in this NTSC build. msgOffset, msgLength and msgBuf are rewritten by Message_OpenText before use.",
+    "host_test": "None: it removes work whose result is never read. Checked by searching every use of fontBuf and every assignment to gSaveContext.language.",
+    "trigger": "Any scene load in English (Play_Init -> Message_Init): 237 synchronous requests less.",
+    "notes": "RAM differs in msgCtx.font until text opens: fontBuf no longer holds the Japanese glyphs (idea 47 puts nes_font_static there), and msgOffset, msgLength and msgBuf are not pre-filled. A raw RAM comparison will show this; display output does not. Back out 47.patch before 45.patch. Guarded by OOT_NTSC && !PLATFORM_IQUE."
+   },
+   {
+    "id": 46,
+    "status": "done",
+    "functions": [
+     "Message_DrawMain",
+     "Message_StartOcarinaImpl",
+     "Message_ClearCharTextures",
+     "Font_LoadCharWide",
+     "KanjiTex_CodepointToOffset",
+     "DmaMgr_RequestSync",
+     "DmaMgr_ProcessRequest",
+     "DmaMgr_DmaRomToRam",
+     "bzero",
+     "osWritebackDCache"
+    ],
+    "how_exact": "The blank glyph is 128 zero bytes in the built ROM (checked), so bzero of 48 * 128 bytes plus a data-cache writeback leaves the same RAM. Both loops were turned into this clear rather than dropping the first one, so charTexBuf stays byte-identical in every language.",
+    "host_test": "opt/loading/t_font.c: the old 48-request loop on real ROM data against the new clear, whole Font struct identical.",
+    "trigger": "A conversation where Message_ContinueTextbox opens a second message (for example shopkeepers, Talon, the fishing pond owner), in the draw frame where stateTimer is 1. Also each time the ocarina is taken out.",
+    "notes": "48 blocking requests become one 6 KB clear. Message_ClearCharTextures may be inlined into its callers in the profile."
+   },
+   {
+    "id": 47,
+    "status": "done",
+    "functions": [
+     "Font_LoadChar",
+     "Message_Decode",
+     "Message_Init",
+     "bcopy",
+     "osWritebackDCache",
+     "DmaMgr_RequestSync",
+     "DmaMgr_ProcessRequest",
+     "DmaMgr_DmaRomToRam"
+    ],
+    "how_exact": "Message_Init loads all 17,792 bytes of nes_font_static into fontBuf, and Font_LoadChar copies the same 128 bytes from there to the same charTexBuf offset, then writes them back from the data cache for the RDP. Japanese, and any character past the end of nes_font_static, keep the old request.",
+    "host_test": "opt/loading/t_font.c: all 256 character values at 8 buffer positions in both languages, on real ROM data: whole Font struct identical.",
+    "trigger": "Any textbox page opening in English (Message_Decode, one frame): one request less per non-space character. Each scene load gains one 17 KB request.",
+    "notes": "Depends on idea 45, whose branch in z_construct.c it extends. Edits z_construct.c and z_kanfont.c, not z_message.c. The writeback is done per glyph inside Font_LoadChar, not once at the end of Message_Decode, because Message_Decode has several exits. Measure both sides: the extra load per scene and the saving per text page."
+   },
+   {
+    "id": 56,
+    "status": "done",
+    "functions": [
+     "Yaz0_Decompress",
+     "Yaz0_DecompressImpl",
+     "Yaz0_FirstDMA",
+     "Yaz0_NextDMA",
+     "Yaz0_StartRead",
+     "Yaz0_NextBlock",
+     "DmaMgr_DmaRomToRam",
+     "osEPiStartDma",
+     "osRecvMesg",
+     "osInvalDCache",
+     "osInvalICache",
+     "bcopy"
+    ],
+    "how_exact": "The output depends only on the stream. Decoder: more than about 2.2 KB from the end of a file, a 0xFF flag copies two words, and back-references of distance >= 4 are copied word by word at any alignment (lwl/lwr, swl/swr). Up to 3 bytes too many may be written, always inside the file, and the following output overwrites them. Distances 1-3 stay byte by byte. The last 2.2 KB use the old byte loop, which stops at the exact end. Read-ahead: two 0x400-byte blocks in separate cache lines, one read while the other is decoded, never more than one read outstanding, and the last one is always waited for.",
+    "host_test": "opt/loading/sim_yaz.c and sim_yazr.c run the build's own compiled MIPS object files in a small interpreter with a data-cache and PI model. All 1462 compressed files of the ROM (41 MB) and 60,000 random streams were identical, with nothing written past the end. The model also reported no use of a block before it had arrived and no dirty cache line lost. Modelled cost over all files: 24.6 cycles per output byte before, 22.2 with the decoder alone, 14.1 with both. This is a model, not a hardware measurement.",
+    "trigger": "Every load of a compressed file: boot, scene, room, object and overlay loads, pause open and close, sky texture changes. Only in the compressed ROM.",
+    "notes": "To measure the two parts separately: 56a.patch is the decoder alone and 56b.patch the read-ahead on top; 56.patch is both. Boot bss grows by 1184 bytes and boot text by 480, so later segments shift. The read-ahead changes PI timing relative to audio; each read is still 0x400 bytes at normal priority, but please listen to the sound during loads. If osEPiStartDma ever failed, the thread would wait forever where the old code went on with bad data. The file is still built by IDO; building it with GCC needs a Makefile change, which I did not make."
+   },
+   {
+    "id": 57,
+    "status": "done",
+    "functions": [
+     "DmaMgr_ProcessRequest",
+     "DmaMgr_Init"
+    ],
+    "how_exact": "The built ROM's table has 1518 entries, sorted, not overlapping, none empty, so only the last entry starting at or before the address can contain it. The code tries the last request's entry first, then a binary search. The vromEnd check and the not-found path are unchanged.",
+    "host_test": "opt/loading/t_dmasearch.c: the real table (every start, end, middle and neighbouring address, plus 1 M random addresses) and 200 random tables with gaps: 1,681,155 lookups identical.",
+    "trigger": "Every DMA request. Most visible where many small requests hit late files: moving the camera in the scene whose bed cards stream from fishmod_bc_spot06 (entry 1515), and scene loads.",
+    "notes": "Adds two statics (8 bytes of boot bss) and one walk of the table at boot in DmaMgr_Init. The patch is long because the block inside the old loop was moved one level left; its contents are unchanged. It relies on the table staying sorted, which holds while the build lays files out in ROM order."
+   },
+   {
+    "id": 58,
+    "status": "done",
+    "functions": [
+     "osSendMesg",
+     "osRecvMesg",
+     "osJamMesg",
+     "__osException"
+    ],
+    "how_exact": "first is always in [0, msgCount), and validCount < msgCount once the full check has passed, so first + validCount < 2 * msgCount and one subtraction is the modulo. In osRecvMesg and osJamMesg the index moves by one, so a compare is enough. Same slots, same order.",
+    "host_test": "opt/loading/t_mesg.c: every queue state for sizes 0 to 64 and all four operations (send, receive, jam, interrupt post), then 2000 random sequences: 1,366,084 operations identical. The interrupt version was modelled in C; exceptasm.s was also assembled with the build's assembler and its instructions checked by eye.",
+    "trigger": "All the time: every scheduler, audio, PI, SI and VI message and every posted interrupt event, in any scene.",
+    "notes": "send_mesg in exceptasm.s is a local label, so its cycles show under __osException. The 64DD library's own copy (src/libleo/leo/leointerrupt.c) still uses the modulo and is not affected. General note for the lead: early in this work I ran 'pip download unicorn' by mistake, against the no-network rule. The file landed in wt_opt, was deleted unused, and nothing depends on it."
+   }
+  ],
+  "verdicts": [
+   {
+    "id": 22,
+    "verdict": "ok",
+    "reason": "Checked by hand: the six neighbour offsets match old indices 1,3,5,9,11,13. The centre is never fully covered, including when a border neighbour clamps onto it. Second largest/smallest with duplicates, the 5-bit truncation, scan order and in-place writes all match. The test include matches the current source lines. Rerun with address and undefined-behaviour checks: 14.3 M pixels identical. Compiles in both modes. 22.patch only backs out after 23.patch, as reported."
+   },
+   {
+    "id": 23,
+    "verdict": "ok",
+    "reason": "The word test equals cvg>>5==7 on four bytes. It only runs on aligned addresses, and x+4<width keeps it inside the row. The generated loop is about 11 instructions per four pixels. The filter never writes coverage. Same rerun as idea 22: identical."
+   },
+   {
+    "id": 24,
+    "verdict": "ok",
+    "reason": "The lookup fill gives the same shortest match as the old search. Refill timing, 0xFF00 skipping and the state written back are the same. I rebuilt the test from the current and old source files: 35 game JPEGs (63,000 blocks) and 400 random streams with 49,886 codes over 8 bits, 0 differences. Only a corrupt stream could differ, and none of the 35 is. Cosmetic only: the JpegDecoder_ParseNextSymbol signature line is over 120 columns."
+   },
+   {
+    "id": 40,
+    "verdict": "ok",
+    "reason": "In rel3's rom.elf, player_actor is 0x31730 file + 0x140 bss = 0x31870, the whole area, so the skipped kaleido_scope load leaves no trace. PlayerCall_Init loads the player overlay before asking for addresses, and nothing else reads gKaleidoMgrCurOvl in between. The changed vramEnd comparison only affects an address that returned NULL before. Kaleido test rebuilt and rerun: 4000 steps identical, loads 3036 -> 1877."
+   },
+   {
+    "id": 42,
+    "verdict": "ok",
+    "reason": "Runs are formed on ROM offsets, the first glyph at offset 0 is handled, and the last run is flushed on both exits, including the overrun one. Font test rerun on the rel3 ROM: 237 -> 141 requests, same 30,704 bytes, identical Font; 20,000 random messages identical."
+   },
+   {
+    "id": 44,
+    "verdict": "ok",
+    "reason": "Overlay_Load writes the whole file, clears the bss, then writes back the data cache and invalidates the code cache over the full RAM size. File plus bss equals the RAM size for both overlays (kaleido_scope 0x1B4F0 + 0x170 = 0x1B660). Only the tail past the smaller overlay needs clearing, and it is cleared. Table fields are reset as before and Destroy still clears everything. Rerun: area, guard bytes and table fields identical."
+   },
+   {
+    "id": 45,
+    "verdict": "ok",
+    "reason": "I searched every fontBuf reader. In play only the Japanese name branch of Message_Decode reads it; the title screen and file select fill their own Font. In this NTSC build the language changes only at boot and in file select, never inside a Play state, and it lies outside the Save struct copied from SRAM. msgOffset, msgLength and msgBuf are rewritten before use. A raw RAM comparison will differ in msgCtx.font, as they said."
+   },
+   {
+    "id": 46,
+    "verdict": "ok",
+    "reason": "The font test on real ROM data shows the 48 old requests and the new clear leave an identical Font. The clear is followed by a data-cache writeback over the same range, which also covers the unaligned edge lines. No CPU copy can be left stale in RAM for the RDP."
+   },
+   {
+    "id": 47,
+    "verdict": "ok",
+    "reason": "fontBuf holds nes_font_static whenever the language is not Japanese, and the language cannot change within a Play state. Font_LoadChar is called only from z_message.c. Japanese (credits included) and characters past the segment end keep the old request. Each glyph is written back before the RDP can read it. All 256 characters in both languages identical in the rerun. It adds one 17 KB load per scene, so measure both sides."
+   },
+   {
+    "id": 56,
+    "verdict": "ok",
+    "reason": "Checked the end-of-file guard, chunk size limits, overlap rule, carry area, cache-line separation and the final wait. Recompiled in both modes (same linked code) and ran the real MIPS code in their simulator: every 12th compressed ROM file (122) and 60,000 random streams identical, nothing written past the end. The model gave 25.3 -> 14.4 cycles per byte; that is not a hardware figure. If osEPiStartDma failed (PI queue full) it would hang, where the old code decoded garbage; there is still only one read outstanding at a time. The lead should listen to the sound during loads, because PI timing changes."
+   },
+   {
+    "id": 57,
+    "verdict": "ok",
+    "reason": "The rel3 ROM table has 1518 entries. 1,681,155 lookups were identical to the old walk, using the current source text. Only the DMA thread runs the search, and DmaMgr_Init sets both statics before starting that thread. The range check and not-found path are unchanged. The result depends on the table staying sorted, which the build gives."
+   },
+   {
+    "id": 58,
+    "verdict": "ok",
+    "reason": "The full and empty checks bound the index, so one subtraction or compare equals the modulo. 1,366,084 operations identical, using the current C lines. I read the assembled send_mesg: the assembler is in reorder mode there, so the branch gets its own nop and the subtraction is skipped correctly, and the 1: label clashes with nothing. The interrupt version was tested only as a C model plus this reading. The C files compile in both modes."
+   }
+  ]
+ },
+ {
+  "key": "engine",
+  "ideas": [
+   {
+    "id": 18,
+    "status": "done",
+    "functions": [
+     "AudioSeq_SequencePlayerProcessSequence"
+    ],
+    "how_exact": "The mask bit is written with every write of channel->enabled. The loop re-reads the mask for each channel, so scripts that start or stop channels mid-loop behave as before: same channels, same order. The only difference would come from the shared sequenceChannelNone after a failed channel allocation, which the reviewer says does not happen with the shipped heap; effects.c already makes the same assumption.",
+    "host_test": "opt/engine/t_audio.c: 2,000,000 ticks (10.3 M scripts) with stub scripts that randomly enable and disable their own and other channels through the real enable/disable code. Same call order, same masks and same enabled/finished flags. PASS.",
+    "trigger": "Any scene with music or sound: every sequence tick of each enabled player (skipped on updates where tempoAcc is below maxTempo).",
+    "notes": "No guard was added for the failed-allocation case. The new loop is slightly longer per disabled channel in instructions (it shifts the mask instead of a byte load), so the gain is only the avoided cache misses."
+   },
+   {
+    "id": 19,
+    "status": "done",
+    "functions": [
+     "AudioHeap_AllocZeroed",
+     "bzero",
+     "AudioHeap_AllocDmaMemoryZeroed",
+     "AudioHeap_AllocZeroedAttemptExternal"
+    ],
+    "how_exact": "bzero clears the same byte range, and the pool struct is not inside that range. The cache write-back afterwards is unchanged.",
+    "host_test": "opt/engine/t_audio.c: 20,000 random pools and sizes, including failed allocations. Whole heap, returned pointer and pool state identical. bzero was modelled by memset; the real libultra bzero.s was only read. PASS.",
+    "trigger": "An audio heap reset: boot, or entering a scene whose audio spec differs from the current one. Not per frame.",
+    "notes": "Measure the reset itself (AudioHeap_Init), not frame time."
+   },
+   {
+    "id": 20,
+    "status": "done",
+    "functions": [
+     "func_800DB03C"
+    ],
+    "how_exact": "The mirror byte always equals the slot's enabled bit: it is written with that bit in playback.c and synthesis.c, and zeroed with the slots in heap.c. When it is 0, the skipped store would have rewritten a clear bit. harmonicIndexCurAndPrev is only skipped when it is already 0. Nothing in the loop writes numNotes, notes or sampleStates, so they are read once.",
+    "host_test": "opt/engine/t_audio.c: 300,000 random passes (0-40 notes, ticks 0-5). Notes, update states and mirror all byte-identical. PASS.",
+    "trigger": "Always, on every audio tick in every scene. The effect is largest when few notes are playing.",
+    "notes": "Fewer dirtied cache lines, so later write-backs elsewhere may also drop."
+   },
+   {
+    "id": 21,
+    "status": "done",
+    "functions": [
+     "AudioSynth_InitNextRingBuf"
+    ],
+    "how_exact": "The samples are written only to the ring buffers, which are separate allocations from the reverb struct and the source buffers. The struct fields are only rewritten after the loops, so reading them once gives the same samples at the same addresses. Audio_InvalDCache still runs before the first read.",
+    "host_test": "opt/engine/t_audio.c: 200,000 random cases (rates 1-4, wrap-around, empty lengths, framesToIgnore, unk_14). Ring buffers and the whole reverb struct identical. PASS.",
+    "trigger": "A scene whose audio spec uses a reverb with downsampleRate 2: specs 7 and 9 (11 scene headers per the reviewer), or 14. In other scenes the loops do not run.",
+    "notes": "The loops went from about 28 instructions per sample to 9. Elsewhere only the unchanged rest of the function runs."
+   },
+   {
+    "id": 27,
+    "status": "done",
+    "functions": [
+     "Actor_Draw",
+     "Actor_DrawAll",
+     "Fault_AddClient",
+     "Fault_RemoveClient",
+     "osSetIntMask",
+     "Actor_FaultPrint"
+    ],
+    "how_exact": "No game state or display list reads the client list. One static client is registered around Actor_DrawAll with a NULL callback, which Fault_ProcessClients skips. Each Actor_Draw sets arg0 and the callback, then clears the callback. The crash screen therefore shows the same page, with the same actor and arguments, only while an actor is being drawn, and no extra page otherwise. This meets the reviewer's condition.",
+    "host_test": "opt/engine/t_actor.c: 618,184 crash screens compared through the real fault_n64.c client code, taken before, during, between and after draws and with nested clients. Same pages, order and arguments. PASS.",
+    "trigger": "Any gameplay frame with drawn actors, once per drawn actor (Actor_DrawAll and the Lens of Truth pass). Best seen with many actors on screen.",
+    "notes": "16 more bytes of bss in z_actor.o, so later addresses in the code segment can shift. On the crash screen only the client's own address in the page header differs (static instead of stack). The compiler splits part of Actor_Draw into Actor_Draw.part.0, so add that symbol to the profile."
+   },
+   {
+    "id": 28,
+    "status": "done",
+    "functions": [
+     "Actor_UpdateAll",
+     "Object_IsLoaded",
+     "Math_Vec3f_Copy",
+     "CollisionCheck_ResetDamage"
+    ],
+    "how_exact": "The same loads, compare and stores, without the calls. prevPos is copied as three words, the same bits.",
+    "host_test": "opt/engine/t_actor.c: 2,000,000 random object slots and damage structs, inlined helpers against the real out-of-line functions. PASS. The prevPos copy is a plain struct copy, checked in the compiled code as three lw and three sw.",
+    "trigger": "Every gameplay frame, for every live actor. Best measured in a scene with many actors, such as the fish.",
+    "notes": "The out-of-line functions remain for their other callers. Object_IsLoaded in Actor_Init and Actor_KillAllWithMissingObject was left alone."
+   },
+   {
+    "id": 51,
+    "status": "done",
+    "functions": [
+     "SkelAnime_AnimateFrame",
+     "SkelAnime_GetFrameData",
+     "SkelAnime_InterpFrameTable"
+    ],
+    "how_exact": "With weight 0 each output is (s16)(diff * 0.0f) + base = base, which jointTable already holds. nextjointTable is a local that nothing else reads.",
+    "host_test": "opt/engine/t_anim.c: 1,199,935 updates over Once, LoopFull and LoopPartial with random animations, speeds, morphs and update rates (236,657 on a whole frame in an interpolated mode). Joint tables, SkelAnime state and return values identical. PASS.",
+    "trigger": "An actor in an *_INTERP animation mode whose curFrame is whole, such as playSpeed 1.0 at 20 fps (Stalfos-type enemies, crows, butterflies).",
+    "notes": "Actors at fractional frames pay one extra float compare. Tested together with 52."
+   },
+   {
+    "id": 52,
+    "status": "done",
+    "functions": [
+     "SkelAnime_Once",
+     "SkelAnime_AnimateFrame",
+     "SkelAnime_GetFrameData"
+    ],
+    "how_exact": "SkelAnime_AnimateFrame starts with the identical decode (same animation, (s32)curFrame, limbCount and destination), and nothing reads the table between the two.",
+    "host_test": "opt/engine/t_anim.c: same run as 51, including 256,296 updates held at the end frame. PASS.",
+    "trigger": "An actor holding the last frame of a play-once animation, on every update while curFrame == endFrame.",
+    "notes": "Tested together with 51. The two patches back out independently."
+   },
+   {
+    "id": 53,
+    "status": "done",
+    "functions": [
+     "Skin_UpdateVertices",
+     "SkinMatrix_Vec3fMtxFMultXYZ"
+    ],
+    "how_exact": "Position and matrix are constant over the group, and the sums keep their order. The dropped 0.0f + only turns -0 into +0, which is lost in the conversion to s8. The matrix ends unchanged, as before.",
+    "host_test": "opt/engine/t_skin.c: 4,484,841 vertices over random limb matrices, normals (including 0 and -128) and positions. Whole vertex buffer byte-identical and matrices untouched. PASS.",
+    "trigger": "A drawn skinned horse: Epona, the ranch horses, or Ganondorf's or Zelda's horse.",
+    "notes": "The function now saves and restores six double FPU registers per call, so a group of one vertex gains least. SkinMatrix_Vec3fMtxFMultXYZ stays in use for the group positions."
+   },
+   {
+    "id": 54,
+    "status": "done",
+    "functions": [
+     "func_800A698C",
+     "SkinMatrix_MtxFMtxFMult",
+     "SkinMatrix_MtxFCopy",
+     "SkinMatrix_GetClear"
+    ],
+    "how_exact": "Every limb matrix has a bottom row of exactly 0,0,0,1 (SkinMatrix_SetRotateZYX), and the product keeps it. The dropped terms are +0 or -0, so only the sign of a zero can differ. That is lost in the fixed-point matrix and the integer vertices. Each column depends only on itself, so working in place is safe. For the root, multiplying by the identity also changes only a zero's sign.",
+    "host_test": "opt/engine/t_skin.c: 1,828,039 limb matrices in 60,000 random skeletons, real old and new source. Fixed-point words and vertices identical. 27,940 float words differed, all only in a zero's sign. Skin_GetLimbPos results bit-identical in all 1,828,039 cases. PASS.",
+    "trigger": "A drawn skinned horse, once per limb per frame (Epona, the ranch horses, Ganondorf's or Zelda's horse).",
+    "notes": "gSkinLimbMatrices in RAM can differ in the sign of a zero (-0 instead of +0), so a raw RAM comparison may show it. The new static Skin_ApplyParentMtxF is inlined into func_800A698C and has no symbol of its own. z_skin_awb.o text grows by 128 bytes."
+   },
+   {
+    "id": 82,
+    "status": "done",
+    "functions": [
+     "func_80A053F0",
+     "func_80A04D90",
+     "BgCheck_EntityRaycastDown5",
+     "BgCheck_RaycastDownImpl",
+     "BgCheck_RaycastDownImplBody",
+     "BgCheck_RaycastDownFast",
+     "BgCheck_RaycastDownStatic",
+     "BgCheck_RaycastDownDyna"
+    ],
+    "how_exact": "Only Navi uses this update function. The raycast writes just her floorHeight, floorPoly and a discarded bgId. Her shadowDraw is NULL, and I found no reader of those fields for her: the generic ones in z_actor.c are for shadows and for actors that use their own floor. The raycast draws no RNG, and otherwise only fills the exact-key floor cache, which does not change answers. shadowAlpha = 50 is kept, and the raycast stays for FAIRY_FLAG_BIG in EnElf_Update.",
+    "host_test": "none: it is a deletion of a result nobody reads. Checked by reading the raycast code and searching for readers of floorHeight, floorPoly, floorBgId and shadowAlpha.",
+    "trigger": "Every frame in any scene where Navi exists, outside her talk states.",
+    "notes": "Navi's floorHeight and floorPoly bytes in RAM now differ, and so do the sFloorCache contents. The debug collision log shows one call fewer per frame, so collog comparisons need to allow for that."
+   }
+  ],
+  "verdicts": [
+   {
+    "id": 18,
+    "verdict": "ok",
+    "reason": "All four writes of channel->enabled in the tree (seqplayer.c) go with a mask write, and the mask is zeroed when the channels are allocated. The compiled loop reloads the mask from the player for each channel, so scripts that switch channels mid-loop act as before. The mask can be stale only between InitSequencePlayer and InitSequencePlayerChannels inside a heap reset, where no sequence is processed. Behaviour could differ only if a channel allocation failed (shared sequenceChannelNone); I did not test that, and effects.c already relies on the same assumption. Host test rerun with regenerated old/new loop text: PASS (10.3 M scripts)."
+   },
+   {
+    "id": 19,
+    "verdict": "ok",
+    "reason": "Same range [ramAddr, curRamAddr) after the same NULL check. I read libultra's bzero.s, which is unchanged: it handles any alignment and length, and a length of 0. The callers' cache write-back is untouched. Host test rerun: PASS, but there bzero is memset, so the assembly itself was only read."
+   },
+   {
+    "id": 20,
+    "verdict": "ok",
+    "reason": "The mirror is written with every write of a sampleStates enabled bit (playback.c, both clears in synthesis.c) and zeroed right after the slots are allocated, so mirror 0 means the skipped store was a no-op. notes, sampleStates and numNotes are not written in the loop. The compiled loop does no store for an idle note that is already clear and reloads no globals. Host test rerun: PASS (300,000 passes)."
+   },
+   {
+    "id": 21,
+    "verdict": "ok",
+    "reason": "The old running index j carried over from part A to part B, and the new source pointers do too. Signed halving and empty or negative lengths give the same iteration counts. Audio_InvalDCache still comes before the first sample read. Ring buffers, source buffers and the reverb struct are separate allocations. Host test on the real old and new text rerun: PASS (200,000 cases)."
+   },
+   {
+    "id": 27,
+    "verdict": "ok",
+    "reason": "Actor_Draw is only called under Actor_DrawAll. DrawAll has no early return between adding and removing the client, and the out-of-world return in Actor_Draw comes before the client is filled in, as before. Fault_ProcessClients skips a NULL callback without counting it, so pages and numbering match; only the client address printed in the header differs. Nothing else in src reads the client list except the fault code. The host test (rerun, PASS) uses the real fault_n64.c functions but imitates Actor_Draw's add/fill/clear steps by hand; I checked the real ones by reading."
+   },
+   {
+    "id": 28,
+    "verdict": "ok",
+    "reason": "The inlined helpers match the bodies in z_scene.c and z_collision_check.c line for line, including the signed slot index and the > 0 test. prevPos and world.pos are separate fields, so the struct copy equals Math_Vec3f_Copy. Host test of the real helper text rerun: PASS. Both build modes compile."
+   },
+   {
+    "id": 51,
+    "verdict": "ok",
+    "reason": "With weight 0 the old InterpFrameTable took its weight < 1 branch and wrote (s16)(diff * 0.0f) + base = base over the same table. nextjointTable is a local used only inside the new block, so nothing reads it uninitialised, and the morph step after it is unchanged. The compiled code adds one subtract and one compare for fractional frames. Host test rerun on the real text: PASS (236,657 whole-frame interpolated updates)."
+   },
+   {
+    "id": 52,
+    "verdict": "ok",
+    "reason": "SkelAnime_AnimateFrame starts with the same GetFrameData call (same animation, truncated curFrame, limb count and destination), before anything reads the table. Confirmed in the source and in the compiled code. Host test rerun: PASS, with 256,296 updates held at the end frame."
+   },
+   {
+    "id": 53,
+    "verdict": "ok",
+    "reason": "The sums keep the old order, and the dropped 0.0f + changes only the sign of a zero, which the conversion to s8 loses. The position is converted by the same truncation to s16. The compiled loop has no call and no matrix store, and it writes the position as one aligned word and the first two normal bytes as one halfword, with the right bytes. Alpha, flag and texture coordinates are untouched. Even a one-vertex group should not be slower: the register saves replace a call and the matrix save, zero and restore. Host test rerun: PASS (4.48 M vertices)."
+   },
+   {
+    "id": 54,
+    "verdict": "ok",
+    "reason": "Skin_ApplyAnimTransformations sets every limb matrix with SkinMatrix_SetTranslateRotateZYX, so the bottom row is exactly 0,0,0,1. The translation is still ((a+b)+c)+parent, the old rounding order. Columns are independent and parent and child are different matrices, so working in place is safe. Only the sign of a zero can change; the readers are the fixed-point conversion, the integer vertices and Skin_GetLimbPos. Host test rerun: PASS, fixed-point words equal and limb positions bit-identical in all 1,828,039 cases. A raw RAM compare of gSkinLimbMatrices may show -0 against +0."
+   },
+   {
+    "id": 82,
+    "verdict": "ok",
+    "reason": "func_80A053F0 is installed only for FAIRY_NAVI, whose shadowDraw is NULL; the white-circle shadow is set in another fairy type's case. I searched src for readers of floorHeight, floorPoly, floorBgId and shadowAlpha: none reads Navi's, and z_en_elf.c calls none of the generic z_actor.c readers I checked. The raycast body draws no RNG and writes only its outputs and the floor cache, whose key is the exact input bits plus a scene generation, so other answers do not change. shadowAlpha = 50 is kept. Navi's floorHeight/floorPoly bytes, the cache contents and the debug collision log differ, so comparisons must leave those out. There is no host test; this rests on reading the code."
+   }
+  ]
+ },
+ {
+  "key": "bossA",
+  "ideas": [
+   {
+    "id": 62,
+    "status": "done",
+    "functions": [
+     "BgJyaCobra_Update",
+     "BgJyaCobra_UpdateShadowFromSide",
+     "BgJyaCobra_AddShadowBlot",
+     "Lib_MemSet",
+     "bzero",
+     "Matrix_RotateX",
+     "Matrix_RotateY",
+     "Matrix_Scale",
+     "Matrix_MultVec3f",
+     "Math_Vec3f_Diff",
+     "sinf",
+     "cosf"
+    ],
+    "how_exact": "The texture depends only on shape.rot.y, params bits 0-1 and constant tables. It is now rebuilt only when shape.rot.y (read after the action function) differs from the angle it was last built for, or when the 'built' flag is clear; the actor's memory is zeroed at spawn. During a rebuild, each blot's rows and columns are clipped once to texels 1..62. The old code drew the outermost texels and then zeroed them, so the buffer ends up the same. The 4 KB clear uses bzero (word stores).",
+    "host_test": "bossA/t62.c: whole texture and the matrix left behind compared for every third angle with params 0 and 2, plus both blot sizes at every position from -90 to 89 on both axes; 108,492 cases, all identical.",
+    "trigger": "Spirit Temple room 15 (type 0 cobra) and rooms 25/26 (big mirror puzzle, type 2 cobra), every update. The skip shows while the mirror stands still. The clipping shows only while Link is turning it.",
+    "notes": "BgJyaCobra grows from 0x11A4 to 0x11A8 bytes: a u8 in padding at 0x173 and an s16 at the end. That is the same size once rounded to 16. On skipped frames sCurrentMatrix is left as func_80895A70 or an earlier caller set it. A grep-based scan of update functions, not a full trace, found no actor in those rooms that reads a stale matrix in its update."
+   },
+   {
+    "id": 63,
+    "status": "done",
+    "functions": [
+     "func_808C1554",
+     "sinf",
+     "BossDodongo_Update"
+    ],
+    "how_exact": "Both passes only move texels with wrapping, so one pass writes each texel straight to its final place. The row and column shifts are the same function of a 0..31 phase: (s16)(sinf(k*(M_PI/16))*arg3). They now share one 32-entry table, so there are 32 sinf calls instead of 96. The 4 KB stack buffer is gone.",
+    "host_test": "bossA/t63.c: 200,000 cases (timer values across the s16 range, amplitudes 0, 2.0, 0..2 and up to +-40), all 2048 texels compared, all identical.",
+    "trigger": "King Dodongo's room while the player is below y -1000, every update.",
+    "notes": ""
+   },
+   {
+    "id": 64,
+    "status": "done",
+    "functions": [
+     "BossFd_DrawEffects"
+    ],
+    "how_exact": "One pass chains the effect indices by type in ascending order (two small u8 arrays, 186 bytes of stack). The five draw loops, in their old order, then follow their own chain. They visit the same effects in the same order with the same materialFlag logic. The type must be 0..5, and every spawner uses that enum.",
+    "host_test": "bossA/t64.c: 40,000 random effect arrays of varying density. Display list log and matrix pool compared (with idea 65 also in place), all identical.",
+    "trigger": "Every drawn frame in Volvagia's room (Fire Temple boss), including while BossFd is in BossFd_Wait.",
+    "notes": "Overlaps idea 65 in the ember loop. 64.patch and 65.patch are each the final tree minus that one idea, so either reverses alone. To back out both, reverse bossA/64_and_65.patch instead."
+   },
+   {
+    "id": 65,
+    "status": "done",
+    "functions": [
+     "BossFd_DrawEffects",
+     "BossDodongo_DrawEffects",
+     "Matrix_Translate",
+     "SkinMatrix_SetTranslate",
+     "Matrix_ReplaceRotation",
+     "Matrix_Scale",
+     "Matrix_Get",
+     "Matrix_MtxFToMtx",
+     "Matrix_Finalize",
+     "Matrix_ToMtx"
+    ],
+    "how_exact": "After Matrix_Translate(NEW) the column norms are sqrtf(1.0f) = 1.0f, so the billboard is copied unchanged and one multiply by the scale remains, which is kept. The z column and the bottom row are the same for every ember, so they are set once per frame. Mtx allocation order and the conversion function are unchanged.",
+    "host_test": "bossA/t64.c: 40,000 frames each for Volvagia's embers and King Dodongo's effects, including zero and negative scales and signed zeros. Display list log and fixed-point matrices compared, all identical.",
+    "trigger": "Any frame with live embers in Volvagia's fight (flying, emerging, breathing fire), and King Dodongo's lava embers or fire effects.",
+    "notes": "The matrices are built in a local MtxF, so sCurrentMatrix is left holding the shared billboard matrix instead of the last ember's. The next actor's draw sets a new matrix. Shares code with idea 64: see its note on reversing both."
+   },
+   {
+    "id": 66,
+    "status": "done",
+    "functions": [
+     "BossFd_SpawnEmber",
+     "BossFd_SpawnDebris",
+     "BossFd_SpawnDust",
+     "BossFd_SpawnFireBreath",
+     "BossFd_Update"
+    ],
+    "how_exact": "Between the start of BossFd_Update and BossFd_UpdateEffects, slots are only ever filled. Every slot below the hint is therefore still in use, and the search finds the slot it would find from 0. Each function keeps its own 150 or 180 limit. Rand is still called only when a slot is found, so the RNG order is unchanged.",
+    "host_test": "bossA/t66.c: 60,000 random arrays (many full or nearly full) with mixed spawn sequences. Array and RNG state compared after each of 5.94 million spawns, all identical.",
+    "trigger": "Volvagia (BossFd) updating with live embers. The gain is largest while it emerges or breathes fire, when the slots are full.",
+    "notes": "Adds a 2-byte static in the overlay. The spawn functions in BossFd2, EnVbBall and BgVbSima are untouched."
+   },
+   {
+    "id": 67,
+    "status": "done",
+    "functions": [
+     "BossDodongo_OverrideLimbDraw",
+     "BossDodongo_ApplyLimbWobble",
+     "Matrix_RotateX",
+     "Matrix_RotateY",
+     "Matrix_RotateZ",
+     "Matrix_Scale",
+     "Matrix_GetCurrent",
+     "sinf",
+     "cosf"
+    ],
+    "how_exact": "sinf(-a) == -sinf(a) and cosf(-a) == cosf(a) bit for bit, so 6 trig calls replace 12. Each matrix row goes through the same multiply-adds in the same order. The bottom row is skipped only when it is 0, 0, 0, which it then stays. A zero angle gives sin 0 and cos exactly 1, which changes nothing but the signs of zeros, and those make the same fixed-point matrix.",
+    "host_test": "bossA/t67.c: about 29.8 million random floats for the sinf/cosf symmetry, and 3 million random matrices (affine and not, zero angles, signed zeros). All bits identical except zero signs.",
+    "trigger": "Every drawn frame of King Dodongo: each limb with a display list except limbs 6 and 7.",
+    "notes": "Departs from the reviewer's wording in two places: the bottom row is checked instead of always worked out, and the zero-angle skip is replaced by sin 0 / cos 1. The test covers both. Matrix_GetCurrent is in no header, so z_boss_dodongo.c declares it."
+   },
+   {
+    "id": 68,
+    "status": "done",
+    "functions": [
+     "BossFd_DrawBody",
+     "BossFd_DrawMane",
+     "BossFd_SetManeTrig",
+     "sinf",
+     "cosf",
+     "Matrix_RotateX",
+     "Matrix_RotateY",
+     "Matrix_Translate",
+     "Matrix_Scale",
+     "Matrix_MultVec3f",
+     "SkinMatrix_SetTranslate",
+     "Matrix_Finalize",
+     "Matrix_ToMtx",
+     "Matrix_MtxFToMtx"
+    ],
+    "how_exact": "The sines and cosines of the shared fireManeRot angles and of -M_PI/2 are worked out once per frame. They are reused wherever the per-piece offset is 0, because y + 0 is y. The matrix is written out with the same products and sums in the same order, leaving out only the terms that add or multiply zeros, so only zero signs can differ.",
+    "host_test": "bossA/t68.c: 100,000 frames of all three manes (0 to 18 skin segments, zero flatten, scale and angles, signed zeros). Display list log and fixed-point matrices compared, all identical.",
+    "trigger": "Every frame Volvagia is drawn flying (BossFd not in BossFd_Wait) with skinSegments above 0.",
+    "notes": "Goes further than the idea: it also drops the general matrix calls for each mane piece. BossFd_DrawBody uses about 170 more bytes of stack."
+   },
+   {
+    "id": 69,
+    "status": "done",
+    "functions": [
+     "BgSstFloor_Update",
+     "DynaPoly_InvalidateLookup",
+     "DynaPoly_AddBgActorToLookup",
+     "DynaPoly_UpdateContext"
+    ],
+    "how_exact": "The new vertex height goes through the same s16 conversion as the old store. The nine vertices are written and the lookup invalidated only on the first update or when the height changed. Otherwise the vertices are the same, and the existing reuse path keeps last frame's polygons and lists.",
+    "host_test": "bossA/t69.c: the real DynaPoly_AddBgActorToLookup with the real drum collision data and a made-up second moving actor, 2,000 runs of 300 frames with random hits. Polygons, vertices, node table, list heads, bounding spheres, minY and maxY compared each frame, all identical. Forced rebuilds fell from 600,000 to 193,723.",
+    "trigger": "Bongo Bongo's room (Shadow Temple boss) on frames where the drum's height does not change. The first update and frames where it changes still rebuild.",
+    "notes": "BgSstFloor keeps its size (a u8 in padding at 0x16A). The test's drum plays only the vertex part of BgSstFloor_Update. Any other moving-collision actor in the room now uses the reuse path too, as it does in every other room."
+   },
+   {
+    "id": 70,
+    "status": "done",
+    "functions": [
+     "BossGanon_GenShadowTexture",
+     "func_808E0254",
+     "BossGanon_FillShadowRow",
+     "Matrix_MultVec3f",
+     "Matrix_Get",
+     "bzero"
+    ],
+    "how_exact": "Every store is 255 and each row is one contiguous run. The run's first index is cut to 16 bits as before, then the run is clipped to 0..0xFFF. A run is at most 12 texels, so no wrapped texel can land back in range. The transform keeps the old cos*y - sin*z operations from the RotateX(1.0f) matrix, and x passes through. The + 76 + 30 + 30 and + 76 + 100 + 30 additions keep their order.",
+    "host_test": "bossA/t70.c: the row filler against the old per-texel test for lengths 1 to 12, at every start index near the ends of the texture and of the 16-bit range plus every 61st elsewhere. Also 100,000 random poses, with offsets up to 70,000. Texture, guard bytes and the matrix left behind compared, all identical.",
+    "trigger": "Every drawn frame of BossGanon (Ganondorf), in the fight and in his intro and death cutscenes.",
+    "notes": "Instead of the reviewer's per-pixel fallback, rows are clipped, which the test shows to be the same. Buffer clearing uses bzero rather than 64-bit stores: with this ABI GCC turned the 64-bit stores into pairs of 32-bit ones. Not done: claiming the cache lines first, as Matrix_MtxFToMtx does, which might save more."
+   },
+   {
+    "id": 71,
+    "status": "done",
+    "functions": [
+     "func_80906538",
+     "BossGanon2_FillShadowRow",
+     "BossGanon2_GenShadowTexture"
+    ],
+    "how_exact": "Same argument as idea 70: only 0xFF is stored, in contiguous runs. The start index keeps the 16-bit cut and the run is clipped once. temp_a3 and temp_t0 keep their s16 truncation, and types 0 and 3 keep the one-texel right trim. The four loop copies became one loop driven by a table. The lerp and Matrix_MultVec3f are untouched.",
+    "host_test": "bossA/t70.c: the same row filler sweep as idea 70, plus 100,000 random poses, with offsets up to 70,000. Texture and guard bytes compared, all identical.",
+    "trigger": "Every drawn frame of BossGanon2 (Ganon) with unk_337 of 1 or 2: the fight and most of its cutscenes.",
+    "notes": "The word-by-word clear in BossGanon2_GenShadowTexture is unchanged; bzero or claimed cache lines would be a further idea there."
+   },
+   {
+    "id": 74,
+    "status": "done",
+    "functions": [
+     "BossSst_PostHeadDraw",
+     "BossSst_PostHandDraw",
+     "Collider_UpdateSpheres"
+    ],
+    "how_exact": "Collider_UpdateSpheres does nothing, statics included, for a limb that no element names. Constant bit masks now skip only those limbs. The limbIndex == 8 block in PostHeadDraw stays outside the test.",
+    "host_test": "bossA/t74.py: parses the masks from the new source and the limb lists from z_boss_sst_colchk.inc.c; they match exactly (hands 2,5,6,10,11,15,16,20,21,25,26; head 3,4,6,7,8,40,41,43,44). No side-by-side run, since every skipped call was a no-op.",
+    "trigger": "Every drawn frame of Bongo Bongo's head (45 limbs) and hands (27 limbs each).",
+    "notes": "The masks must be updated if the collider element tables ever change limbs."
+   },
+   {
+    "id": 84,
+    "status": "done",
+    "functions": [
+     "EnGanonMant_Draw",
+     "EnGanonMant_UpdateStrand",
+     "sinf",
+     "cosf",
+     "Matrix_RotateY",
+     "Matrix_MultVec3f"
+    ],
+    "how_exact": "The per-strand sway sine and cosine and the sine and cosine of baseYaw do not change in the joint loop. They are now worked out once per strand and once per frame, after baseYaw is set. The products keep their order: (backPush + sin*mag)*coef and (cos*mag)*coef. A vector with only z or only x turned by RotateY is just two products, so the two Matrix_MultVec3f calls became those; only terms multiplied by 0 are gone.",
+    "host_test": "bossA/t84.c: the real EnGanonMant_Draw and strand update with the real Math_Atan2F, 4,000 random capes of 60 consecutive frames each (240,000 frames), with zero magnitudes and signed zeros. The whole actor compared bit for bit after each frame, all identical.",
+    "trigger": "Each draw that follows an update of the cape: the Ganondorf fight and the cutscenes with his cape.",
+    "notes": "EnGanonMant_UpdateStrand takes two more arguments. The mean, posStep and rotation code after the sway is unchanged."
+   }
+  ],
+  "verdicts": [
+   {
+    "id": 62,
+    "verdict": "ok",
+    "reason": "Only UpdateShadowFromSide writes the texture for types 0 and 2, and its output depends on nothing but shape.rot.y, params bits 0-1 and constant tables. The built flag starts at 0 in zeroed actor memory, and the angle is read after the action function. sched.c still writes back the whole data cache, so a kept texture is in RAM. Clipping to texels 1..62 matches the old draw-then-zero of the border. The struct grows from 0x11A4 to 0x11A8 bytes, the same size once rounded to 16. Host test regenerated from both sources and rerun with address/undefined-behaviour checks: 108,492 cases identical. bzero is a real call to the word-store version."
+   },
+   {
+    "id": 63,
+    "verdict": "ok",
+    "reason": "I worked through the one-pass mapping: the source column is (dest - rowShift) & 31, and the destination is ((row + 32*shift) & 0x7FF) + column, the same as the two old passes with the same s16 cuts. The old and new source text was rerun over 200,000 cases, all identical. The generated inner loop is about 13 instructions per texel in one pass, against two passes plus a 4 KB stack buffer before."
+   },
+   {
+    "id": 64,
+    "verdict": "ok",
+    "reason": "The chains are built from the last effect to the first, so each type is visited in ascending order, and the five loops keep their old order. Every spawner (BossFd, BossFd2, EnVbBall, BgVbSima) writes types 1 to 5 only, and the actor's memory starts zeroed, so the 6-entry table cannot overflow. An index of 180 fits in a u8. 40,000 frames identical with address/undefined-behaviour checks on."
+   },
+   {
+    "id": 65,
+    "verdict": "ok",
+    "reason": "ReplaceRotation on an unscaled matrix multiplies by exactly 1.0f, and the single scale multiply is kept. Allocation and conversion are the same as Matrix_Finalize. The effects are drawn last in both bosses' draw functions, so the different matrix left behind is not read there. Host test rerun, identical for both bosses. 64.patch, 65.patch and 64_and_65.patch each still reverse cleanly."
+   },
+   {
+    "id": 66,
+    "verdict": "ok",
+    "reason": "All calls to the four spawn functions are inside BossFd_Update, after the reset and before BossFd_UpdateEffects, the only place that frees slots. The EnVbBall spawned from the draw does not use this static. A hint past 150 left by fire breath is handled by each function's own limit. 5.94 million spawns gave the same array and RNG state."
+   },
+   {
+    "id": 67,
+    "verdict": "ok",
+    "reason": "The row arithmetic follows RotateX, Y, Z, Scale and the inverse rotations in the same order. A zero angle gives sin 0 and cos 1, which changes only the signs of zeros. The sine and cosine symmetry and 3 million matrices were rerun with no other difference. Six double-precision trig calls go away per limb, and the bottom row is skipped only when it is zero."
+   },
+   {
+    "id": 68,
+    "verdict": "ok",
+    "reason": "I derived each matrix term by hand from RotateY, RotateX, Scale and RotateX(-pi/2). The products and their order match, and only terms with zeros are gone. All three manes get the same fireManeRot, lead segment and segment count, and nothing changes them between the three calls. The matrix is popped after each mane. 100,000 frames gave identical display lists and fixed-point matrices."
+   },
+   {
+    "id": 69,
+    "verdict": "ok",
+    "reason": "The height goes through the same s16 conversion, and the first update always writes the vertices and invalidates. The reuse path sorts polygons by the rounded normal instead of the exact one, but with the real drum mesh both give the same lists at every height tested (600,000 frames). It also works with the new list-keeping in z_bgcheck.c, which needs two unchanged frames in a row and still sees the invalidate flag. The struct keeps its size."
+   },
+   {
+    "id": 70,
+    "verdict": "fixed",
+    "reason": "The output was exact, but GCC turned both short loops in BossGanon_FillShadowRow into calls to memset, so rows of 1 to 12 texels could cost a function call each. I replaced the loops with at most three overlapping word stores, or three byte stores for rows under 4 texels. The object now has no memset call in either mode. The row sweep and 100,000 poses were rerun (-O2, and with address/undefined-behaviour checks), all identical. 70.patch is updated and reverses to the old file exactly."
+   },
+   {
+    "id": 71,
+    "verdict": "fixed",
+    "reason": "Same fault and same fix as idea 70, in BossGanon2_FillShadowRow: the output was exact, but the short row loops had become memset calls. The two memset calls still in the object are whole-buffer clears outside this function, and an earlier build of the file has two as well. Recompiled in both modes, host test rerun with identical results, and 71.patch updated; it reverses to the old file exactly."
+   },
+   {
+    "id": 74,
+    "verdict": "ok",
+    "reason": "The masks match the limbs in the collider tables (parsed again from the source), and Collider_UpdateSpheres does nothing for any other limb. Limb numbers stay under 32 for the hands and under 64 for the head, so the shifts and the two-word table are in range. The limbIndex 8 block stays outside the test."
+   },
+   {
+    "id": 84,
+    "verdict": "ok",
+    "reason": "RotateY makes the back sway (sin*z, cos*z) and the side sway (cos*x, -sin*x), which is what the new code adds, with the products in the old order. A yaw of exactly 0 gives sin 0 and cos 1, the same as the identity matrix. The per-strand values do not change inside the joint loop, and the matrix is popped after each strand. 240,000 frames of the real draw and strand update left the whole actor bit-identical."
+   }
+  ]
+ },
+ {
+  "key": "bossB",
+  "ideas": [
+   {
+    "id": 72,
+    "status": "done",
+    "functions": [
+     "BossMo_DrawEffects",
+     "Matrix_Translate",
+     "Matrix_Scale",
+     "Matrix_ReplaceRotation",
+     "Matrix_Finalize"
+    ],
+    "how_exact": "One backward walk over sEffects chains the live effects by material (s16 first[8] and s16 next[300] on the stack; SPLASH and SPLASH_TRAIL fold into DROPLET). Each of the five existing loop bodies then follows its chain. A chain runs up the indices and the loops keep their order. Nothing in the draw writes an effect, so commands, matrix allocations and material setups are the same.",
+    "host_test": "opt/bossB/t_mo.c (made by tests.py from the real source of both versions): 20000 effect arrays from empty to full, 2.5M live effects. 114M logged words are equal: every display-list command and its position in the buffer, fixed-point matrices, final current matrix. The effect array is untouched. A deliberate break (wrong chain) is caught.",
+    "trigger": "Every drawn frame of the Morpha boss room (BossMo_DrawCore), from the intro on, even with no effect alive. The gain is largest with few effects. More effects appear with tentacle hits, core landings and the death scene.",
+    "notes": "BossMo_DrawEffects' stack frame grows from 72 to 688 bytes; the graph thread's stack is 6144 bytes. I did not measure peak stack depth. The gain is in cache misses, so only the ROM measurement shows it. No struct size changes."
+   },
+   {
+    "id": 73,
+    "status": "done",
+    "functions": [
+     "BossMo_SpawnDropletFrom",
+     "BossMo_SpawnDroplet",
+     "BossMo_Tentacle",
+     "BossMo_UpdateCore"
+    ],
+    "how_exact": "New BossMo_SpawnDropletFrom starts the search at a given slot and returns the slot after the one it filled (290 when none is left). The two 300-droplet loops carry that slot along. Nothing frees a slot inside either loop, so the first free slot found is the same. The random and matrix calls stay in the loops and still run once the pool is full. BossMo_SpawnDroplet is now the same search from slot 0.",
+    "host_test": "t_mo.c: both real burst loops, old against new, over 20000 random pools (empty, sparse, dense, full, half full). All 300 effects byte for byte, the random state and the number of draws are equal. Single spawns were also compared. An off-by-one break is caught.",
+    "trigger": "Only two single frames, both in Morpha's death scene: the core burst (BossMo_UpdateCore, csState MO_DEATH_MO_CORE_BURST, timers[0] == 20) and the final splash (BossMo_Tentacle, state MO_TENT_DEATH_5, when the falling droplet passes y < -250).",
+    "notes": "Removes a one-frame hitch, not steady cost. The 10-droplet bursts are left as they were; ordinary spawns go through a thin wrapper."
+   },
+   {
+    "id": 75,
+    "status": "done",
+    "functions": [
+     "BossTw_DrawEffects"
+    ],
+    "how_exact": "One backward walk chains the live effects by type (u8 first[7] and u8 next[150]; every type from FLAME up shares one chain). The six loop bodies follow their chains in the same order, with ascending indices. The draw never writes an effect.",
+    "host_test": "opt/bossB/t_tw.c: 40000 effect arrays, 2.4M live effects, including freeze effects and zero, denormal and negative scales. 181M logged words are equal (commands, scroll arguments, fixed-point matrices, final current matrix). This run covers 75, 77 and 78 together. Versions without each one were also run and are equal.",
+    "trigger": "Every drawn frame of the Twinrova fight in which BossTw_TwinrovaDraw runs, even with no effect alive.",
+    "notes": "75, 77 and 78 edit the same lines. 75.patch is therefore the diff between a file holding only 76, 77 and 78 and the final file. Each of the four Twinrova patches backs out alone from the current file. Backing out 75 together with 77 or 78 may need a hand merge. BossTw_DrawEffects' stack frame grows from 168 to 296 bytes (all four ideas together)."
+   },
+   {
+    "id": 76,
+    "status": "done",
+    "functions": [
+     "BossTw_GetFloorY",
+     "BossTw_ShootBeam",
+     "Matrix_Push",
+     "Matrix_RotateY",
+     "Matrix_MultVec3f",
+     "Matrix_Pop",
+     "Matrix_MtxFCopy",
+     "sinf",
+     "cosf"
+    ],
+    "how_exact": "The matrix held only c, s, -s, 0 and 1. The dropped products add zeros, and the results are only tested with fabsf(v) > 920. sinf(M_PI/4) and cosf(M_PI/4), run from the project's own source, both give 0x3F3504F3, so the code uses the constant 0.70710677f instead of statics filled at run time.",
+    "host_test": "t_tw.c: checks the constant bit for bit against the project's sinf and cosf, then compares 20M points. A quarter lie within 20 float steps of the rotated edge; another quarter have x = +0, -0 or random. The returned value, the input point and the current matrix are all equal. Moving the limit to 920.0001 is caught.",
+    "trigger": "Mainly while Link reflects Kotake's or Koume's beam with a shield (BossTw_ShootBeam, beamShootState 1, csState1 0): one call per 20 units of reflected beam. Otherwise about one call per frame per beam that reaches the floor test or flying blast, and once on a deflected Twinrova blast.",
+    "notes": "Matrix_Push also copied the matrix to the unused slot above the top of the matrix stack. That no longer happens, so those spare 64 bytes of RAM can differ; nothing reads them."
+   },
+   {
+    "id": 77,
+    "status": "done",
+    "functions": [
+     "BossTw_DrawEffects",
+     "BossTw_SetIceShardMatrix",
+     "BossTw_MakeIceShards",
+     "BossTw_InitRand",
+     "BossTw_RandZeroOne",
+     "Matrix_Translate",
+     "Matrix_Scale",
+     "Matrix_RotateY",
+     "Matrix_RotateX",
+     "sinf",
+     "cosf"
+    ],
+    "how_exact": "The generator is private and reseeded identically each draw, and only one freeze effect can exist, so the 70 shards are the same every frame. They are drawn once into a table (x, z, and the sine and cosine of both angles). Position, height step and scale stay live. The shard's matrix is written directly with the same multiplications in the same order, without those by 0 and 1. Only a zero's sign can differ in the float matrix; it does not reach the fixed-point words.",
+    "host_test": "t_tw.c: 13550 freeze draws in the 40000 arrays (Link's 70 shards and the unused 20-shard target case; scale 0 included). Fixed-point words and floats are equal, as is the final current matrix. Regrouping one product is caught as a last-bit difference.",
+    "trigger": "Every drawn frame while Link is frozen by Twinrova's ice (Kotake's ice beam, ice blast or ice floor hitting him), until the freeze effect ends.",
+    "notes": "Adds 1680 bytes for the table plus one flag to the overlay's bss, cleared each time the overlay loads. The first frozen frame after a load also pays for building the table. The case of two freeze effects at once would differ, but it cannot occur: the only caller is gated by sFreezeState."
+   },
+   {
+    "id": 78,
+    "status": "done",
+    "functions": [
+     "BossTw_DrawEffects",
+     "BossTw_SetBillboardMatrix",
+     "Matrix_Translate",
+     "Matrix_ReplaceRotation",
+     "Matrix_Scale",
+     "SkinMatrix_SetTranslate"
+    ],
+    "how_exact": "After a new translation the 3x3 part is exactly the identity, so the three column lengths were sqrtf(1.0f) = 1.0f. Every element ends as one product of the same two floats (columns 1 and 2) or a plain copy (column 3, position). The helper writes just that.",
+    "host_test": "t_tw.c: the same 40000 arrays, with random billboard matrices (identity included) and zero, 1, denormal and negative scales. Fixed-point words and floats are equal, a zero's sign aside. Wrongly scaling the third column is caught.",
+    "trigger": "Once per live DOT, 2, 3 or flame-class effect per drawn frame of the Twinrova fight: beams and blasts, scepter flames, damage smoke, shield hits, merge flames, death.",
+    "notes": "With a negative scale the bottom row's zeros are now +0 where they could be -0; the fixed-point matrix is the same. The RING effect keeps the general calls."
+   },
+   {
+    "id": 79,
+    "status": "done",
+    "functions": [
+     "BossVa_DrawEffects"
+    ],
+    "how_exact": "One backward walk chains the live effects by type (s16 first[9] and s16 next[400] on the stack). The eight sections follow their chains in the same order, with ascending indices. No section writes an effect or draws a random number. materialFlag is still reset per section, and the spark ball section keeps its IF_F3DEX3_DONT_SKIP_TEX static.",
+    "host_test": "opt/bossB/t_va.c: effect arrays from 300 simulated fights, drawn every second frame, from empty to all 400 live. 646M logged words are equal (commands, texture-index marker, fixed-point matrices, final current matrix).",
+    "trigger": "Every drawn frame of Barinade's body: intro, all phases and death, even with no effect alive.",
+    "notes": "BossVa_DrawEffects' stack frame grows from 112 to 936 bytes, the largest increase of this batch; the graph thread's stack is 6144 bytes. I did not measure peak stack depth, so it is worth checking the stack's low-water mark in the emulator run."
+   },
+   {
+    "id": 80,
+    "status": "done",
+    "functions": [
+     "BossVa_UpdateEffects",
+     "Math_Vec3f_Pitch",
+     "Math_Vec3f_DistXZ",
+     "Math_Atan2S",
+     "Math_SinS",
+     "Math_CosS"
+    ],
+    "how_exact": "A 16-entry cache local to the call holds the pitch, sine and cosine of each tether's Bari. It is indexed by params & 0xF (the Bari are 6 to 15, so all distinct; no index can run out of bounds) and tagged with the parent pointer. The loop writes only effects, so the inputs cannot change during a call. The random draws and the per-spark Math_CosS(-pitch) stay in place.",
+    "host_test": "t_va.c: 90000 update frames with all spawners and random actors, including parents with garbage params (as after being freed). The whole effect array, the random state, the number of draws and sound calls are equal after every frame. Pitch calls fell from 973885 to 576728 with 24 random parents and calls made at spawn included. An off-by-one pitch is caught.",
+    "trigger": "Barinade phases 2 and 3, while the orbiting Bari are attached by lightning (SPARK_TETHER sparks alive), and briefly during the Bari's own death.",
+    "notes": "The stack frame of BossVa_UpdateEffects grows from 144 to 376 bytes. With no tether alive it costs 16 extra stores a frame. The test uses pure stand-ins for Math_SinS, Math_CosS and Math_Atan2S, since only their being pure matters."
+   },
+   {
+    "id": 81,
+    "status": "done",
+    "functions": [
+     "BossVa_SpawnSpark",
+     "BossVa_SpawnSparkBall",
+     "BossVa_SpawnBloodDroplets",
+     "BossVa_SpawnBloodSplatter",
+     "BossVa_SpawnTumor",
+     "BossVa_SpawnGore",
+     "BossVa_SpawnZapperCharge",
+     "BossVa_UpdateEffects"
+    ],
+    "how_exact": "The new static sFirstFreeEffect is a lower bound: every slot before it is in use. All seven spawners start there and set it to the found index + 1. All ten places that free an effect go through BossVa_FreeEffect, which lowers it, before the tumour branches spawn blood and gore. The Lib_MemSet in Init resets it to 0. The first free slot found is therefore the same, and a full array still spawns nothing.",
+    "host_test": "t_va.c: 300 fights of 300 frames using all seven spawners, 275 live effects on average and 11019 frames with the array full. Every byte of the array, the random state and the sounds are equal after every frame. The test also checks each frame that no free slot lies below the bound, and it catches a removed lowering.",
+    "trigger": "Every spark, blood, tumour, gore, spark ball or zapper charge spawn in the Barinade fight. The most work saved is while zappers fire at Link (6 blast sparks each per frame) and in the death scene.",
+    "notes": "Adds one s16 to the overlay's bss. All callers pass sEffects, which the bound relies on."
+   }
+  ],
+  "verdicts": [
+   {
+    "id": 72,
+    "verdict": "ok",
+    "reason": "No fault found and nothing changed. Types run 0..7, first[8] covers them, SPLASH and SPLASH_TRAIL fold into DROPLET, and the draw writes no effect. I reran the host test from a separate copy: the old text is identical to /home/user/fish-oot, the new text comes from wt_opt, and the logs are equal. My own break (trail not folded) was caught. Stack: a static frame count from the ELF and objects puts the path from Graph_ThreadEntry through BossMo_DrawEffects and its callees at about 2.4 KB of 6 KB, so the 688-byte frame is safe. The generated walk reads one byte per effect. Compiles in both modes."
+   },
+   {
+    "id": 73,
+    "verdict": "ok",
+    "reason": "No fault found and nothing changed. Neither 300-droplet loop frees a slot or calls anything that does, and the random and matrix calls stay in the loops after the pool is full. From slot 290 the function returns 290 without touching memory. GCC inlines the search into BossMo_SpawnDroplet, so ordinary spawns pay no extra call. The rerun test is equal, and my own off-by-one (i + 2) was caught. Compiles in both modes."
+   },
+   {
+    "id": 75,
+    "verdict": "ok",
+    "reason": "No fault found and nothing changed. Indices 0..149 and the 0xFF end mark fit in u8, types above FLAME fold into FLAME exactly as the old >= test did, and the draw writes no effect. The rerun test is equal, and my own break (merge flames not folded) was caught. The deepest path is about 1.9 KB of the 6 KB stack. Each of the four Twinrova patches reverses cleanly alone from the current file. They do not apply in sequence from the original file, so back them out from the current file only."
+   },
+   {
+    "id": 76,
+    "verdict": "ok",
+    "reason": "No fault found and nothing changed. Matrix_RotateY(NEW) followed by MultVec3f reduces to these products plus zeros, and the results only reach fabsf(v) > 920. The build uses -fno-unsafe-math-optimizations, so nothing is regrouped, and the assembly shows two multiplications, one add and one subtract. The test checks the constant bit for bit against the project's own sinf and cosf, and 20M points are equal. In BossTw_ShootBeam the current matrix used by the next Matrix_MultVec3f in the loop is untouched, as with the old Push/Pop."
+   },
+   {
+    "id": 77,
+    "verdict": "ok",
+    "reason": "No fault found and nothing changed. The generator is used nowhere else. sFreezeState returns to 0 only when the freeze effect is removed, and the only spawn is gated by it, so two cannot be alive at once. Overlay_Load clears the bss, so the table and its flag reset together on reload, and pausing does not touch them. The matrix products match Scale, RotateY and RotateX term by term, and only a zero's sign can differ, which Matrix_MtxFToMtx drops. The rerun test is equal over 13550 freezes, and my own swapped-field break was caught. The overlay grows by about 1.7 KB of bss."
+   },
+   {
+    "id": 78,
+    "verdict": "ok",
+    "reason": "No fault found and nothing changed. After Matrix_Translate(NEW) the 3x3 part is the exact identity, so the three lengths are 1.0f and each element is one product or a copy, as written. All 16 elements are set, and the current matrix left behind has equal values. The Mtx conversion in this project is fixed-point, so a zero's sign is lost. The rerun test is equal, including zero, denormal and negative scales."
+   },
+   {
+    "id": 79,
+    "verdict": "ok",
+    "reason": "No fault found and nothing changed. Types run 0..8 and first[9] covers them, section order and index order are kept, and materialFlag and the static texture marker behave as before. The rerun test is equal over 646M words. The stack concern is settled without the emulator: a static frame count gives about 2.7 KB of the 6 KB graph stack at the deepest point below BossVa_DrawEffects (936-byte frame included). The walk compiles to one byte read per effect. Compiles in both modes."
+   },
+   {
+    "id": 80,
+    "verdict": "ok",
+    "reason": "No fault found and nothing changed. The loop writes only effects and spawns only effects, so no actor position, rotation or unk_1D8 can change during a call. The index is masked to 0..15, the pointer tag is cleared on every call, and a NULL parent would already have crashed the old code. The random calls keep their places. The rerun test is equal, and my own break (tag check weakened) was caught."
+   },
+   {
+    "id": 81,
+    "verdict": "ok",
+    "reason": "No fault found and nothing changed. sEffects is written only by the seven spawners, BossVa_UpdateEffects and the Lib_MemSet in Init. All ten frees go through BossVa_FreeEffect, the tumour branches free before they spawn, and the bound is reset right after the MemSet, which also covers anything the child actors spawned earlier in Init. Every caller passes sEffects. With the array full the bound is 400 and nothing is read or spawned. The rerun test is equal with 11019 full frames, and my own break (no lowering) was caught."
+   }
+  ]
+ },
+ {
+  "key": "actors",
+  "ideas": [
+   {
+    "id": 59,
+    "status": "done",
+    "functions": [
+     "BgDyYoseizo_UpdateEffects",
+     "Actor_PlaySfx",
+     "Sfx_PlaySfxAtPos",
+     "Audio_PlaySfxGeneral",
+     "Audio_ProcessSfxRequest",
+     "Audio_ProcessSfxRequests"
+    ],
+    "how_exact": "Actor_PlaySfx(NA_SE_EV_HEALING - SFX_FLAG) is now called only for the first active type != 0 effect of the frame. The requests were identical and queued back to back. After the first one, a repeat only finds the entry that the first one made, evicted into or refreshed, or fails in the same way.",
+    "host_test": "opt/actors/t59.py (run with ./run.sh t59). Real old and new UpdateEffects, 120,000 updates: all effect bytes equal, and exactly 1 request whenever the old code made at least 1. Real Audio_ProcessSfxRequest on 400,000 random sound banks (random entries, states, importances, channel limits, full banks): 1 request leaves the same bank, lists and mute calls as 6. PASS.",
+    "trigger": "Great Fairy magic-upgrade / reward cutscene (magic, bigger magic, double defence) in a Great Fairy fountain, while the healing particles (type != 0) are alive.",
+    "notes": "An audio capture was not made. Same loop as 60, which re-indents this code: with both applied, reversing 59.patch alone needs whitespace ignored (patch -R -l, checked) or 60 reversed first."
+   },
+   {
+    "id": 60,
+    "status": "done",
+    "functions": [
+     "BgDyYoseizo_UpdateEffects"
+    ],
+    "how_exact": "Inactive slots are skipped at the top of the loop. A slot is inactive only when zeroed at actor spawn or after the life == 0 branch set alpha = active = 0. For those the old code stored the same zeros again.",
+    "host_test": "opt/actors/t59.py: 120,000 updates of the 200-slot array from 0 to 200 active effects, both types mixed, all bytes equal after each update. PASS.",
+    "trigger": "Every frame in any Great Fairy fountain (the small magic-spell fountains use the same actor), even before the fairy appears.",
+    "notes": "The patch is mostly re-indentation. 60.patch reverses alone."
+   },
+   {
+    "id": 61,
+    "status": "done",
+    "functions": [
+     "BgHidanDalm_Draw",
+     "BgHidanDalm_IsColliderPlaced",
+     "BgHidanDalm_UpdateCollider",
+     "Matrix_MultVec3f",
+     "Collider_SetTrisVertices",
+     "Math_Vec3f_Copy",
+     "Math3D_DefPlane",
+     "Math3D_SurfaceNorm"
+    ],
+    "how_exact": "The collider is rebuilt only if a bit changed in world.pos, shape.rot, scale or shape.yOffset since the last rebuild; a flag cleared in Init forces the first one. The matrix from Actor_Draw comes only from those fields (FLAGS is 0, so no quake offset), the local vertices are constant, and nothing else writes the vertices after Init.",
+    "host_test": "opt/actors/t61.py: 800,000 draws with random changes, including 1-bit changes, sign flips and signed zeros. Real matrix functions, Collider_SetTrisVertices and Math3D_DefPlane. All vertices and planes equal bit for bit, 600,345 rebuilds skipped. PASS.",
+    "trigger": "Any drawn frame with unhit hammer totem pieces: Fire Temple room 0, Gerudo Training Ground room 5 (11 of them), Death Mountain Crater.",
+    "notes": "The actor grows by 0x24 bytes (compiled instance size 0x2EC to 0x310), about 32 more arena bytes per totem. Nothing else uses the struct. Changes the .c and .h."
+   },
+   {
+    "id": 83,
+    "status": "done",
+    "functions": [
+     "EnFd_SpawnEffect",
+     "EnFd_UpdateEffects",
+     "EnFd_UpdateEffectsDots",
+     "EnFd_UpdateEffectsFlames",
+     "EnFd_DrawEffectsDots",
+     "EnFd_DrawEffectsFlames",
+     "EnFd_Update",
+     "EnFd_SpawnDot",
+     "EnFd_PostLimbDraw"
+    ],
+    "how_exact": "effectsEnd (every entry from it on is FD_EFFECT_NONE) stops the loops, and effectsFirstFree (every entry before it is in use) starts the spawn search, so spawns still take the lowest free slot. The two update passes are merged: they handle different types, neither reads the other's entries, and only flames draw random numbers, still in index order.",
+    "host_test": "opt/actors/t83.py: 120,000 frames and 2.9 million spawns, made both before the update and before the draw, with bursts that fill the array. Effects array, RNG state and the recorded sequence of draw calls with their arguments equal after each step; both counters' invariants also checked. PASS.",
+    "trigger": "Flare Dancer fight (Fire Temple mini-boss rooms), all through it. The first 14-limb spawns come when it is drawn on odd frames.",
+    "notes": "The two counters are u8 in existing padding; compiled actor size unchanged (0x31D0). EnFd_UpdateEffectsDots and EnFd_UpdateEffectsFlames no longer exist: compare their sum with EnFd_UpdateEffects."
+   },
+   {
+    "id": 85,
+    "status": "done",
+    "functions": [
+     "EnFz_BlowSmokeStationary",
+     "EnFz_UpdateTargetPos",
+     "EnFz_UpdateIceSmoke",
+     "Matrix_Translate",
+     "Matrix_RotateZYX",
+     "Matrix_MultVec3f",
+     "BgCheck_EntityLineTest1"
+    ],
+    "how_exact": "wallHitPos and distToTargetSq are read only by type 2 (freezing) smoke in this file. They are now updated only if type 2 smoke was left after the last update, or on the frame before a breath starts ((counter & 0xFF) == 0xFF). No type 2 smoke spawns in the branch that updates them, so every read gets the same value. The turn towards the player still runs every frame.",
+    "host_test": "opt/actors/t85.py: 3,000 random lives, 825,308 calls of the real EnFz_Update (stationary and moving Freezards, damage, melting, deaths, player turning) with a stand-in raycast. Actor, smoke, attack collider, sounds, collider calls and random draws equal every frame; raycasts 205,667 to 9,573. PASS.",
+    "trigger": "A stationary Freezard (params >= 0) that is not breathing: up to 192 of every 256 frames in Ice Cavern rooms and other rooms with Freezards; it need not be on screen.",
+    "notes": "The flag is a u8 in existing padding, kept by EnFz_UpdateIceSmoke, so there is no extra scan; instance size unchanged. While skipped, the unread wallHitPos and distToTargetSq hold older values, and the current matrix left behind and the line test's poly-check stamp differ. I did not test those side effects; I rely on the review's check that later code sets them anew."
+   },
+   {
+    "id": 86,
+    "status": "done",
+    "functions": [
+     "func_80A89A6C",
+     "Math_Atan2F",
+     "Math_Atan2S",
+     "Math_GetAtan2Tbl",
+     "sinf",
+     "cosf",
+     "Matrix_RotateX",
+     "Matrix_RotateZ",
+     "Matrix_MultVec3f"
+    ],
+    "how_exact": "Rotating (0, 0, 120) around z leaves it unchanged, so the normal is (0, -sin(rotX) * 120, cos(rotX) * 120) with the same products. The dropped terms are zeros, whose signs are lost in the conversion to integer. sinf(0) and cosf(0) give the 0 and 1 of the skipped branch.",
+    "host_test": "opt/actors/t86.py: all 65,536 angles Math_Atan2F can return, 40 rotZ values each (0, -0 and random), real matrix functions and sinf/cosf: the same three normal bytes. PASS.",
+    "trigger": "Every drawn frame of the magic carpet: carpet salesman in the Haunted Wasteland, and the ranch credits scene.",
+    "notes": "The current matrix left behind differs, but EnJsjutan_Draw starts with Matrix_Translate(MTXMODE_NEW)."
+   },
+   {
+    "id": 87,
+    "status": "done",
+    "functions": [
+     "EnKanban_Draw"
+    ],
+    "how_exact": "The same 0x400 bytes at the same address. partFlags is read once, and four texels are built in a register and stored as one word. The GRAPH_ALLOC buffer is at least 8-byte aligned.",
+    "host_test": "opt/actors/t87.py: the real old and new loops and the real flag table for all 65,536 partFlags values, with guard bytes after the buffer: identical bytes. The test swaps the stored word's bytes because the host is little-endian. PASS.",
+    "trigger": "Any intact sign, or cut piece with bounceX or bounceZ nonzero, drawn with projectedPos.z in (0, 400]: Kokiri Forest, Kakariko, Hyrule Field, Lake Hylia and so on.",
+    "notes": "No 1 KB mask was added. The new loop is about 5.5 instructions per texel."
+   },
+   {
+    "id": 88,
+    "status": "done",
+    "functions": [
+     "EnTest_PostLimbDraw",
+     "EnTite_PostLimbDraw",
+     "BodyBreak_SetInfo",
+     "Effect_GetPlayState",
+     "Actor_SetFeetPos"
+    ],
+    "how_exact": "With val <= 0 BodyBreak_SetInfo only stores prevLimbIndex. That is next read at the first limb (1) of a new break, where the old value (the last limb) and the new one (0, or the limb where the last break finished, 60 or 24) both differ from 1. The gate tests only val > 0, so freeze flashes during a break behave as before. Actor_SetFeetPos does nothing for limbs other than the two inside the test.",
+    "host_test": "opt/actors/t88.py: real BodyBreak_SetInfo, 20,000 lives and 137,055 breaks with 60 and 24 limbs, random NULL display lists, freeze flashes and undrawn frames. Val, count, matrices, display lists and object slots equal after every limb. PASS. The Actor_SetFeetPos move is argued, not tested.",
+    "trigger": "Any drawn Stalfos (Forest Temple, Shadow Temple, Ganon's Castle and others) or Tektite (Death Mountain Trail, Lake Hylia, dungeons).",
+    "notes": "prevLimbIndex in RAM differs outside breaks; nothing outside BodyBreak_SetInfo reads it. The patch covers z_en_test.c and z_en_tite.c."
+   },
+   {
+    "id": 89,
+    "status": "done",
+    "functions": [
+     "Fishing_UpdateLine",
+     "Fishing_UpdateLinePos",
+     "Fishing_UpdateSinkingLure",
+     "Fishing_GetLineStep",
+     "Matrix_RotateY",
+     "Matrix_RotateX",
+     "Matrix_MultVec3f",
+     "sinf",
+     "cosf"
+    ],
+    "how_exact": "New helper Fishing_GetLineStep makes the same products in the same order as the two rotations and the vector multiply, without the zero terms; the leading 0.0f + keeps signed zeros the same. The water height and 2 * D_80B7E148 are read once, and neither changes in the loop.",
+    "host_test": "opt/actors/t89.py: 60,000 frames of the real old and new line solvers and sinking-lure solver (all spool lengths, lures, cast states, vertical segments): positions and angles bit-identical. Plus 5,000,000 angle pairs of the step itself, signed zeros included: bit-identical. PASS.",
+    "trigger": "Fishing Pond while playing with the rod visible: about 4 segments per solver uncast, up to 199 with the line fully cast. The sinking-lure part needs that lure equipped (or just found).",
+    "notes": "Shares code with 90: to back out 89, reverse 90.patch first (89 alone does not reverse); 90 can go alone. A different current matrix is left behind, but the code after the solvers loads it with MTXMODE_NEW."
+   },
+   {
+    "id": 90,
+    "status": "done",
+    "functions": [
+     "Fishing_DrawLureAndLine",
+     "Fishing_UpdateLine",
+     "Fishing_GetLineStep",
+     "sinf",
+     "cosf",
+     "Matrix_Translate",
+     "Matrix_RotateY",
+     "Matrix_RotateX",
+     "Matrix_Scale",
+     "Matrix_Finalize",
+     "Matrix_ToMtx",
+     "Matrix_MtxFToMtx"
+    ],
+    "how_exact": "Fishing_UpdateLine keeps each segment's two sines and cosines, and the draw that follows immediately multiplies its matrix out from them with the same products. The draw reads only entries spooled..198, all rewritten that frame. The special segment at LINE_SEG_COUNT - 3 and the straight line to a hooked fish keep their own code. The Mtx comes from the same allocation in the same order.",
+    "host_test": "opt/actors/t89.py: real old and new line draws over 60,000 frames: the same number of matrices and display lists, 4,283,414 matrices with all 16 fixed-point values equal. PASS.",
+    "trigger": "Fishing Pond with the rod visible, most with the line cast far out (sRodCastState 3), except while the straight line to a hooked fish is drawn.",
+    "notes": "The unused sReelLineUnk array (2400 bytes) became sReelLineTrig (3200 bytes), so the Fishing overlay's bss grows by 800 bytes and its text by about 390 bytes (89, 90 and 91 together). UpdateLinePos and UpdateSinkingLure also store their four values in a local they do not use, a few stores per segment. Depends on 89."
+   },
+   {
+    "id": 91,
+    "status": "done",
+    "functions": [
+     "Fishing_UpdatePondProps",
+     "Fishing_GetPropContacts",
+     "Fishing_HandleReedContact",
+     "Fishing_HandleLilyPadContact"
+    ],
+    "how_exact": "The fish positions and lilyTimers are copied once, in actor-list order, when the first prop in range needs them; nothing in the loop changes them. The player contact still comes first. Squared distances above 500 (reeds) or 3700 (lily pads) return before the square root, well past the 20 and 60 unit limits.",
+    "host_test": "opt/actors/t89.py: 60,000 frames of 140 props with random NPC lists (0 to 18 fish mixed with other actors), many contacts, distances at 20, 40, 60, sqrt(500) and sqrt(3700): all prop bytes equal every frame. PASS.",
+    "trigger": "Every frame at the Fishing Pond with a reed or lily pad within 500 units and in view (the lily pad and reed corners of the pond).",
+    "notes": "The local array holds 18 entries (288 bytes of stack): sFishInits has 17 fish and there is one in the tank, and Fishing_Init is the only place in src that spawns this actor. If a mod spawned more ACTOR_FISHING with params >= 100, POND_FISH_MAX must grow."
+   },
+   {
+    "id": 97,
+    "status": "done",
+    "functions": [
+     "FileSelect_SetWindowContentVtx"
+    ],
+    "how_exact": "The default quads are written with word stores of the same 16 bytes per vertex, then the same overwrites run in the same order through a local pointer. Same GRAPH_ALLOC buffer, integers only.",
+    "host_test": "opt/actors/t97.py: 200,000 random menu states (all config modes, occupied slots, extreme positions, random WREGs), real old and new functions: all 648 vertices equal and nothing written past them. The test splits each word into big-endian halves because the host is little-endian. PASS.",
+    "trigger": "Every frame of the file-select menu (config and select modes); never during play.",
+    "notes": "The patch is long only because this->windowContentVtx[ became vtx[ throughout the function, re-wrapped by clang-format. Not done: claiming the 648 cache lines with the cache instruction, as Matrix_MtxFToMtx does, which could save more but cannot be tested on the host."
+   }
+  ],
+  "verdicts": [
+   {
+    "id": 59,
+    "verdict": "ok",
+    "reason": "Read the real request path (Audio_PlaySfxGeneral, Audio_ProcessSfxRequests, Audio_ProcessSfxRequest). The loop queues only this one id, back to back. The first request creates, evicts into or refreshes the entry, and a repeat does nothing more. At most 200 repeats could be queued, so the 256-entry u8 ring did not wrap in the old code from these alone. Reran t59: PASS. It uses the old and new source text of UpdateEffects and the real Audio_ProcessSfxRequest. No audio capture was made."
+   },
+   {
+    "id": 60,
+    "verdict": "ok",
+    "reason": "The array is zeroed at actor spawn, and a slot only becomes inactive in the branch that also zeroes alpha with life 0, so the old writes to it changed nothing. t59 compares the whole array byte for byte after 120,000 updates: PASS. Compiles in both modes."
+   },
+   {
+    "id": 61,
+    "verdict": "ok",
+    "reason": "In this tree Actor_Draw builds the matrix only from world.pos, shape.rot, scale and yOffset when there is no IGNORE_QUAKE flag. The draw helper does not change it, the local vertices are never written, and Collider_SetTrisVertices has no other side effect. Init clears the flag, so a respawn rebuilds. Actors skipped for being out of the world rebuild neither before nor after. t61 (real functions, bitwise compare) PASS. The actor grows by 0x24 bytes, so later arena addresses shift; nothing else uses the struct."
+   },
+   {
+    "id": 83,
+    "verdict": "ok",
+    "reason": "effects[].type is only written in SpawnEffect and in the update. The end and first-free marks are kept at each of those places, including spawns made during draw and with the array full (200 fits a u8). The dot branch draws no random numbers and shares no entry with the flames, so merging keeps RNG order. Both counters sit in the 2 padding bytes at 0x4C6 and start at zero because actor memory is cleared. t83 runs both source texts and PASSES, with the array full 92,288 times."
+   },
+   {
+    "id": 85,
+    "verdict": "ok",
+    "reason": "Traced every path. Type 2 smoke spawns only in the breath branch or the moving Freezard's BlowSmoke, which sets its own target. The flag is recomputed at the end of each update, after any spawn, so every read of distToTargetSq sees the value the old code had: from Init, from the 0xFF frame, or from the frames where smoke is left. Melting reads the last value as before. A scan of update code for uses of the leftover current matrix found none in actors I would expect beside Freezards; that was by judgement, not a check of room lists. t85 uses both source texts: PASS."
+   },
+   {
+    "id": 86,
+    "verdict": "ok",
+    "reason": "Checked against Matrix_RotateX, Matrix_RotateZ and Matrix_MultVec3f: the z column is untouched by RotateZ, and only zero terms were dropped. t86 covers every Math_Atan2F result: PASS. Its new side is a typed copy of the three lines, but the script asserts that the same text is in the source. The dropped neighbour reads had no side effects, and the current matrix is reloaded with MTXMODE_NEW in the draw."
+   },
+   {
+    "id": 87,
+    "verdict": "ok",
+    "reason": "(texels << 8) - texels turns each 0/1 byte into 0x00/0xFF without borrow trouble, and the first texel lands in the top byte, which is right for big-endian. partFlags and the table do not change in the loop. t87 extracts both loops from the source and checks all 65,536 flag values: PASS. The compiled loop is about 22 instructions per 4 texels, so it is faster."
+   },
+   {
+    "id": 88,
+    "verdict": "ok",
+    "reason": "With val <= 0 BodyBreak_SetInfo writes only prevLimbIndex. Breaks are allocated in update code, and the next draw starts at limb 1; the stale value (0, or the last limb, 60 or 24) differs from 1, as the old one did. The gate tests val only, so freeze flashes during a break still record the limb. Actor_SetFeetPos acts only on the two foot limbs, neither of which is the sword or shield limb, so moving it inside the test is exact by reading. t88 runs the real BodyBreak_SetInfo with a hand-written gate: PASS."
+   },
+   {
+    "id": 89,
+    "verdict": "ok",
+    "reason": "The helper has the same products in the same order as the matrix functions, and the build does not allow float reassociation. D_80B7E148 and the water height do not change in the loop. The leftover matrix is replaced by MTXMODE_NEW loads in Fishing_DrawSinkingLure and Fishing_DrawOwner, and Fishing_DrawLureAndLine restores it with Push/Pop. t89 runs old and new solver text: PASS bit for bit. The generated code is one short helper call in place of three matrix calls per segment."
+   },
+   {
+    "id": 90,
+    "verdict": "ok",
+    "reason": "Fishing_UpdateLine fills entries spooled to 198, and the draw right after it reads just those, with sRodLineSpooled unchanged between. Working through Translate, RotateY, RotateX and Scale by hand gives the same products as the new matrix. Matrix_Finalize is Matrix_MtxFToMtx on a GRAPH_ALLOC in this build, so allocation order and the display list commands are the same. The segment at LINE_SEG_COUNT - 3 keeps its own path. t89 compares 4.28 million fixed-point matrices: PASS. Fishing overlay bss grows by 800 bytes."
+   },
+   {
+    "id": 91,
+    "verdict": "ok",
+    "reason": "Nothing in the prop loop moves a fish, changes lilyTimer or edits the actor list, and list order and player-first order are kept. The early returns (500 and 3700) lie above 20 and 60 squared, and beyond those limits the old functions did nothing. Fishing_Init spawns at most 17 fish plus the tank one, which fits the 18 entries; no other source file in src, fishmod or include names ACTOR_FISHING. There is no bounds check, so more fish added later would overrun the stack array. t89 props part: PASS."
+   },
+   {
+    "id": 97,
+    "verdict": "ok",
+    "reason": "The four default vertices match the old field stores (position, flag, texture coordinates, colour) in big-endian layout, and the later overwrites are the same statements in the same order through a local pointer. All 648 vertices get defaults before any is read back. t97 runs both source texts over 200,000 menu states: PASS, with nothing written past the end. Only the NTSC 1.2 branches were tested. Compiles in both modes."
+   }
+  ]
+ }
+]

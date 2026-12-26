@@ -1,0 +1,46 @@
+--- a/src/code/z_room.c
++++ b/src/code/z_room.c
+@@ -149,8 +149,11 @@
+     s32 j;
+     s32 i;
+     Vec3f pos;
+-    Vec3f projectedPos;
+-    f32 projectedW;
++    f32 projectedZ;
++    f32 mtxZX;
++    f32 mtxZY;
++    f32 mtxZZ;
++    f32 mtxZW;
+     STACK_PAD(s32);
+     RoomShapeCullableEntry* roomShapeCullableEntries;
+     RoomShapeCullableEntry* roomShapeCullableEntryIter;
+@@ -183,6 +186,12 @@
+ 
+     roomShapeCullableEntries = roomShapeCullableEntry;
+ 
++    // Only the depth is used: SkinMatrix_Vec3fMtxFMultXYZW's z alone, its matrix row loaded once
++    mtxZX = play->viewProjectionMtxF.zx;
++    mtxZY = play->viewProjectionMtxF.zy;
++    mtxZZ = play->viewProjectionMtxF.zz;
++    mtxZW = play->viewProjectionMtxF.zw;
++
+     // Pick and sort entries by depth
+     for (i = 0; i < roomShape->numEntries; i++, roomShapeCullableEntry++) {
+ 
+@@ -190,13 +199,13 @@
+         pos.x = roomShapeCullableEntry->boundsSphereCenter.x;
+         pos.y = roomShapeCullableEntry->boundsSphereCenter.y;
+         pos.z = roomShapeCullableEntry->boundsSphereCenter.z;
+-        SkinMatrix_Vec3fMtxFMultXYZW(&play->viewProjectionMtxF, &pos, &projectedPos, &projectedW);
++        projectedZ = mtxZW + ((pos.x * mtxZX) + (pos.y * mtxZY) + (pos.z * mtxZZ));
+ 
+         // If the entry bounding sphere isn't fully before the rendered depth range
+-        if (-(f32)roomShapeCullableEntry->boundsSphereRadius < projectedPos.z) {
++        if (-(f32)roomShapeCullableEntry->boundsSphereRadius < projectedZ) {
+ 
+             // Compute the depth of the nearest point in the entry's bounding sphere
+-            entryBoundsNearZ = projectedPos.z - roomShapeCullableEntry->boundsSphereRadius;
++            entryBoundsNearZ = projectedZ - roomShapeCullableEntry->boundsSphereRadius;
+ 
+             // If the entry bounding sphere isn't fully beyond the rendered depth range
+             if (entryBoundsNearZ < play->lightCtx.zFar) {

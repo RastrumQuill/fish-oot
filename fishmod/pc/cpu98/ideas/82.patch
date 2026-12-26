@@ -1,0 +1,12 @@
+--- a/src/overlays/actors/ovl_En_Elf/z_en_elf.c
++++ b/src/overlays/actors/ovl_En_Elf/z_en_elf.c
+@@ -1486,7 +1486,8 @@
+         this->unk_2C7 = 1;
+     }
+ 
+-    func_80A04D90(this, play);
++    // fish-oot: not func_80A04D90: Navi has no shadow and nothing else reads her floor, so no search for it each frame
++    this->actor.shape.shadowAlpha = 50;
+ }
+ 
+ void EnElf_Update(Actor* thisx, PlayState* play) {

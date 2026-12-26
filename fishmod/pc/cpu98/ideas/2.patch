@@ -1,0 +1,13 @@
+--- a/src/code/fishmod.c
++++ b/src/code/fishmod.c
+@@ -1982,8 +1982,8 @@
+         r = r / (128 * 128);
+         g = g / (128 * 128);
+         b = b / (128 * 128);
+-        if (sRelitDepth != NULL) {
+-            // (deep water darker: the light that reaches the bed through it)
++        if (FISHMOD_DEPTH_SHADE && (sRelitDepth != NULL)) {
++            // (deep water darker: the light that reaches the bed through it; with the setting off there's no table)
+             r = (r * sRelitDepth[i]) >> 8;
+             g = (g * sRelitDepth[i]) >> 8;
+             b = (b * sRelitDepth[i]) >> 8;

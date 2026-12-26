@@ -1,0 +1,31 @@
+diff --git a/src/code/z_bgcheck.c b/src/code/z_bgcheck.c
+--- a/src/code/z_bgcheck.c
++++ b/src/code/z_bgcheck.c
+@@ -1625,6 +1625,9 @@
+  *   a division for each wall reached.
+  * - The poly's z (x) range with the radius, tested a second time from its vertices, now only once (from the record:
+  *   the same 16-bit values less or plus the same radius, compared the same way).
++ * - The triangle test's box across the pass (Math3D_CirSquareVsTriSquare's x range, widened by 1, in the z pass; its z
++ *   range in the x pass) from the record too, before the poly is read: out of it, CollisionPoly_CheckZIntersectApprox
++ *   (or X) gives false, and the wall is passed over.
+  * Without the records, or in a scene with a wall whose normal has no length across the ground (the search's own
+  * arithmetic goes through infinities there), the search as it was (BgCheck_SphVsStaticWallImplPlain).
+  */
+@@ -1673,7 +1676,7 @@
+             break;
+         }
+         if (!((resultPos.z < (box->minZ - radius)) || (resultPos.z > (box->maxZ + radius)) ||
+-              (box->flags & skipFlags))) {
++              (box->flags & skipFlags) || (resultPos.x < (box->minX - 1.0f)) || (resultPos.x > (box->maxX + 1.0f)))) {
+             curPoly = &polyList[curNode->polyId];
+             nx = COLPOLY_GET_NORMAL(curPoly->normal.x);
+             ny = COLPOLY_GET_NORMAL(curPoly->normal.y);
+@@ -1714,7 +1717,7 @@
+             break;
+         }
+         if (!((resultPos.x < (box->minX - radius)) || ((box->maxX + radius) < resultPos.x) ||
+-              (box->flags & skipFlags))) {
++              (box->flags & skipFlags) || (resultPos.z < (box->minZ - 1.0f)) || (resultPos.z > (box->maxZ + 1.0f)))) {
+             curPoly = &polyList[curNode->polyId];
+             nx = COLPOLY_GET_NORMAL(curPoly->normal.x);
+             ny = COLPOLY_GET_NORMAL(curPoly->normal.y);

@@ -1,0 +1,61 @@
+--- a/src/code/z_skin_awb.c
++++ b/src/code/z_skin_awb.c
+@@ -117,21 +117,47 @@
+     }
+ }
+ 
++/**
++ * fish-oot: mf = parent * mf in place, for matrices whose bottom row is 0,0,0,1, as every limb's is
++ * (SkinMatrix_SetTranslateRotateZYX) and so stays: SkinMatrix_MtxFMtxFMult's sums in its order, without the products by
++ * that row's zeros (adding them changes only a -0's sign, gone when the matrix or its vertices are made fixed point).
++ */
++static void Skin_ApplyParentMtxF(MtxF* parent, MtxF* mf) {
++    f32 xx = parent->xx;
++    f32 xy = parent->xy;
++    f32 xz = parent->xz;
++    f32 yx = parent->yx;
++    f32 yy = parent->yy;
++    f32 yz = parent->yz;
++    f32 zx = parent->zx;
++    f32 zy = parent->zy;
++    f32 zz = parent->zz;
++    s32 i;
++
++    // each column depends on itself only
++    for (i = 0; i < 4; i++) {
++        f32 cx = mf->mf[i][0];
++        f32 cy = mf->mf[i][1];
++        f32 cz = mf->mf[i][2];
++
++        mf->mf[i][0] = (xx * cx) + (xy * cy) + (xz * cz);
++        mf->mf[i][1] = (yx * cx) + (yy * cy) + (yz * cz);
++        mf->mf[i][2] = (zx * cx) + (zy * cy) + (zz * cz);
++    }
++    mf->xw += parent->xw;
++    mf->yw += parent->yw;
++    mf->zw += parent->zw;
++}
++
+ s32 func_800A698C(Skin* skin, SkinLimb** skeleton, MtxF* limbMatrices, u8 parentIndex, u8 limbIndex) {
+     STACK_PAD(s32);
+     SkinLimb* limb = SEGMENTED_TO_VIRTUAL(skeleton[limbIndex]);
+-    MtxF* mtx;
+     s32 ret;
+-    MtxF sp28;
+-
+-    if (parentIndex == LIMB_DONE) {
+-        SkinMatrix_GetClear(&mtx);
+-    } else {
+-        mtx = &limbMatrices[(s32)parentIndex];
+-    }
+-
+-    SkinMatrix_MtxFMtxFMult(mtx, &limbMatrices[limbIndex], &sp28);
+-    SkinMatrix_MtxFCopy(&sp28, &limbMatrices[limbIndex]);
++
++    // (fish-oot: the root's parent was the identity)
++    if (parentIndex != LIMB_DONE) {
++        Skin_ApplyParentMtxF(&limbMatrices[(s32)parentIndex], &limbMatrices[limbIndex]);
++    }
+ 
+     if (limb->child != LIMB_DONE) {
+         ret = func_800A698C(skin, skeleton, limbMatrices, limbIndex, limb->child);

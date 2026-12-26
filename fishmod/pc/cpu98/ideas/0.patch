@@ -1,0 +1,34 @@
+diff --git a/include/fishmod_tri.h b/include/fishmod_tri.h
+--- a/include/fishmod_tri.h
++++ b/include/fishmod_tri.h
+@@ -8,7 +8,7 @@
+  *   the cheap determinant test goes first: a point inside the triangle (a floor under an actor) returns before the
+  *   corner distances;
+  * - an edge's distance is computed only when the point is beside the edge (Math3D_PointDistSqToLine2D computes it
+- *   either way, then the caller throws it away);
++ *   either way, then the caller throws it away), and the division for its place along the edge only then too;
+  * - static, so a caller can have it inlined (no call, its arguments in registers), and a caller that has already
+  *   made the bounding-box test (the scene's floor and ceiling searches, from each poly's stored box) skips it.
+  * Every expression is the original's, in the original's order within it: the same floats.
+@@ -23,16 +23,19 @@
+     f32 yDiff = y2 - y1;
+     f32 distSq = SQ(xDiff) + SQ(yDiff);
+     f32 perpendicularRatio;
++    f32 num;
+     f32 px;
+     f32 py;
+ 
+     if (IS_ZERO(distSq)) {
+         return false;
+     }
+-    perpendicularRatio = (((x0 - x1) * xDiff) + (y0 - y1) * yDiff) / distSq;
+-    if (!(perpendicularRatio >= 0.0f && perpendicularRatio <= 1.0f)) {
++    num = ((x0 - x1) * xDiff) + (y0 - y1) * yDiff;
++    /* (the same as the ratio in [0, 1]: distSq is positive, and num above it by one step already rounds to over 1) */
++    if (!(num >= 0.0f && num <= distSq)) {
+         return false;
+     }
++    perpendicularRatio = num / distSq;
+     px = (xDiff * perpendicularRatio) + x1;
+     py = (yDiff * perpendicularRatio) + y1;
+     *lineLenSq = SQ(px - x0) + SQ(py - y0);

@@ -1,0 +1,53 @@
+diff --git a/src/overlays/actors/ovl_Boss_Dodongo/z_boss_dodongo.c b/src/overlays/actors/ovl_Boss_Dodongo/z_boss_dodongo.c
+--- a/src/overlays/actors/ovl_Boss_Dodongo/z_boss_dodongo.c
++++ b/src/overlays/actors/ovl_Boss_Dodongo/z_boss_dodongo.c
+@@ -142,29 +142,34 @@
+     func_808C1278(SEGMENTED_TO_VIRTUAL(object_kingdodongo_Tex_016E10), arg1, arg2);
+ }
+ 
++/*
++ * Warps the lava floor: each row of floorTex moves sideways, then each column up or down, by waves of amplitude arg3.
++ * Both moves wrap around, so each texel goes straight to its final place.
++ */
+ void func_808C1554(u16* arg0, u16* floorTex, s32 arg2, f32 arg3) {
+-    STACK_PADS(s32, 2);
+-    s16 i;
+-    s16 i2;
+-    u16 sp54[2048];
+-    s16 temp;
++    s16 wave[32];
++    s32 columnDest[32]; // where a column's texel of row 0 goes
++    s32 rowPhase = (s16)((arg2 * 50.0f) / 100.0f);
++    s32 columnPhase = (s16)((arg2 * 80.0f) / 100.0f);
++    s32 srcX;
++    s32 i;
++    s32 i2;
+ 
+     arg0 = SEGMENTED_TO_VIRTUAL(arg0);
+     floorTex = SEGMENTED_TO_VIRTUAL(floorTex);
+ 
+-    for (i = 0; i < 2048; i += 32) {
+-        temp = sinf((((i / 32) + (s16)((arg2 * 50.0f) / 100.0f)) & 0x1F) * (M_PI / 16)) * arg3;
+-        for (i2 = 0; i2 < 32; i2++) {
+-            sp54[i + ((temp + i2) & 0x1F)] = floorTex[i + i2];
+-        }
++    for (i = 0; i < 32; i++) {
++        wave[i] = sinf(i * (M_PI / 16)) * arg3;
+     }
+     for (i = 0; i < 32; i++) {
+-        temp = sinf(((i + (s16)((arg2 * 80.0f) / 100.0f)) & 0x1F) * (M_PI / 16)) * arg3;
+-        temp *= 32;
+-        for (i2 = 0; i2 < 2048; i2 += 32) {
+-            s16 temp2 = (temp + i2) & 0x7FF;
++        columnDest[i] = wave[(i + columnPhase) & 0x1F] * 32 + i;
++    }
+ 
+-            arg0[i + temp2] = sp54[i + i2];
++    for (i = 0; i < 2048; i += 32) {
++        srcX = -wave[((i / 32) + rowPhase) & 0x1F] & 0x1F;
++        for (i2 = 0; i2 < 32; i2++) {
++            arg0[(i + columnDest[i2]) & 0x7FF] = floorTex[i + srcX];
++            srcX = (srcX + 1) & 0x1F;
+         }
+     }
+ }

@@ -1,0 +1,73 @@
+diff --git a/src/code/z_bgcheck.c b/src/code/z_bgcheck.c
+--- a/src/code/z_bgcheck.c
++++ b/src/code/z_bgcheck.c
+@@ -1618,6 +1618,9 @@
+  * - The flags that exclude a wall and the steepness that each pass skips (fabsf(nz) or fabsf(nx) times 1 / the
+  *   normal's length across the ground, under 0.4) from the record's flags, before the plane distance: tests with no
+  *   effects, so their order doesn't change which walls are passed over.
++ * - The plane distance's square root and division only for a wall that the undivided value doesn't already put out of
++ *   reach: the walls' normals are of length 1 within 0.5% (in a scene where one isn't, the search as it
++ *   was), so past radius * 1.01 + 0.01 it's past the radius divided too, whatever the rounding.
+  * - 1 / that length from the record (made with the same expressions at BgCheck_Allocate) instead of a square root and
+  *   a division for each wall reached.
+  * - The poly's z (x) range with the radius, tested a second time from its vertices, now only once (from the record:
+@@ -1638,6 +1641,7 @@
+     SSNode* nodeTbl;
+     SSNode* curNode;
+     StaticPolyBox* box;
++    f32 planeDistMax;
+     f32 invNormalXZ;
+     f32 ratio;
+     f32 nx;
+@@ -1658,6 +1662,7 @@
+     polyList = colCtx->colHeader->polyList;
+     vtxList = colCtx->colHeader->vtxList;
+     nodeTbl = colCtx->polyNodes.tbl;
++    planeDistMax = radius * 1.01f + 0.01f;
+ 
+     // the z pass
+     skipFlags = ((xpFlags & 7) << 13) | STATICPOLY_STEEP_FOR_Z;
+@@ -1673,7 +1678,11 @@
+             nx = COLPOLY_GET_NORMAL(curPoly->normal.x);
+             ny = COLPOLY_GET_NORMAL(curPoly->normal.y);
+             nz = COLPOLY_GET_NORMAL(curPoly->normal.z);
+-            planeDist = Math3D_DistPlaneToPos(nx, ny, nz, curPoly->dist, &resultPos);
++            // (Math3D_DistPlaneToPos; left undivided, it's past the radius, as the divided value would be)
++            planeDist = (nx * resultPos.x) + (ny * resultPos.y) + (nz * resultPos.z) + (f32)curPoly->dist;
++            if (!(fabsf(planeDist) > planeDistMax)) {
++                planeDist = planeDist / sqrtf(SQ(nx) + SQ(ny) + SQ(nz));
++            }
+             if (!(radius < fabsf(planeDist))) {
+                 invNormalXZ = box->invNormalXZ;
+                 ratio = fabsf(nz) * invNormalXZ;
+@@ -1710,7 +1719,11 @@
+             nx = COLPOLY_GET_NORMAL(curPoly->normal.x);
+             ny = COLPOLY_GET_NORMAL(curPoly->normal.y);
+             nz = COLPOLY_GET_NORMAL(curPoly->normal.z);
+-            planeDist = Math3D_DistPlaneToPos(nx, ny, nz, curPoly->dist, &resultPos);
++            // (Math3D_DistPlaneToPos; left undivided, it's past the radius, as the divided value would be)
++            planeDist = (nx * resultPos.x) + (ny * resultPos.y) + (nz * resultPos.z) + (f32)curPoly->dist;
++            if (!(fabsf(planeDist) > planeDistMax)) {
++                planeDist = planeDist / sqrtf(SQ(nx) + SQ(ny) + SQ(nz));
++            }
+             if (!(radius < fabsf(planeDist))) {
+                 invNormalXZ = box->invNormalXZ;
+                 ratio = fabsf(nx) * invNormalXZ;
+@@ -2795,9 +2808,16 @@
+         // the same expressions: the same floats
+         {
+             f32 nx = COLPOLY_GET_NORMAL(poly->normal.x);
++            f32 ny = COLPOLY_GET_NORMAL(poly->normal.y);
+             f32 nz = COLPOLY_GET_NORMAL(poly->normal.z);
+             f32 normalXZ = sqrtf(SQ(nx) + SQ(nz));
+-
++            f32 normalLength = sqrtf(SQ(nx) + SQ(ny) + SQ(nz));
++
++            // (a wall whose normal isn't of length 1, which the wall search's first plane test relies on)
++            if ((poly->normal.y <= COLPOLY_SNORMAL(0.5f)) && (poly->normal.y >= COLPOLY_SNORMAL(-0.8f)) &&
++                ((normalLength < 0.995f) || (normalLength > 1.005f))) {
++                sWallRecordsUsable = false;
++            }
+             if (normalXZ == 0.0f) {
+                 sStaticPolyBox[i].invNormalXZ = 0.0f;
+                 sStaticPolyBox[i].flags |= STATICPOLY_NO_XZ;

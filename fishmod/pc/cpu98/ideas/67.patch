@@ -1,0 +1,84 @@
+diff --git a/src/overlays/actors/ovl_Boss_Dodongo/z_boss_dodongo.c b/src/overlays/actors/ovl_Boss_Dodongo/z_boss_dodongo.c
+--- a/src/overlays/actors/ovl_Boss_Dodongo/z_boss_dodongo.c
++++ b/src/overlays/actors/ovl_Boss_Dodongo/z_boss_dodongo.c
+@@ -1086,6 +1086,64 @@
+     BossDodongo_UpdateEffects(play);
+ }
+ 
++MtxF* Matrix_GetCurrent(void); // sys_matrix.c
++
++/*
++ * Matrix_RotateX(rotX), Matrix_RotateY(rotY), Matrix_RotateZ(rotZ), Matrix_Scale(scaleXZ, scaleY, scaleXZ), then the
++ * same rotations undone, on the current matrix. sinf(-a) is -sinf(a) and cosf(-a) is cosf(a), so the way back needs no
++ * trig of its own; each row of the matrix goes through the same operations as in those functions.
++ */
++static void BossDodongo_ApplyLimbWobble(f32 rotX, f32 rotY, f32 rotZ, f32 scaleXZ, f32 scaleY) {
++    MtxF* cmf = Matrix_GetCurrent();
++    f32 sinX = sinf(rotX);
++    f32 cosX = cosf(rotX);
++    f32 sinY = sinf(rotY);
++    f32 cosY = cosf(rotY);
++    f32 sinZ = sinf(rotZ);
++    f32 cosZ = cosf(rotZ);
++    f32 temp;
++    f32 x;
++    f32 y;
++    f32 z;
++    s32 i;
++    // a bottom row of 0, 0, 0 stays that
++    s32 rows = ((cmf->wx == 0.0f) && (cmf->wy == 0.0f) && (cmf->wz == 0.0f)) ? 3 : 4;
++
++    for (i = 0; i < rows; i++) {
++        x = cmf->mf[0][i];
++        y = cmf->mf[1][i];
++        z = cmf->mf[2][i];
++
++        temp = y;
++        y = temp * cosX + z * sinX;
++        z = z * cosX - temp * sinX;
++        temp = x;
++        x = temp * cosY - z * sinY;
++        z = temp * sinY + z * cosY;
++        temp = x;
++        x = temp * cosZ + y * sinZ;
++        y = y * cosZ - temp * sinZ;
++
++        x *= scaleXZ;
++        y *= scaleY;
++        z *= scaleXZ;
++
++        temp = x;
++        x = temp * cosZ - y * sinZ;
++        y = y * cosZ + temp * sinZ;
++        temp = x;
++        x = temp * cosY + z * sinY;
++        z = z * cosY - temp * sinY;
++        temp = y;
++        y = temp * cosX - z * sinX;
++        z = z * cosX + temp * sinX;
++
++        cmf->mf[0][i] = x;
++        cmf->mf[1][i] = y;
++        cmf->mf[2][i] = z;
++    }
++}
++
+ s32 BossDodongo_OverrideLimbDraw(PlayState* play, s32 limbIndex, Gfx** dList, Vec3f* pos, Vec3s* rot, void* thisx) {
+     f32 mtxScaleY;
+     f32 mtxScaleZ;
+@@ -1118,13 +1176,8 @@
+         Matrix_Scale(1.0f, mtxScaleY, mtxScaleZ, MTXMODE_APPLY);
+ 
+         if ((limbIndex != 6) && (limbIndex != 7)) {
+-            Matrix_RotateX(this->unk_25C[limbIndex] * 0.115f, MTXMODE_APPLY);
+-            Matrix_RotateY(this->unk_25C[limbIndex] * 0.13f, MTXMODE_APPLY);
+-            Matrix_RotateZ(this->unk_25C[limbIndex] * 0.1f, MTXMODE_APPLY);
+-            Matrix_Scale(1.0f - this->unk_208, this->unk_208 + 1.0f, 1.0f - this->unk_208, MTXMODE_APPLY);
+-            Matrix_RotateZ(-(this->unk_25C[limbIndex] * 0.1f), MTXMODE_APPLY);
+-            Matrix_RotateY(-(this->unk_25C[limbIndex] * 0.13f), MTXMODE_APPLY);
+-            Matrix_RotateX(-(this->unk_25C[limbIndex] * 0.115f), MTXMODE_APPLY);
++            BossDodongo_ApplyLimbWobble(this->unk_25C[limbIndex] * 0.115f, this->unk_25C[limbIndex] * 0.13f,
++                                        this->unk_25C[limbIndex] * 0.1f, 1.0f - this->unk_208, this->unk_208 + 1.0f);
+         }
+ 
+         MATRIX_FINALIZE_AND_LOAD(POLY_OPA_DISP++, play->state.gfxCtx, "../z_boss_dodongo.c", 3822);

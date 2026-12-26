@@ -1,0 +1,50 @@
+--- a/src/overlays/actors/ovl_En_Fz/z_en_fz.c
++++ b/src/overlays/actors/ovl_En_Fz/z_en_fz.c
+@@ -635,7 +635,11 @@
+ 
+     if (this->counter & 0xC0) {
+         EnFz_SetYawTowardsPlayer(this);
+-        EnFz_UpdateTargetPos(this, play);
++        // Only the freezing smoke uses the target: what's left of the last breath, or the next one, which starts on the
++        // next frame and keeps the target of this one
++        if (this->hasFreezingSmoke || ((this->counter & 0xFF) == 0xFF)) {
++            EnFz_UpdateTargetPos(this, play);
++        }
+     } else {
+         isTimerMod8 = false;
+         primAlpha = 150;
+@@ -810,6 +814,7 @@
+     EnFzEffect* effect = this->effects;
+     s16 i;
+     Vec3f pos;
++    u8 hasFreezingSmoke = false;
+ 
+     for (i = 0; i < EN_FZ_EFFECT_COUNT; i++) {
+         if (effect->type) {
+@@ -866,10 +871,16 @@
+                     effect->velocity.x = 0.0f;
+                     effect->velocity.z = 0.0f;
+                 }
++
++                if (effect->type == 2) {
++                    hasFreezingSmoke = true;
++                }
+             }
+         }
+         effect++;
+     }
++
++    this->hasFreezingSmoke = hasFreezingSmoke;
+ }
+ 
+ void EnFz_DrawEffects(EnFz* this, PlayState* play) {
+--- a/src/overlays/actors/ovl_En_Fz/z_en_fz.h
++++ b/src/overlays/actors/ovl_En_Fz/z_en_fz.h
+@@ -39,6 +39,7 @@
+     /* 0x0247 */ u8 isMoving; // Freezard is moving in xz plane
+     /* 0x0248 */ u8 isFreezing; // Freezard shooting ice projectiles that can freeze Link
+     /* 0x0249 */ u8 unusedCounter; // Incremented when Freezard takes damage
++    /* 0x024A */ u8 hasFreezingSmoke; // Freezing smoke was left after the last update: it needs the target
+     /* 0x024C */ f32 iceSmokeFreezingSpawnHeight; // Height for Ice Smoke Spawn, only when freezing
+     /* 0x0250 */ f32 unusedFloat; // Set to 135.0f
+     /* 0x0254 */ f32 speedXZ; // Set to 4.0f when moving

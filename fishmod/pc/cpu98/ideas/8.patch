@@ -1,0 +1,42 @@
+diff --git a/src/overlays/actors/ovl_En_Fishmod/fishmod_manager.c b/src/overlays/actors/ovl_En_Fishmod/fishmod_manager.c
+--- a/src/overlays/actors/ovl_En_Fishmod/fishmod_manager.c
++++ b/src/overlays/actors/ovl_En_Fishmod/fishmod_manager.c
+@@ -894,7 +894,10 @@
+     u8 variant;
+     u8 whiskers;
+     s16 fog; // -1: lit; else flat, this fogged (EnFishmod_FogAmount)
+-    u16 dist;  // from the camera
++    union {
++        u16 dist; // from the camera, until the heroes are picked
++        u16 key;  // then what they're sorted by: species, variant and whether flat
++    };
+     u8 hero;   // one of the HERO_MAX nearest that would have the full rig: it keeps it
+     u8 wantFull;
+ } ManagerDrawItem;
+@@ -1029,13 +1032,14 @@
+         }
+     }
+     // sorted by species, rig and material, so each species' textures and vertices, and each material, are set up once
+-#define DRAW_KEY(item) ((((item).fish->species - gFishmodSpecies) * 2 + (item).variant) * 2 + ((item).fog >= 0))
++    for (i = 0; i < fullCount; i++) {
++        full[i].key = ((full[i].fish->species - gFishmodSpecies) * 2 + full[i].variant) * 2 + (full[i].fog >= 0);
++    }
+     for (i = 1; i < fullCount; i++) {
+         ManagerDrawItem item = full[i];
+-        s32 key = DRAW_KEY(item);
+ 
+         for (j = i - 1; j >= 0; j--) {
+-            if (DRAW_KEY(full[j]) <= key) {
++            if (full[j].key <= item.key) {
+                 break;
+             }
+             full[j + 1] = full[j];
+@@ -1045,7 +1049,7 @@
+ 
+     for (i = 0; i < fullCount; i++) {
+         EnFishmod* fish = full[i].fish;
+-        s32 species = fish->species - gFishmodSpecies;
++        s32 species = full[i].key >> 2;
+ 
+         Fishmod_ClaimDisplayLists(play->state.gfxCtx); // (the lists' next lines, before this fish is written)
+ 

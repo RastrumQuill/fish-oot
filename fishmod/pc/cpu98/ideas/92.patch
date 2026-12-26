@@ -1,0 +1,78 @@
+--- a/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c
++++ b/src/overlays/actors/ovl_Object_Kankyo/z_object_kankyo.c
+@@ -14,6 +14,7 @@
+ #include "segmented_address.h"
+ #include "sequence.h"
+ #include "sfx.h"
++#include "skin_matrix.h"
+ #include "stack_pad.h"
+ #include "sys_math3d.h"
+ #include "sys_matrix.h"
+@@ -522,6 +523,13 @@
+     UNUSED Vec3f vec1 = { 0.0f, 0.0f, 0.0f };
+     UNUSED Vec3f vec2 = { 0.0f, 0.0f, 0.0f };
+     s16 i;
++    f32 angle;
++    f32 sin;
++    f32 cos;
++    f32 temp1;
++    f32 temp2;
++    Vec3f pos;
++    MtxF mf;
+ 
+     if (!(play->cameraPtrs[CAM_ID_MAIN]->stateFlags & CAM_STATE_CAMERA_IN_WATER)) {
+         OPEN_DISPS(play->state.gfxCtx, "../z_object_kankyo.c", 807);
+@@ -529,10 +537,15 @@
+         gSPSegment(POLY_XLU_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(gSun1Tex));
+         gSPDisplayList(POLY_XLU_DISP++, gKokiriDustMoteMaterialDL);
+ 
++        // the turn is the same for all of them
++        angle = DEG_TO_RAD(play->state.frames * 20.0f);
++        sin = sinf(angle);
++        cos = cosf(angle);
++
+         for (i = 0; i < play->envCtx.precipitation[PRECIP_SNOW_MAX]; i++) {
+-            Matrix_Translate(this->effects[i].base.x + this->effects[i].pos.x,
+-                             this->effects[i].base.y + this->effects[i].pos.y,
+-                             this->effects[i].base.z + this->effects[i].pos.z, MTXMODE_NEW);
++            pos.x = this->effects[i].base.x + this->effects[i].pos.x;
++            pos.y = this->effects[i].base.y + this->effects[i].pos.y;
++            pos.z = this->effects[i].base.z + this->effects[i].pos.z;
+ 
+             // scale when fading in or out
+             alphaScale = this->effects[i].alpha / 50.0f;
+@@ -540,8 +553,9 @@
+                 alphaScale = 1.0f;
+             }
+ 
+-            Matrix_Scale(this->effects[i].size * alphaScale, this->effects[i].size * alphaScale,
+-                         this->effects[i].size * alphaScale, MTXMODE_APPLY);
++            // translation * scale * billboard: the scale is the same on all axes, so it can be on either side
++            SkinMatrix_SetBillboardScale(&mf, &play->billboardMtxF, &pos, this->effects[i].size * alphaScale,
++                                         this->effects[i].size * alphaScale);
+             if (i < 32) {
+                 if (this->effects[i].state != 2) {
+                     if (this->effects[i].alpha > 0) {
+@@ -591,8 +605,20 @@
+                     break;
+             }
+ 
+-            Matrix_Mult(&play->billboardMtxF, MTXMODE_APPLY);
+-            Matrix_RotateZ(DEG_TO_RAD(play->state.frames * 20.0f), MTXMODE_APPLY);
++            // Matrix_RotateZ's arithmetic
++            temp1 = mf.xx;
++            temp2 = mf.xy;
++            mf.xx = temp1 * cos + temp2 * sin;
++            mf.xy = temp2 * cos - temp1 * sin;
++            temp1 = mf.yx;
++            temp2 = mf.yy;
++            mf.yx = temp1 * cos + temp2 * sin;
++            mf.yy = temp2 * cos - temp1 * sin;
++            temp1 = mf.zx;
++            temp2 = mf.zy;
++            mf.zx = temp1 * cos + temp2 * sin;
++            mf.zy = temp2 * cos - temp1 * sin;
++            Matrix_Put(&mf);
+             MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, play->state.gfxCtx, "../z_object_kankyo.c", 913);
+             gSPDisplayList(POLY_XLU_DISP++, gKokiriDustMoteModelDL);
+         }

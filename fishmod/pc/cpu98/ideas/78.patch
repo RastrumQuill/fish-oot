@@ -1,0 +1,78 @@
+--- a/src/overlays/actors/ovl_Boss_Tw/z_boss_tw.c
++++ b/src/overlays/actors/ovl_Boss_Tw/z_boss_tw.c
+@@ -4889,6 +4889,31 @@
+     return fabsf(rand);
+ }
+ 
++/**
++ * fish-oot: the current matrix = translate(pos), the billboard rotation, scale(scale, scale, 1), written as the
++ * products come out. (Matrix_ReplaceRotation measured the length of each column of a plain translation: 1.0f.)
++ */
++void BossTw_SetBillboardMatrix(MtxF* billboard, Vec3f* pos, f32 scale) {
++    MtxF* mf = Matrix_GetCurrent();
++
++    mf->xx = billboard->xx * scale;
++    mf->yx = billboard->yx * scale;
++    mf->zx = billboard->zx * scale;
++    mf->wx = 0.0f;
++    mf->xy = billboard->xy * scale;
++    mf->yy = billboard->yy * scale;
++    mf->zy = billboard->zy * scale;
++    mf->wy = 0.0f;
++    mf->xz = billboard->xz;
++    mf->yz = billboard->yz;
++    mf->zz = billboard->zz;
++    mf->wz = 0.0f;
++    mf->xw = pos->x;
++    mf->yw = pos->y;
++    mf->zw = pos->z;
++    mf->ww = 1.0f;
++}
++
+ /** fish-oot: where a shard of the ice around a frozen player sits, and how it is turned. */
+ typedef struct BossTwIceShard {
+     /* 0x00 */ f32 x;
+@@ -4999,9 +5024,7 @@
+ 
+         gDPSetPrimColor(POLY_XLU_DISP++, 0, 0, currentEffect->color.r, currentEffect->color.g, currentEffect->color.b,
+                         currentEffect->alpha);
+-        Matrix_Translate(currentEffect->pos.x, currentEffect->pos.y, currentEffect->pos.z, MTXMODE_NEW);
+-        Matrix_ReplaceRotation(&play->billboardMtxF);
+-        Matrix_Scale(currentEffect->workf[EFF_SCALE], currentEffect->workf[EFF_SCALE], 1.0f, MTXMODE_APPLY);
++        BossTw_SetBillboardMatrix(&play->billboardMtxF, &currentEffect->pos, currentEffect->workf[EFF_SCALE]);
+         MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_tw.c", 9617);
+         gSPDisplayList(POLY_XLU_DISP++, gTwinrovaMagicParticleModelDL);
+     }
+@@ -5018,9 +5041,7 @@
+         gSPSegment(POLY_XLU_DISP++, 8,
+                    Gfx_TwoTexScroll(play->state.gfxCtx, G_TX_RENDERTILE, (currentEffect->frame * 3) & 0x7F,
+                                     (currentEffect->frame * 15) & 0xFF, 0x20, 0x40, 1, 0, 0, 0x20, 0x20));
+-        Matrix_Translate(currentEffect->pos.x, currentEffect->pos.y, currentEffect->pos.z, MTXMODE_NEW);
+-        Matrix_ReplaceRotation(&play->billboardMtxF);
+-        Matrix_Scale(currentEffect->workf[EFF_SCALE], currentEffect->workf[EFF_SCALE], 1.0f, MTXMODE_APPLY);
++        BossTw_SetBillboardMatrix(&play->billboardMtxF, &currentEffect->pos, currentEffect->workf[EFF_SCALE]);
+         MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_tw.c", 9660);
+         gSPDisplayList(POLY_XLU_DISP++, SEGMENTED_TO_VIRTUAL(gTwinrovaIceModelDL));
+     }
+@@ -5038,9 +5059,7 @@
+         gSPSegment(POLY_XLU_DISP++, 8,
+                    Gfx_TwoTexScroll(play->state.gfxCtx, G_TX_RENDERTILE, (currentEffect->frame * 3) & 0x7F,
+                                     (currentEffect->frame * 15) & 0xFF, 0x20, 0x40, 1, 0, 0, 0x20, 0x20));
+-        Matrix_Translate(currentEffect->pos.x, currentEffect->pos.y, currentEffect->pos.z, MTXMODE_NEW);
+-        Matrix_ReplaceRotation(&play->billboardMtxF);
+-        Matrix_Scale(currentEffect->workf[EFF_SCALE], currentEffect->workf[EFF_SCALE], 1.0f, MTXMODE_APPLY);
++        BossTw_SetBillboardMatrix(&play->billboardMtxF, &currentEffect->pos, currentEffect->workf[EFF_SCALE]);
+         MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_tw.c", 9709);
+         gSPDisplayList(POLY_XLU_DISP++, SEGMENTED_TO_VIRTUAL(gTwinrovaFireDL));
+     }
+@@ -5126,9 +5145,7 @@
+         gSPSegment(POLY_XLU_DISP++, 8,
+                    Gfx_TwoTexScroll(play->state.gfxCtx, G_TX_RENDERTILE, (currentEffect->frame * 3) & 0x7F,
+                                     (-currentEffect->frame * 15) & 0xFF, 0x20, 0x40, 1, 0, 0, 0x20, 0x20));
+-        Matrix_Translate(currentEffect->pos.x, currentEffect->pos.y, currentEffect->pos.z, MTXMODE_NEW);
+-        Matrix_ReplaceRotation(&play->billboardMtxF);
+-        Matrix_Scale(currentEffect->workf[EFF_SCALE], currentEffect->workf[EFF_SCALE], 1.0f, MTXMODE_APPLY);
++        BossTw_SetBillboardMatrix(&play->billboardMtxF, &currentEffect->pos, currentEffect->workf[EFF_SCALE]);
+         MATRIX_FINALIZE_AND_LOAD(POLY_XLU_DISP++, gfxCtx, "../z_boss_tw.c", 9911);
+ 
+         if (currentEffect->work[EFF_ARGS] == 0) {

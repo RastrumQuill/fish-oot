@@ -1,0 +1,134 @@
+--- a/src/overlays/actors/ovl_Fishing/z_fishing.c
++++ b/src/overlays/actors/ovl_Fishing/z_fishing.c
+@@ -1453,6 +1453,18 @@
+     return false;
+ }
+ 
++/**
++ * (0, 0, length) rotated by rx around x and then by ry around y, for a segment of the line: the products that
++ * Matrix_RotateY, Matrix_RotateX and Matrix_MultVec3f make for it, in their order, without those that are zero.
++ */
++void Fishing_GetLineStep(f32 rx, f32 ry, f32 length, Vec3f* step) {
++    f32 cosX = cosf(rx);
++
++    step->x = 0.0f + (sinf(ry) * cosX) * length;
++    step->y = 0.0f + (0.0f - sinf(rx)) * length;
++    step->z = 0.0f + (cosf(ry) * cosX) * length;
++}
++
+ void Fishing_UpdateLine(PlayState* play, Vec3f* basePos, Vec3f* pos, Vec3f* rot, Vec3f* unk) {
+     s16 i;
+     s16 k;
+@@ -1466,7 +1478,6 @@
+     s16 spooled;
+     f32 segDist;
+     f32 temp_f20;
+-    Vec3f posSrc = { 0.0f, 0.0f, 0.0f };
+     Vec3f posStep;
+     f32 phi_f12;
+     Vec3f tempPos;
+@@ -1475,7 +1486,8 @@
+     f32 sp90;
+     f32 sp8C;
+     f32 sqDistXZ;
+-    f32 temp_f18;
++    f32 temp_f18 = 2.0f * D_80B7E148;
++    f32 waterSurfaceY = WATER_SURFACE_Y(play);
+ 
+     if (D_80B7A6A4 != 0) {
+         tempPos = *basePos;
+@@ -1494,7 +1506,6 @@
+     }
+ 
+     spooled = sRodLineSpooled;
+-    posSrc.z = 5.0f;
+ 
+     for (i = 0; i < LINE_SEG_COUNT; i++) {
+         if (i <= spooled) {
+@@ -1511,21 +1522,19 @@
+         dx = (pos + i)->x - (pos + i - 1)->x;
+         spD8 = (pos + i)->y;
+ 
+-        temp_f18 = 2.0f * D_80B7E148;
+-
+         sqDistXZ = SQ((pos + i)->x) + SQ((pos + i)->z);
+ 
+         if (sqDistXZ > SQ(920.0f)) {
+-            phi_f12 = WATER_SURFACE_Y(play) + ((sqrtf(sqDistXZ) - 920.0f) * 0.11f);
++            phi_f12 = waterSurfaceY + ((sqrtf(sqDistXZ) - 920.0f) * 0.11f);
+         } else {
+-            phi_f12 = WATER_SURFACE_Y(play);
++            phi_f12 = waterSurfaceY;
+         }
+ 
+         if (sLureEquipped == FS_LURE_SINKING) {
+             STACK_PAD(s32);
+ 
+             if (spD8 < phi_f12) {
+-                phi_f12 = WATER_SURFACE_Y(play) + ((sqrtf(sqDistXZ) - 920.0f) * 0.147f);
++                phi_f12 = waterSurfaceY + ((sqrtf(sqDistXZ) - 920.0f) * 0.147f);
+                 if (spD8 > phi_f12) {
+                     f32 phi_f2 = (spD8 - phi_f12) * 0.05f;
+ 
+@@ -1569,9 +1578,7 @@
+         (rot + i - 1)->y = ry;
+         (rot + i - 1)->x = rx;
+ 
+-        Matrix_RotateY(ry, MTXMODE_NEW);
+-        Matrix_RotateX(rx, MTXMODE_APPLY);
+-        Matrix_MultVec3f(&posSrc, &posStep);
++        Fishing_GetLineStep(rx, ry, 5.0f, &posStep);
+ 
+         (pos + i)->x = (pos + i - 1)->x + posStep.x;
+         (pos + i)->y = (pos + i - 1)->y + posStep.y;
+@@ -1587,11 +1594,8 @@
+     f32 rx;
+     f32 ry;
+     f32 dist;
+-    Vec3f posSrc = { 0.0f, 0.0f, 0.0f };
+     Vec3f posStep;
+     s16 spooled = sRodLineSpooled;
+-
+-    posSrc.z = 5.0f;
+ 
+     for (i = LINE_SEG_COUNT - 2; i > spooled; i--) {
+         dx = (pos + i)->x - (pos + i + 1)->x;
+@@ -1602,9 +1606,7 @@
+         dist = sqrtf(SQ(dx) + SQ(dz));
+         rx = -Math_Atan2F(dist, dy);
+ 
+-        Matrix_RotateY(ry, MTXMODE_NEW);
+-        Matrix_RotateX(rx, MTXMODE_APPLY);
+-        Matrix_MultVec3f(&posSrc, &posStep);
++        Fishing_GetLineStep(rx, ry, 5.0f, &posStep);
+ 
+         (pos + i)->x = (pos + i + 1)->x + posStep.x;
+         (pos + i)->y = (pos + i + 1)->y + posStep.y;
+@@ -1717,7 +1719,6 @@
+     f32 ry;
+     f32 dist;
+     f32 offsetY;
+-    Vec3f posSrc = { 0.0f, 0.0f, 0.0f };
+     Vec3f posStep;
+     Vec3f sp94;
+     Vec3f sp88;
+@@ -1725,8 +1726,6 @@
+     Player* player = GET_PLAYER(play);
+     Vec3f* pos;
+ 
+-    posSrc.z = 0.85f;
+-
+     sSinkingLurePos[0] = sLurePos;
+ 
+     if (sSinkingLureFound) {
+@@ -1763,9 +1762,7 @@
+         dist = sqrtf(SQ(dx) + SQ(dz));
+         rx = -Math_Atan2F(dist, dy);
+ 
+-        Matrix_RotateY(ry, MTXMODE_NEW);
+-        Matrix_RotateX(rx, MTXMODE_APPLY);
+-        Matrix_MultVec3f(&posSrc, &posStep);
++        Fishing_GetLineStep(rx, ry, 0.85f, &posStep);
+ 
+         (pos + i)->x = (pos + i - 1)->x + posStep.x;
+         (pos + i)->y = (pos + i - 1)->y + posStep.y;

@@ -1,0 +1,140 @@
+diff --git a/src/overlays/actors/ovl_Bg_Jya_Cobra/z_bg_jya_cobra.h b/src/overlays/actors/ovl_Bg_Jya_Cobra/z_bg_jya_cobra.h
+--- a/src/overlays/actors/ovl_Bg_Jya_Cobra/z_bg_jya_cobra.h
++++ b/src/overlays/actors/ovl_Bg_Jya_Cobra/z_bg_jya_cobra.h
+@@ -22,11 +22,13 @@
+     /* 0x016E */ s16 unk_16E;
+     /* 0x0170 */ s16 unk_170;
+     /* 0x0172 */ u8 unk_172;
++    /* 0x0173 */ u8 shadowBuilt; // the shadow from the side has been made, for a mirror turned to shadowRotY
+     /* 0x0174 */ Vec3f unk_174;
+     /* 0x0180 */ Vec3f unk_180;
+     /* 0x018C */ f32 unk_18C;
+     /* 0x0190 */ f32 unk_190;
+     /* 0x0194 */ u8 shadowTextureBuffer[COBRA_SHADOW_TEX_SIZE / sizeof(u8) + 0xF]; // Extra space to allow aligning actual texture to 0x10
+-} BgJyaCobra; // size = 0x11A4
++    /* 0x11A4 */ s16 shadowRotY;
++} BgJyaCobra; // size = 0x11A8
+ 
+ #endif
+diff --git a/src/overlays/actors/ovl_Bg_Jya_Cobra/z_bg_jya_cobra.c b/src/overlays/actors/ovl_Bg_Jya_Cobra/z_bg_jya_cobra.c
+--- a/src/overlays/actors/ovl_Bg_Jya_Cobra/z_bg_jya_cobra.c
++++ b/src/overlays/actors/ovl_Bg_Jya_Cobra/z_bg_jya_cobra.c
+@@ -284,6 +284,28 @@
+ }
+ 
+ /*
++ * Adds a round blot of size x size texels to the shadow, its corner at (x, z). The texture's outermost texels are left
++ * out, as they have to stay 0.
++ */
++static void BgJyaCobra_AddShadowBlot(u8* shadowTex, s32 x, s32 z, u8* blot, s32 size) {
++    s32 firstX = (x < 1) ? 1 - x : 0;
++    s32 endX = (x + size > COBRA_SHADOW_TEX_WIDTH - 1) ? COBRA_SHADOW_TEX_WIDTH - 1 - x : size;
++    s32 firstZ = (z < 1) ? 1 - z : 0;
++    s32 endZ = (z + size > COBRA_SHADOW_TEX_HEIGHT - 1) ? COBRA_SHADOW_TEX_HEIGHT - 1 - z : size;
++    s32 i;
++    s32 j;
++
++    for (i = firstZ; i < endZ; i++) {
++        u8* src = &blot[i * size];
++        u8* dest = &shadowTex[(z + i) * COBRA_SHADOW_TEX_WIDTH + x];
++
++        for (j = firstX; j < endX; j++) {
++            dest[j] |= src[j];
++        }
++    }
++}
++
++/*
+  * Updates the shadow with light coming from the side of the mirror
+  */
+ void BgJyaCobra_UpdateShadowFromSide(BgJyaCobra* this) {
+@@ -291,18 +313,14 @@
+     Vec3f spC8;
+     Vec3f spBC;
+     u8* shadowTex;
+-    s32 temp_x;
+-    s32 temp_z;
+     s32 x;
+     s32 z;
+     s32 i;
+     s32 j;
+-    s32 k;
+-    s32 l;
+     s16 rotY;
+ 
+     shadowTex = COBRA_SHADOW_TEX_PTR(this);
+-    Lib_MemSet(shadowTex, COBRA_SHADOW_TEX_SIZE, 0);
++    bzero(shadowTex, COBRA_SHADOW_TEX_SIZE);
+ 
+     Matrix_RotateX((M_PI / 4), MTXMODE_NEW);
+     rotY = !PARAMS_GET_U(this->dyna.actor.params, 0, 2) ? (this->dyna.actor.shape.rot.y + 0x4000)
+@@ -322,20 +340,7 @@
+             Matrix_MultVec3f(&spC8, &spBC);
+             x = (spBC.x + 50.0f) * 0.64f + 0.5f;
+             z = (88.0f - spBC.z) * 0.64f + 0.5f;
+-            for (k = 0; k < 11; k++) {
+-                temp_z = z - 5 + k;
+-                if (temp_z & ~0x3F) {
+-                    continue;
+-                }
+-                temp_z *= 0x40;
+-                for (l = 0; l < 11; l++) {
+-                    temp_x = x - 5 + l;
+-                    if (temp_x & ~0x3F) {
+-                        continue;
+-                    }
+-                    shadowTex[temp_z + temp_x] |= D_8089731C[k][l];
+-                }
+-            }
++            BgJyaCobra_AddShadowBlot(shadowTex, x - 5, z - 5, D_8089731C[0], 11);
+         }
+     }
+ 
+@@ -351,32 +356,9 @@
+             Matrix_MultVec3f(&spC8, &spBC);
+             x = (s32)(((spBC.x + 50.0f) * 0.64f) + 0.5f);
+             z = (s32)(((88.0f - spBC.z) * 0.64f) + 0.5f);
+-            for (k = 0; k < 3; k++) {
+-                temp_z = z - 1 + k;
+-                if (temp_z & ~0x3F) {
+-                    continue;
+-                }
+-                temp_z *= 0x40;
+-                for (l = 0; l < 3; l++) {
+-                    temp_x = x - 1 + l;
+-                    if (temp_x & ~0x3F) {
+-                        continue;
+-                    }
+-                    shadowTex[temp_z + temp_x] |= D_80897398[k][l];
+-                }
+-            }
++            BgJyaCobra_AddShadowBlot(shadowTex, x - 1, z - 1, D_80897398[0], 3);
+         }
+     }
+-
+-    for (i = 0; i < 0x40; i++) {
+-        shadowTex[0 * 0x40 + i] = 0;
+-        shadowTex[0x3F * 0x40 + i] = 0;
+-    }
+-
+-    for (j = 1; j < 0x3F; j++) {
+-        shadowTex[j * 0x40 + 0] = 0;
+-        shadowTex[j * 0x40 + 0x3F] = 0;
+-    }
+ }
+ 
+ /*
+@@ -548,8 +530,12 @@
+     func_80895C74(this, play);
+     func_80895A70(this);
+ 
+-    if (PARAMS_GET_U(this->dyna.actor.params, 0, 2) == 0 || PARAMS_GET_U(this->dyna.actor.params, 0, 2) == 2) {
++    // The shadow from the side depends on nothing but the angle: it's only made again once the mirror has turned
++    if ((PARAMS_GET_U(this->dyna.actor.params, 0, 2) == 0 || PARAMS_GET_U(this->dyna.actor.params, 0, 2) == 2) &&
++        (!this->shadowBuilt || this->shadowRotY != this->dyna.actor.shape.rot.y)) {
+         BgJyaCobra_UpdateShadowFromSide(this);
++        this->shadowRotY = this->dyna.actor.shape.rot.y;
++        this->shadowBuilt = true;
+     }
+ }
+ 

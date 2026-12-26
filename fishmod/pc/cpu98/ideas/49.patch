@@ -1,0 +1,71 @@
+--- a/src/code/z_parameter.c
++++ b/src/code/z_parameter.c
+@@ -3029,6 +3029,59 @@
+                                     255;
+ }
+ 
++void View_ViewportToVp(Vp* dest, Viewport* src);
++
++/**
++ * fishmod: View_ApplyPerspectiveToOverlay for func_8008A8B8, whose eye, target, perspective and aspect ratio (45 by 45)
++ * are always the same: the two matrices are computed the first time and copied from then on. The allocations, the
++ * display list and what's left in the view are the same.
++ */
++static void Interface_ApplyActionButtonView(View* view) {
++    static Mtx sProjection;
++    static Mtx sViewing;
++    static u16 sPerspNorm;
++    static u8 sComputed = false;
++    Vp* vp;
++    Mtx* projection;
++    Mtx* viewing;
++
++    if (!sComputed) {
++        View_ApplyPerspectiveToOverlay(view);
++        sProjection = view->projection;
++        sViewing = view->viewing;
++        sPerspNorm = view->normal;
++        sComputed = true;
++        return;
++    }
++
++    OPEN_DISPS(view->gfxCtx, "../z_view.c", 816);
++
++    vp = GRAPH_ALLOC(view->gfxCtx, sizeof(Vp));
++    View_ViewportToVp(vp, &view->viewport);
++    view->vp = *vp;
++
++    gDPPipeSync(OVERLAY_DISP++);
++    gDPSetScissor(OVERLAY_DISP++, G_SC_NON_INTERLACE, view->viewport.leftX, view->viewport.topY, view->viewport.rightX,
++                  view->viewport.bottomY);
++    gSPViewport(OVERLAY_DISP++, vp);
++
++    projection = GRAPH_ALLOC(view->gfxCtx, sizeof(Mtx));
++    view->projectionPtr = projection;
++    *projection = view->projection = sProjection;
++    view->normal = sPerspNorm;
++
++    gSPPerspNormalize(OVERLAY_DISP++, view->normal);
++    gSPMatrix(OVERLAY_DISP++, projection, G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_PROJECTION);
++
++    viewing = GRAPH_ALLOC(view->gfxCtx, sizeof(Mtx));
++    view->viewingPtr = viewing;
++    *viewing = view->viewing = sViewing;
++
++    gSPMatrix(OVERLAY_DISP++, viewing, G_MTX_NOPUSH | G_MTX_MUL | G_MTX_PROJECTION);
++
++    CLOSE_DISPS(view->gfxCtx, "../z_view.c", 871);
++}
++
+ void func_8008A8B8(PlayState* play, s32 topY, s32 bottomY, s32 leftX, s32 rightX) {
+     InterfaceContext* interfaceCtx = &play->interfaceCtx;
+     Vec3f eye;
+@@ -3050,7 +3103,7 @@
+     View_SetViewport(&interfaceCtx->view, &interfaceCtx->viewport);
+ 
+     View_SetPerspective(&interfaceCtx->view, 60.0f, 10.0f, 60.0f);
+-    View_ApplyPerspectiveToOverlay(&interfaceCtx->view);
++    Interface_ApplyActionButtonView(&interfaceCtx->view);
+ }
+ 
+ void func_8008A994(InterfaceContext* interfaceCtx) {
